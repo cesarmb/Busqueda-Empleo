@@ -65,9 +65,9 @@ sesión con Google. Todas las historias dependen de esto.
 - [X] T015 [P] Prueba del registro técnico en `tests/unit/logging.test.ts`: escribe JSON a la salida estándar y elimina de los campos cualquier correo, llave, token o texto de CV (FR-027)
 - [X] T016 Prueba del enrutador en `tests/unit/web/router.test.ts`: sin sesión responde 302 a `/login`; sin la sección requerida responde 403; POST sin token CSRF o con token distinto responde 403; rutas públicas no exigen sesión
 - [X] T017 Prueba de sesiones en `tests/integration/session.test.ts`: la cookie es `HttpOnly; Secure; SameSite=Lax; Path=/`; en base solo se guarda el hash SHA-256 del identificador; expira tras 30 min sin actividad (FR-006); una sesión de un usuario `deactivated` o `erased` se invalida en su siguiente petición (FR-033)
-- [ ] T018 [P] Prueba de contrato de Google OIDC en `tests/contract/google-oidc.test.ts` con JWKS y tokens de `tests/fixtures/google/`: rechaza firma inválida, `iss` o `aud` incorrectos, `exp` vencido y `email_verified = false`; arma la URL de autorización con alcances solo `openid email profile`, PKCE S256 y `state`
-- [ ] T019 Prueba de inicio de sesión en `tests/integration/auth.test.ts`: un correo dado de alta y activo crea sesión y redirige a `/`; un correo no dado de alta vuelve a `/login?e=denied` con mensaje genérico y no crea cuenta (FR-007); cancelar en Google deja en `/login` con mensaje claro; `state` usado o vencido (10 min) se rechaza
-- [ ] T020 Prueba de cabeceras en `tests/integration/server-headers.test.ts`: toda respuesta lleva la CSP de contracts/http-routes.md, `X-Content-Type-Options`, `Referrer-Policy`, `X-Robots-Tag: noindex, nofollow`; `/robots.txt` devuelve `Disallow: /`; fuera de desarrollo una petición sin `X-Forwarded-Proto: https` se redirige a https (FR-008a, FR-008b)
+- [X] T018 [P] Prueba de contrato de Google OIDC en `tests/contract/google-oidc.test.ts` con JWKS y tokens de `tests/fixtures/google/`: rechaza firma inválida, `iss` o `aud` incorrectos, `exp` vencido y `email_verified = false`; arma la URL de autorización con alcances solo `openid email profile`, PKCE S256 y `state`
+- [X] T019 Prueba de inicio de sesión en `tests/integration/auth.test.ts`: un correo dado de alta y activo crea sesión y redirige a `/`; un correo no dado de alta vuelve a `/login?e=denied` con mensaje genérico y no crea cuenta (FR-007); cancelar en Google deja en `/login` con mensaje claro; `state` usado o vencido (10 min) se rechaza
+- [X] T020 Prueba de cabeceras en `tests/integration/server-headers.test.ts`: toda respuesta lleva la CSP de contracts/http-routes.md, `X-Content-Type-Options`, `Referrer-Policy`, `X-Robots-Tag: noindex, nofollow`; `/robots.txt` devuelve `Disallow: /`; fuera de desarrollo una petición sin `X-Forwarded-Proto: https` se redirige a https (FR-008a, FR-008b)
 - [X] T021 Prueba de repositorios de usuarios y auditoría en `tests/integration/users-repo.test.ts`: unicidad de correo (en minúsculas), una alta guarda `maxSections(role)` completo en `user_sections`, cambio de estado persistido y registro en `audit_log` con actor, acción, objetivo y fecha
 - [X] T022 Prueba del sembrado en `tests/integration/seed.test.ts`: crea el administrador de `SEED_ADMIN_EMAIL` con rol `admin` y estado `active` si no existe, no duplica al correr dos veces y reactiva y restaura el rol si alguien lo cambió
 
@@ -84,11 +84,11 @@ sesión con Google. Todas las historias dependen de esto.
 - [X] T031 Implementar `src/storage/repositories/users.ts` (alta, búsqueda por correo, secciones en `user_sections`, cambio de estado) y `src/storage/repositories/audit.ts` (tabla `audit_log`) para pasar T021
 - [X] T032 Implementar `src/web/router.ts` para pasar T016
 - [X] T033 Implementar `src/web/session.ts` y `src/storage/repositories/sessions.ts` para pasar T017
-- [ ] T034 [P] Implementar `src/adapters/google/oidc.ts` con `jose` y `src/storage/repositories/oauth-states.ts` (`code_verifier` cifrado, `expires_at` 10 min) para pasar T018
-- [ ] T035 Implementar `src/web/handlers/auth.ts` (`GET /login`, `GET /auth/google/start`, `GET /auth/google/callback`) y la vista `src/web/views/login.ts` para pasar T019
-- [ ] T036 Implementar `src/web/server.ts` (servidor `node:http`, cabeceras de seguridad, `robots.txt`, archivos de `public/`) para pasar T020
+- [X] T034 [P] Implementar `src/adapters/google/oidc.ts` con `jose` y `src/storage/repositories/oauth-states.ts` (`code_verifier` cifrado, `expires_at` 10 min) para pasar T018
+- [X] T035 Implementar `src/web/handlers/auth.ts` (`GET /login`, `GET /auth/google/start`, `GET /auth/google/callback`) y la vista `src/web/views/login.ts` para pasar T019
+- [X] T036 Implementar `src/web/server.ts` (servidor `node:http`, cabeceras de seguridad, `robots.txt`, archivos de `public/`) para pasar T020
 - [X] T037 Implementar `src/storage/seed.ts` para pasar T022
-- [ ] T038 Implementar `src/main.ts`: carga configuración, abre base, migra, siembra, arranca servidor; script `dev` con recarga en `package.json`
+- [X] T038 Implementar `src/main.ts`: carga configuración, abre base, migra, siembra, arranca servidor; script `dev` con recarga en `package.json`
 
 **Checkpoint**: Foundation ready - un administrador sembrado puede iniciar sesión con Google y el enrutador aplica permisos.
 
