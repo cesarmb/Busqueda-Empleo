@@ -3,8 +3,7 @@
 // 179 s, con el sueldo ya separado y la modalidad normalizada. El sitio no evita bloqueos por su cuenta: quien
 // consulta OCC es el actor, con la cuenta de Apify del usuario.
 import type { VacancyModality } from "../../domain/vacancy.js";
-import { APIFY_ITEMS_PER_RUN, runApifyActor, runPlans, text } from "./apify-common.js";
-import { failed, topicMatches } from "./common.js";
+import { APIFY_ITEMS_PER_RUN, searchWithApify, text } from "./apify-common.js";
 import type { PortalAdapter, RawVacancy } from "./types.js";
 
 export const OCC_ACTOR = "corvuslab/occ-mundial-jobs-scraper";
@@ -46,34 +45,19 @@ function toVacancy(item: Record<string, unknown>): RawVacancy | null {
 
 export const occApifyAdapter: PortalAdapter = {
   id: "occ",
-  async search(query, ctx) {
-    const byLink = new Map<string, RawVacancy>();
-    for (const plan of runPlans(query)) {
+  search: (query, ctx) =>
+    searchWithApify(
+      query,
+      ctx,
+      OCC_ACTOR,
       // El actor no filtra por modalidad: lo remoto se busca como "home office" en todo México.
-      const run = await runApifyActor(ctx, OCC_ACTOR, {
+      (plan) => ({
         query: plan.remote ? `${query.topic} home office` : query.topic,
         location: plan.remote ? "" : query.location,
         maxResults: APIFY_ITEMS_PER_RUN,
         descriptionFormat: "text",
         compact: false,
-      });
-      if (!run.ok) {
-        if (byLink.size === 0 || run.outcome.ok) return run.outcome;
-        return failed(run.outcome.error, [...byLink.values()]);
-      }
-      const mapped = run.items.map(toVacancy);
-      if (run.items.length > 0 && mapped.every((v) => v === null)) return failed({ kind: "changed" }, []);
-      for (const v of mapped) {
-        if (
-          v !== null &&
-          !byLink.has(v.link) &&
-          topicMatches(query.topic, `${v.title}\n${v.description ?? ""}`)
-        ) {
-          byLink.set(v.link, v);
-        }
-      }
-      ctx.onProgress(byLink.size);
-    }
-    return { ok: true, vacancies: [...byLink.values()] };
-  },
+      }),
+      (item) => toVacancy(item),
+    ),
 };

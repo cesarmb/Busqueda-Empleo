@@ -157,7 +157,10 @@ export function createApp(deps: AppDeps): App {
     providers:
       deps.aiProviders ??
       new Map<AiProvider, RankingProvider>([
-        ["anthropic", createClaudeProvider()],
+        [
+          "anthropic",
+          createClaudeProvider(undefined, (detail) => logger.warn("ranking.provider_error", { ...detail })),
+        ],
         ["openai", createOpenAiProvider({ http, model: config.openaiRankingModel })],
         ["gemini", createGeminiProvider({ http, model: config.geminiRankingModel })],
       ]),
@@ -176,7 +179,7 @@ export function createApp(deps: AppDeps): App {
     states,
     random,
     sheetsAuth,
-    apify: createApifyClient(http),
+    apify: createApifyClient(http, clock),
     aiProviders: rankDeps.providers,
   });
 

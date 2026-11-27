@@ -114,6 +114,25 @@ describe("proveedor Claude", () => {
       [() => new Anthropic.AuthenticationError(401, {}, "bad key", headers()), "invalid_key"],
       [() => new Anthropic.PermissionDeniedError(403, {}, "forbidden", headers()), "invalid_key"],
       [() => new Anthropic.APIError(402, {}, "billing", headers(), "billing_error"), "no_credit"],
+      // Así responde Anthropic de verdad cuando la cuenta no tiene saldo (visto en el recorrido de quickstart).
+      [
+        () =>
+          new Anthropic.BadRequestError(
+            400,
+            {
+              type: "error",
+              error: {
+                type: "invalid_request_error",
+                message:
+                  "Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits.",
+              },
+            },
+            "400 Your credit balance is too low to access the Anthropic API.",
+            headers(),
+          ),
+        "no_credit",
+      ],
+      [() => new Anthropic.BadRequestError(400, {}, "400 campo no permitido", headers()), "unavailable"],
       [() => new Anthropic.RateLimitError(429, {}, "slow", headers()), "unavailable"],
       [() => new Anthropic.InternalServerError(529, {}, "overloaded", headers()), "unavailable"],
       [() => new Anthropic.APIConnectionError({ message: "offline" }), "unavailable"],
@@ -125,6 +144,37 @@ describe("proveedor Claude", () => {
       const outcome = await provider.rank("k", REQUEST, new AbortController().signal);
       assert.deepEqual(outcome, { ok: false, error: expected }, expected);
     }
+  });
+
+  it("informa el detalle técnico del error (estado, tipo y mensaje) para el registro, sin la llave", async () => {
+    const reports: unknown[] = [];
+    const provider = createClaudeProvider(
+      () => ({
+        beta: {
+          messages: {
+            create: async () => {
+              throw new Anthropic.BadRequestError(
+                400,
+                { type: "error", error: { type: "invalid_request_error", message: "campo no permitido" } },
+                "400 campo no permitido",
+                headers(),
+              );
+            },
+          },
+        },
+        models: { list: async () => ({}) },
+      }),
+      (detail) => reports.push(detail),
+    );
+    const outcome = await provider.rank("sk-ant-secreta", REQUEST, new AbortController().signal);
+    assert.deepEqual(outcome, { ok: false, error: "unavailable" });
+    assert.equal(reports.length, 1);
+    const [detail] = reports as Record<string, unknown>[];
+    assert.equal(detail?.provider, "anthropic");
+    assert.equal(detail?.status, 400);
+    assert.equal(detail?.type, "invalid_request_error");
+    assert.match(String(detail?.message), /campo no permitido/);
+    assert.doesNotMatch(JSON.stringify(reports), /sk-ant-secreta/);
   });
 
   it("valida la llave listando modelos; una llave rechazada devuelve false", async () => {

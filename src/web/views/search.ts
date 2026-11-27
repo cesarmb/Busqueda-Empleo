@@ -1,3 +1,4 @@
+import { mexicoDateTime } from "../../domain/dates.js";
 import type { SearchFilters } from "../../domain/filters.js";
 import { AI_PROVIDER_NAMES, type AiProvider } from "../../domain/ranking-provider.js";
 import type { SearchStatus } from "../../domain/search-job.js";
@@ -94,7 +95,7 @@ function historyTable(jobs: readonly SearchJob[]): SafeHtml {
   <tbody>
     ${jobs.map(
       (j) => html`<tr>
-      <td><a href="/search/${j.id}">${j.createdAt.slice(0, 16).replace("T", " ")}</a></td>
+      <td><a href="/search/${j.id}">${mexicoDateTime(new Date(j.createdAt))}</a></td>
       <td>${describeFilters(j.filters)}</td>
       <td>${j.portals.map((p) => PORTAL_NAMES[p]).join(", ")}</td>
       <td>${STATUS_LABELS[j.status]}</td>
@@ -187,7 +188,7 @@ export function confirmCostPage(input: {
     input.session,
     html`<h1>Confirma la búsqueda</h1>
     <p class="alert" role="alert">Esta búsqueda pediría unas <strong>${input.items} vacantes</strong> a Apify
-    con tu cuenta (LinkedIn e Indeed), con un costo aproximado de <strong>US$${input.usd.toFixed(2)}</strong>.</p>
+    con tu cuenta (OCC, LinkedIn e Indeed), con un costo aproximado de <strong>US$${input.usd.toFixed(2)}</strong>.</p>
     <form method="post" action="/search">
       ${hiddenCsrf(input.session)}
       ${hidden("topics", v.topics)}${hidden("windowDays", v.windowDays)}
@@ -293,7 +294,7 @@ function exportBar(
             (
               e,
             ) => html`<li><a href="${e.sheetUrl ?? ""}" target="_blank" rel="noopener noreferrer">Hoja exportada el
-              ${e.createdAt.slice(0, 16).replace("T", " ")}</a></li>`,
+              ${mexicoDateTime(new Date(e.createdAt))}</a></li>`,
           )}</ul>`
     }
   </section>`;

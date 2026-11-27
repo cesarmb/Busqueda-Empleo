@@ -8,6 +8,7 @@ import { createVacanciesRepo } from "../../src/storage/repositories/vacancies.js
 import { type RankingPanel, registerSearchRoutes } from "../../src/web/handlers/search.js";
 import { createRouter } from "../../src/web/router.js";
 import { createSessionStore, SESSION_COOKIE } from "../../src/web/session.js";
+import { searchDetailPage } from "../../src/web/views/search.js";
 import { appRequest, cookieFrom } from "../helpers/app.js";
 import { freshDb } from "../helpers/db.js";
 import { FakeClock, FakeRandom, SequentialIdGenerator } from "../helpers/fakes.js";
@@ -235,6 +236,50 @@ describe("rutas de búsqueda", () => {
       rankingStatus: "none",
       results: 0,
     });
+  });
+
+  it("las fechas del historial y de las hojas exportadas van en hora de México, no en UTC", async () => {
+    const { router, searches, login } = setup();
+    const ana = login("ana@b.mx");
+    const job = searches.create({
+      userId: ana.userId,
+      filters: {
+        topics: ["java"],
+        windowDays: 30,
+        modalities: ["remote"],
+        location: "CDMX",
+        salaryFloor: null,
+      },
+      portals: ["computrabajo"],
+      withRanking: false,
+    });
+    searches.setStatus(job.id, "done");
+    // El reloj de la prueba marca 2026-11-27T18:00Z: en la Ciudad de México son las 12:00.
+    const history = String((await router.handle(appRequest("GET", "/search", { cookie: ana.cookie }))).body);
+    assert.match(history, /2026-11-27 12:00/);
+    assert.doesNotMatch(history, /2026-11-27 18:00/);
+
+    const detail = searchDetailPage({
+      session: {
+        user: { id: "u", name: "Ana", email: "ana@b.mx", role: "user" },
+        sections: ["search"],
+        csrfToken: "t",
+      },
+      job: { ...job, status: "done" },
+      exports: [
+        {
+          id: "e1",
+          kind: "google_sheets",
+          sheetUrl: "https://docs.google.com/x",
+          createdAt: "2026-11-27T22:10:00.000Z",
+        },
+      ],
+      rows: [],
+      page: 1,
+      pageSize: 50,
+      total: 0,
+    });
+    assert.match(String(detail), /Hoja exportada el\s+2026-11-27 16:10/);
   });
 
   it("mientras la búsqueda corre, la página dice cuántos resultados ya muestra para avisar de los nuevos", async () => {

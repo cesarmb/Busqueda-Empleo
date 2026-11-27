@@ -31,17 +31,43 @@ function defaultClient(apiKey: string): ClaudeClient {
   return new Anthropic({ apiKey, maxRetries: 2 }) as unknown as ClaudeClient;
 }
 
+/** Detalle técnico de un error del proveedor, para el registro (nunca lleva la llave). */
+export interface ProviderErrorDetail {
+  readonly provider: "anthropic";
+  readonly status?: number;
+  readonly type?: string;
+  readonly message: string;
+}
+
+function detailOf(error: unknown): ProviderErrorDetail {
+  if (error instanceof Anthropic.APIError) {
+    const body = error.error as { error?: { type?: unknown } } | undefined;
+    const type = typeof body?.error?.type === "string" ? body.error.type : undefined;
+    return {
+      provider: "anthropic",
+      ...(error.status === undefined ? {} : { status: error.status }),
+      ...(type === undefined ? {} : { type }),
+      message: error.message,
+    };
+  }
+  return { provider: "anthropic", message: error instanceof Error ? error.message : String(error) };
+}
+
 function mapError(error: unknown): RankingError {
   if (error instanceof Anthropic.APIConnectionError) return "unavailable";
   if (error instanceof Anthropic.APIError) {
     if (error.status === 401 || error.status === 403) return "invalid_key";
     if (error.status === 402) return "no_credit";
+    // Anthropic avisa la falta de saldo con un 400 invalid_request_error, no con un 402.
+    if (error.status === 400 && /credit balance is too low/i.test(error.message)) return "no_credit";
   }
   return "unavailable";
 }
 
 export function createClaudeProvider(
   makeClient: (apiKey: string) => ClaudeClient = defaultClient,
+  /** Recibe el detalle técnico cuando la llamada falla, para dejarlo en el registro. */
+  report: (detail: ProviderErrorDetail) => void = () => {},
 ): RankingProvider {
   return {
     id: "anthropic",
@@ -85,6 +111,7 @@ export function createClaudeProvider(
           { signal },
         );
       } catch (error) {
+        report(detailOf(error));
         return { ok: false, error: mapError(error) };
       }
 

@@ -1,8 +1,7 @@
 // LinkedIn vía el actor `curious_coder/linkedin-jobs-scraper` de Apify con el token del usuario: lee el listado
 // público sin iniciar sesión; el sitio nunca usa la cuenta de LinkedIn del usuario.
 import type { VacancyModality } from "../../domain/vacancy.js";
-import { APIFY_ITEMS_PER_RUN, isCdmx, runApifyActor, runPlans, text } from "./apify-common.js";
-import { failed, topicMatches } from "./common.js";
+import { APIFY_ITEMS_PER_RUN, isCdmx, searchWithApify, text } from "./apify-common.js";
 import type { PortalAdapter, PortalQuery, RawVacancy } from "./types.js";
 
 export const LINKEDIN_ACTOR = "curious_coder/linkedin-jobs-scraper";
@@ -45,10 +44,12 @@ function toVacancy(item: Record<string, unknown>, remoteRun: boolean): RawVacanc
 
 export const linkedinAdapter: PortalAdapter = {
   id: "linkedin",
-  async search(query, ctx) {
-    const byLink = new Map<string, RawVacancy>();
-    for (const plan of runPlans(query)) {
-      const run = await runApifyActor(ctx, LINKEDIN_ACTOR, {
+  search: (query, ctx) =>
+    searchWithApify(
+      query,
+      ctx,
+      LINKEDIN_ACTOR,
+      (plan) => ({
         keywords: plan.remote ? `${query.topic} remote` : query.topic,
         location: plan.remote
           ? "Mexico"
@@ -58,24 +59,7 @@ export const linkedinAdapter: PortalAdapter = {
         datePosted: datePosted(query.windowDays),
         limitPerSource: APIFY_ITEMS_PER_RUN,
         scrapeCompany: false,
-      });
-      if (!run.ok) {
-        if (byLink.size === 0 || run.outcome.ok) return run.outcome;
-        return failed(run.outcome.error, [...byLink.values()]);
-      }
-      const mapped = run.items.map((item) => toVacancy(item, plan.remote));
-      if (run.items.length > 0 && mapped.every((v) => v === null)) return failed({ kind: "changed" }, []);
-      for (const v of mapped) {
-        if (
-          v !== null &&
-          !byLink.has(v.link) &&
-          topicMatches(query.topic, `${v.title}\n${v.description ?? ""}`)
-        ) {
-          byLink.set(v.link, v);
-        }
-      }
-      ctx.onProgress(byLink.size);
-    }
-    return { ok: true, vacancies: [...byLink.values()] };
-  },
+      }),
+      (item, plan) => toVacancy(item, plan.remote),
+    ),
 };

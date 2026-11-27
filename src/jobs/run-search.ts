@@ -26,7 +26,7 @@ export interface RunSearchDeps {
   readonly clock: Clock;
   /** Calcula el ranking al terminar los portales, si la búsqueda lo pidió (FR-017). */
   readonly rank?: (jobId: string, signal: AbortSignal) => Promise<unknown>;
-  /** Token de Apify del dueño de la búsqueda, para LinkedIn e Indeed (FR-027). */
+  /** Token de Apify del dueño de la búsqueda, para OCC, LinkedIn e Indeed (FR-027). */
   readonly apifyTokenFor?: (userId: string) => string | undefined;
   /** Apify rechazó el token: la conexión queda vencida para pedir reconectar. */
   readonly onApifyExpired?: (userId: string) => void;

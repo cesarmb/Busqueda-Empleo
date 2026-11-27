@@ -49,7 +49,7 @@ export function registerSearchRoutes(
     readonly rankingPanel?: (userId: string) => RankingPanel;
     /** Exportaciones hechas de una búsqueda, para mostrar los enlaces a las hojas creadas. */
     readonly exportsFor?: (jobId: string) => readonly ExportRecord[];
-    /** Si el usuario tiene Apify conectado; sin él, LinkedIn e Indeed no gastan nada. */
+    /** Si el usuario tiene Apify conectado; sin él, OCC, LinkedIn e Indeed no gastan nada. */
     readonly apifyConnected?: (userId: string) => boolean;
   },
 ): void {

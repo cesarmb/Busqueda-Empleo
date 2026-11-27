@@ -77,6 +77,34 @@ describe("adaptador de LinkedIn (Apify)", () => {
     assert.equal(list.find((v) => v.title.includes("Remote Work"))?.modality, "Remoto");
   });
 
+  it("lanza las dos corridas a la vez para no pasar del límite de 150 s (recorrido de quickstart)", async () => {
+    const fake = http();
+    await linkedinAdapter.search(JAVA_CDMX, portalContext(fake, { connection: TOKEN }));
+    const urls = fake.requests.map((r) => r.url);
+    const starts = urls.flatMap((u, i) => (u === START ? [i] : []));
+    const firstItems = urls.indexOf(ITEMS);
+    assert.equal(starts.length, 2);
+    assert.ok(
+      starts.every((i) => i < firstItems),
+      "la segunda corrida arranca antes de leer los resultados de la primera",
+    );
+  });
+
+  it("si una corrida falla y la otra no, conserva lo que sí llegó", async () => {
+    let starts = 0;
+    const fake = new FakeHttpClient()
+      .on(START, () => {
+        starts += 1;
+        return starts === 1
+          ? response(201, fixture("apify/run-succeeded.json"))
+          : response(500, JSON.stringify({ error: { type: "internal" } }));
+      })
+      .on(ITEMS, response(200, fixture("linkedin/dataset.json")));
+    const outcome = await linkedinAdapter.search(JAVA_CDMX, portalContext(fake, { connection: TOKEN }));
+    assert.equal(outcome.ok, false);
+    assert.ok(!outcome.ok && outcome.partial.length > 0, "las vacantes de la corrida buena se conservan");
+  });
+
   it("sin token de Apify falla por conexión sin hacer peticiones", async () => {
     const fake = http();
     const outcome = await linkedinAdapter.search(JAVA_CDMX, portalContext(fake));

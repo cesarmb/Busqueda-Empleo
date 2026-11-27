@@ -1,12 +1,19 @@
 // Cliente mínimo de la API de Apify v2 con el token de cada usuario (contracts/external-services.md):
 // valida el token, ejecuta un actor, espera a que termine y lee su dataset por páginas.
-import type { HttpClient, HttpResponse } from "../domain/ports.js";
+import type { Clock, HttpClient, HttpResponse } from "../domain/ports.js";
 
 const API = "https://api.apify.com/v2";
 /** Segundos que Apify mantiene abierta cada petición esperando el fin de la corrida (menos que el límite HTTP). */
 const WAIT_SECS = 15;
 const PAGE = 100;
 const RUNNING = new Set(["READY", "RUNNING"]);
+/**
+ * Apify no deja arrancar una corrida cuando la cuenta llegó a su límite de memoria o de corridas a la vez (402 o
+ * 429); las otras corridas de la búsqueda terminan en segundos, así que se espera y se reintenta. 20 intentos de
+ * 5 s caben en el límite de 150 s por portal, que de todos modos cancela antes.
+ */
+const START_RETRY_MS = 5_000;
+const MAX_START_ATTEMPTS = 20;
 
 export type ApifyRun =
   | { readonly ok: true; readonly items: Record<string, unknown>[] }
@@ -40,7 +47,7 @@ function runInfo(res: HttpResponse): { id: string; status: string; datasetId: st
   return { id: data.id, status: data.status, datasetId: String(data.defaultDatasetId ?? "") };
 }
 
-export function createApifyClient(http: HttpClient): ApifyClient {
+export function createApifyClient(http: HttpClient, clock: Clock): ApifyClient {
   const auth = (token: string) => ({ authorization: `Bearer ${token}` });
 
   async function call(req: Parameters<HttpClient["request"]>[0]): Promise<HttpResponse | "offline"> {
@@ -64,13 +71,27 @@ export function createApifyClient(http: HttpClient): ApifyClient {
     },
 
     async runActor(token, actor, input, opts) {
-      const started = await call({
-        url: `${API}/acts/${actor.replace("/", "~")}/runs?waitForFinish=${WAIT_SECS}`,
-        method: "POST",
-        headers: { ...auth(token), "content-type": "application/json" },
-        body: JSON.stringify(input),
-        signal: opts.signal,
-      });
+      const start = () =>
+        call({
+          url: `${API}/acts/${actor.replace("/", "~")}/runs?waitForFinish=${WAIT_SECS}`,
+          method: "POST",
+          headers: { ...auth(token), "content-type": "application/json" },
+          body: JSON.stringify(input),
+          signal: opts.signal,
+        });
+      let started = await start();
+      for (
+        let attempt = 1;
+        started !== "offline" &&
+        (started.status === 402 || started.status === 429) &&
+        attempt < MAX_START_ATTEMPTS;
+        attempt += 1
+      ) {
+        if (opts.signal.aborted) return { ok: false, error: "cancelled" };
+        await clock.sleep(START_RETRY_MS, opts.signal).catch(() => {});
+        if (opts.signal.aborted) return { ok: false, error: "cancelled" };
+        started = await start();
+      }
       if (started === "offline" || started.status >= 300) return failure(started);
       let run = runInfo(started);
       if (run === null) return { ok: false, error: "unavailable" };

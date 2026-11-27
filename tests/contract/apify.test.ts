@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { createApifyClient } from "../../src/adapters/apify.js";
-import { FakeHttpClient, fixture, response } from "../helpers/fakes.js";
+import { FakeClock, FakeHttpClient, fixture, response } from "../helpers/fakes.js";
 
 const API = "https://api.apify.com/v2";
 const START = `${API}/acts/curious_coder~linkedin-jobs-scraper/runs?waitForFinish=15`;
@@ -14,13 +14,48 @@ function page(n: number, start = 0): string {
 }
 
 describe("cliente de Apify", () => {
+  it("si Apify no deja arrancar la corrida por el límite de memoria o de corridas de la cuenta, espera y reintenta", async () => {
+    const limit = JSON.stringify({ error: { type: "actor-memory-limit-exceeded", message: "memoria" } });
+    const http = new FakeHttpClient()
+      .on(
+        START,
+        response(402, limit),
+        response(429, limit),
+        response(201, fixture("apify/run-succeeded.json")),
+      )
+      .on(items(0), response(200, page(3)));
+    const clock = new FakeClock();
+    const run = await createApifyClient(http, clock).runActor(
+      "t",
+      "curious_coder/linkedin-jobs-scraper",
+      {},
+      { signal: new AbortController().signal, maxItems: 50 },
+    );
+    assert.equal(run.ok, true);
+    assert.equal(http.requests.filter((r) => r.url === START).length, 3);
+    assert.deepEqual(clock.sleeps, [5_000, 5_000]);
+  });
+
+  it("deja de reintentar el arranque cuando se cancela la búsqueda o se agotan los intentos", async () => {
+    const limit = JSON.stringify({ error: { type: "actor-memory-limit-exceeded" } });
+    const http = new FakeHttpClient().on(START, response(402, limit));
+    const run = await createApifyClient(http, new FakeClock()).runActor(
+      "t",
+      "curious_coder/linkedin-jobs-scraper",
+      {},
+      { signal: new AbortController().signal, maxItems: 50 },
+    );
+    assert.deepEqual(run.ok ? null : run.error, "unavailable");
+    assert.ok(http.requests.length <= 30, `intentos acotados: ${http.requests.length}`);
+  });
+
   it("valida el token con una llamada de solo lectura a /users/me", async () => {
     const ok = new FakeHttpClient().on(`${API}/users/me`, response(200, fixture("apify/user-me.json")));
-    assert.equal(await createApifyClient(ok).validateToken("apify_api_tok"), true);
+    assert.equal(await createApifyClient(ok, new FakeClock()).validateToken("apify_api_tok"), true);
     assert.equal(ok.requests[0]?.method ?? "GET", "GET");
     assert.equal(ok.requests[0]?.headers?.authorization, "Bearer apify_api_tok");
     const bad = new FakeHttpClient().on(`${API}/users/me`, response(401, fixture("apify/error-401.json")));
-    assert.equal(await createApifyClient(bad).validateToken("x"), false);
+    assert.equal(await createApifyClient(bad, new FakeClock()).validateToken("x"), false);
   });
 
   it("ejecuta el actor, espera a que termine y lee el dataset por páginas hasta el máximo", async () => {
@@ -33,7 +68,7 @@ describe("cliente de Apify", () => {
       )
       .on(items(0), response(200, page(100)))
       .on(items(100), response(200, page(30, 100)));
-    const run = await createApifyClient(http).runActor(
+    const run = await createApifyClient(http, new FakeClock()).runActor(
       "apify_api_tok",
       "curious_coder/linkedin-jobs-scraper",
       { keywords: "java" },
@@ -52,7 +87,7 @@ describe("cliente de Apify", () => {
     const http = new FakeHttpClient()
       .on(START, response(201, fixture("apify/run-succeeded.json")))
       .on(items(0), response(200, page(100)));
-    const run = await createApifyClient(http).runActor(
+    const run = await createApifyClient(http, new FakeClock()).runActor(
       "t",
       "curious_coder/linkedin-jobs-scraper",
       {},
@@ -67,7 +102,7 @@ describe("cliente de Apify", () => {
 
   it("401 en cualquier paso es 'expired'; un actor fallido es 'failed' con su estado", async () => {
     const expired = new FakeHttpClient().on(START, response(401, fixture("apify/error-401.json")));
-    const r1 = await createApifyClient(expired).runActor(
+    const r1 = await createApifyClient(expired, new FakeClock()).runActor(
       "t",
       "curious_coder/linkedin-jobs-scraper",
       {},
@@ -79,7 +114,7 @@ describe("cliente de Apify", () => {
     assert.deepEqual(r1, { ok: false, error: "expired" });
 
     const failed = new FakeHttpClient().on(START, response(201, fixture("apify/run-failed.json")));
-    const r2 = await createApifyClient(failed).runActor(
+    const r2 = await createApifyClient(failed, new FakeClock()).runActor(
       "t",
       "curious_coder/linkedin-jobs-scraper",
       {},
@@ -101,7 +136,7 @@ describe("cliente de Apify", () => {
         return response(200, fixture("apify/run-running.json"));
       })
       .on(`${API}/actor-runs/RUN123/abort`, response(200, fixture("apify/run-failed.json")));
-    const run = await createApifyClient(http).runActor(
+    const run = await createApifyClient(http, new FakeClock()).runActor(
       "t",
       "curious_coder/linkedin-jobs-scraper",
       {},

@@ -1,8 +1,7 @@
 // Indeed México vía el actor `valig/indeed-jobs-scraper` de Apify con el token del usuario
 // (elegido el 2026-11-27; ver tests/fixtures/indeed/README.md).
 import type { VacancyModality } from "../../domain/vacancy.js";
-import { APIFY_ITEMS_PER_RUN, isCdmx, runApifyActor, runPlans, text } from "./apify-common.js";
-import { failed, topicMatches } from "./common.js";
+import { APIFY_ITEMS_PER_RUN, isCdmx, searchWithApify, text } from "./apify-common.js";
 import type { PortalAdapter, PortalQuery, RawVacancy } from "./types.js";
 
 export const INDEED_ACTOR = "valig/indeed-jobs-scraper";
@@ -70,33 +69,18 @@ function toVacancy(item: Record<string, unknown>, remoteRun: boolean): RawVacanc
 
 export const indeedAdapter: PortalAdapter = {
   id: "indeed",
-  async search(query, ctx) {
-    const byLink = new Map<string, RawVacancy>();
-    for (const plan of runPlans(query)) {
-      const run = await runApifyActor(ctx, INDEED_ACTOR, {
+  search: (query, ctx) =>
+    searchWithApify(
+      query,
+      ctx,
+      INDEED_ACTOR,
+      (plan) => ({
         country: "mx",
         title: query.topic,
         location: plan.remote ? "remote" : isCdmx(query.location) ? "Ciudad de México" : query.location,
         limit: APIFY_ITEMS_PER_RUN,
         datePosted: datePosted(query.windowDays),
-      });
-      if (!run.ok) {
-        if (byLink.size === 0 || run.outcome.ok) return run.outcome;
-        return failed(run.outcome.error, [...byLink.values()]);
-      }
-      const mapped = run.items.map((item) => toVacancy(item, plan.remote));
-      if (run.items.length > 0 && mapped.every((v) => v === null)) return failed({ kind: "changed" }, []);
-      for (const v of mapped) {
-        if (
-          v !== null &&
-          !byLink.has(v.link) &&
-          topicMatches(query.topic, `${v.title}\n${v.description ?? ""}`)
-        ) {
-          byLink.set(v.link, v);
-        }
-      }
-      ctx.onProgress(byLink.size);
-    }
-    return { ok: true, vacancies: [...byLink.values()] };
-  },
+      }),
+      (item, plan) => toVacancy(item, plan.remote),
+    ),
 };

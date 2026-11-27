@@ -16,7 +16,7 @@ const TOOLS: readonly { tool: ConnectionTool; name: string; purpose: string }[] 
     name: "Google Sheets",
     purpose: "Exportar resultados a hojas nuevas en tu cuenta.",
   },
-  { tool: "apify", name: "Apify", purpose: "Buscar en LinkedIn e Indeed con tu token de Apify." },
+  { tool: "apify", name: "Apify", purpose: "Buscar en OCC, LinkedIn e Indeed con tu token de Apify." },
   { tool: "ai_anthropic", name: AI_PROVIDER_NAMES.anthropic, purpose: "Ranking de vacantes contra tu CV." },
   { tool: "ai_openai", name: AI_PROVIDER_NAMES.openai, purpose: "Ranking de vacantes contra tu CV." },
   { tool: "ai_gemini", name: AI_PROVIDER_NAMES.gemini, purpose: "Ranking de vacantes contra tu CV." },
