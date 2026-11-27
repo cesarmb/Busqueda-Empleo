@@ -2,11 +2,15 @@ import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { MIGRATION_001 } from "./migrations/001_init.js";
+import { MIGRATION_002 } from "./migrations/002_vacancy_description.js";
 
 export type Database = DatabaseSync;
 
 /** Migraciones numeradas, en orden. Nunca se edita una ya publicada: se agrega otra. */
-const MIGRATIONS: readonly (readonly [number, string])[] = [[1, MIGRATION_001]];
+const MIGRATIONS: readonly (readonly [number, string])[] = [
+  [1, MIGRATION_001],
+  [2, MIGRATION_002],
+];
 
 export function openDatabase(path: string): Database {
   if (path !== ":memory:") {

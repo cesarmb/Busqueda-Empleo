@@ -1,0 +1,174 @@
+// Orquestador de una búsqueda (FR-011, FR-015, FR-016, FR-016f): consulta los portales en paralelo, filtra,
+// clasifica el inglés, fusiona duplicados y guarda conforme llegan los resultados.
+import type { PortalAdapter, PortalError, RawVacancy } from "../adapters/portals/types.js";
+import { mexicoToday, withinWindow } from "../domain/dates.js";
+import { classifyEnglish } from "../domain/english-level.js";
+import { matchesGeography, type SearchFilters } from "../domain/filters.js";
+import type { Clock, HttpClient } from "../domain/ports.js";
+import { meetsSalaryFloor } from "../domain/salary.js";
+import { finalStatus, type SearchStatus } from "../domain/search-job.js";
+import type { PortalId, Vacancy } from "../domain/vacancy.js";
+import type { HealthRepo } from "../storage/repositories/health.js";
+import type { PortalProgress, SearchesRepo, SearchJob } from "../storage/repositories/searches.js";
+import type { VacanciesRepo } from "../storage/repositories/vacancies.js";
+
+/** FR-016f: ningún portal ocupa más de 150 s de una búsqueda. */
+export const PORTAL_TIMEOUT_MS = 150_000;
+
+export interface RunSearchDeps {
+  readonly searches: SearchesRepo;
+  readonly vacancies: VacanciesRepo;
+  readonly health: HealthRepo;
+  readonly adapters: ReadonlyMap<PortalId, PortalAdapter>;
+  readonly isPortalActive: (id: PortalId) => boolean;
+  readonly http: HttpClient;
+  readonly clock: Clock;
+}
+
+const ERROR_MESSAGES: Readonly<Record<Exclude<PortalError["kind"], "unknown">, string>> = {
+  blocked: "El portal bloqueó la consulta (verificación anti-bots o acceso denegado)",
+  rate_limited: "El portal limitó las consultas; intenta más tarde",
+  changed: "El portal cambió la estructura de su página",
+  connection: "Falta la conexión que requiere este portal",
+  timeout: "El portal no respondió a tiempo",
+};
+
+const TIMEOUT_MESSAGE = "Tiempo agotado: el portal pasó de 150 s";
+
+function describeError(error: PortalError): string {
+  return error.kind === "unknown" ? error.message : ERROR_MESSAGES[error.kind];
+}
+
+function accept(
+  found: readonly RawVacancy[],
+  topic: string,
+  portal: PortalId,
+  filters: SearchFilters,
+  today: string,
+) {
+  const kept: Vacancy[] = [];
+  for (const raw of found) {
+    const vacancy: Vacancy = {
+      title: raw.title,
+      company: raw.company,
+      link: raw.link,
+      modality: raw.modality,
+      location: raw.location,
+      salary: raw.salary,
+      publishedOn: raw.publishedOn,
+      publishedApprox: raw.publishedApprox,
+      topic,
+      english: classifyEnglish(raw.description),
+      portals: [portal],
+      applicants: raw.applicants,
+      description: raw.description,
+    };
+    if (
+      matchesGeography(vacancy, filters) &&
+      withinWindow(
+        { publishedOn: vacancy.publishedOn, approx: vacancy.publishedApprox },
+        today,
+        filters.windowDays,
+      ) &&
+      meetsSalaryFloor(vacancy.salary, filters.salaryFloor)
+    ) {
+      kept.push(vacancy);
+    }
+  }
+  return kept;
+}
+
+/** Ejecuta la búsqueda `jobId` y devuelve su estado final. */
+export async function runSearch(
+  deps: RunSearchDeps,
+  jobId: string,
+  signal: AbortSignal,
+): Promise<SearchStatus> {
+  const job = deps.searches.get(jobId);
+  if (job === undefined) throw new Error(`No existe la búsqueda ${jobId}`);
+
+  const portals = job.portals.filter((id) => deps.adapters.has(id) && deps.isPortalActive(id));
+  let progress: PortalProgress[] = portals.map((id) => ({ id, state: "pending", count: 0 }));
+  const update = (id: PortalId, patch: Partial<PortalProgress>): void => {
+    progress = progress.map((p) => (p.id === id ? { ...p, ...patch } : p));
+    deps.searches.setProgress(job.id, progress);
+  };
+
+  deps.searches.setStatus(job.id, "running");
+  deps.searches.setProgress(job.id, progress);
+  const today = mexicoToday(deps.clock.now());
+
+  const results = await Promise.all(portals.map((id) => runPortal(deps, job, id, today, signal, update)));
+
+  if (signal.aborted) {
+    deps.searches.setStatus(job.id, "cancelled");
+    return "cancelled";
+  }
+  const status = finalStatus(results.map((ok) => ({ ok })));
+  deps.searches.setStatus(job.id, status);
+  return status;
+}
+
+async function runPortal(
+  deps: RunSearchDeps,
+  job: SearchJob,
+  id: PortalId,
+  today: string,
+  signal: AbortSignal,
+  update: (id: PortalId, patch: Partial<PortalProgress>) => void,
+): Promise<boolean> {
+  const adapter = deps.adapters.get(id);
+  if (adapter === undefined) return false;
+  const stop = new AbortController();
+  const portalSignal = AbortSignal.any([signal, stop.signal]);
+  let count = 0;
+  update(id, { state: "running" });
+
+  const work = (async (): Promise<string | null> => {
+    for (const topic of job.filters.topics) {
+      if (portalSignal.aborted) return null;
+      const outcome = await adapter.search(
+        {
+          topic,
+          windowDays: job.filters.windowDays,
+          modalities: job.filters.modalities,
+          location: job.filters.location,
+        },
+        {
+          http: deps.http,
+          clock: deps.clock,
+          signal: portalSignal,
+          onProgress: (found) => update(id, { count: count + found }),
+        },
+      );
+      const kept = accept(outcome.ok ? outcome.vacancies : outcome.partial, topic, id, job.filters, today);
+      deps.vacancies.merge(job.id, kept);
+      count += kept.length;
+      update(id, { count });
+      if (!outcome.ok) return describeError(outcome.error);
+    }
+    return null;
+  })().catch(() => "Error inesperado al consultar el portal");
+
+  const timer = new AbortController();
+  const timeout = deps.clock.sleep(PORTAL_TIMEOUT_MS, timer.signal).then(
+    () => TIMEOUT_MESSAGE,
+    () => new Promise<never>(() => {}),
+  );
+  const error = await Promise.race([work, timeout]);
+  timer.abort();
+  if (error === TIMEOUT_MESSAGE) stop.abort();
+
+  if (signal.aborted) {
+    update(id, { state: "failed", count, error: "Búsqueda cancelada" });
+    return false;
+  }
+  if (error === null) {
+    update(id, { state: "ok", count });
+    deps.health.record(id, true, null);
+    return true;
+  }
+  update(id, { state: "failed", count, error });
+  deps.health.record(id, false, error);
+  return false;
+}

@@ -110,3 +110,43 @@ export class FakeRandom implements RandomSource {
     return min + (this.#counter % (max - min + 1));
   }
 }
+
+/** Reloj cuyo `sleep` solo termina cuando la prueba avanza el tiempo (para límites de tiempo reales). */
+export class ManualClock implements Clock {
+  #now: number;
+  #timers: { at: number; resolve: () => void }[] = [];
+
+  constructor(isoStart = "2026-11-27T18:00:00.000Z") {
+    this.#now = Date.parse(isoStart);
+  }
+
+  now(): Date {
+    return new Date(this.#now);
+  }
+
+  sleep(ms: number, signal?: AbortSignal): Promise<void> {
+    if (signal?.aborted) return Promise.reject(signal.reason ?? new Error("aborted"));
+    return new Promise((resolve, reject) => {
+      const timer = { at: this.#now + ms, resolve };
+      this.#timers.push(timer);
+      signal?.addEventListener("abort", () => {
+        this.#timers = this.#timers.filter((t) => t !== timer);
+        reject(signal.reason ?? new Error("aborted"));
+      });
+    });
+  }
+
+  /** Avanza el tiempo y despierta los `sleep` vencidos; deja correr las promesas pendientes. */
+  async advance(ms: number): Promise<void> {
+    this.#now += ms;
+    const due = this.#timers.filter((t) => t.at <= this.#now);
+    this.#timers = this.#timers.filter((t) => t.at > this.#now);
+    for (const t of due) t.resolve();
+    await flush();
+  }
+}
+
+/** Deja que terminen las promesas y callbacks pendientes. */
+export async function flush(): Promise<void> {
+  for (let i = 0; i < 5; i += 1) await new Promise((r) => setImmediate(r));
+}
