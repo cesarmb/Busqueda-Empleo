@@ -24,6 +24,8 @@ export interface RunSearchDeps {
   readonly isPortalActive: (id: PortalId) => boolean;
   readonly http: HttpClient;
   readonly clock: Clock;
+  /** Calcula el ranking al terminar los portales, si la búsqueda lo pidió (FR-017). */
+  readonly rank?: (jobId: string, signal: AbortSignal) => Promise<unknown>;
 }
 
 const ERROR_MESSAGES: Readonly<Record<Exclude<PortalError["kind"], "unknown">, string>> = {
@@ -107,6 +109,10 @@ export async function runSearch(
   }
   const status = finalStatus(results.map((ok) => ({ ok })));
   deps.searches.setStatus(job.id, status);
+  if (job.withRanking) {
+    if (status !== "failed" && deps.rank !== undefined) await deps.rank(job.id, signal);
+    else deps.searches.setRanking(job.id, "none", null, null);
+  }
   return status;
 }
 

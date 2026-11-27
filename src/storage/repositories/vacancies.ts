@@ -17,6 +17,17 @@ export interface VacanciesRepo {
   list(searchJobId: string, page: { readonly offset: number; readonly limit: number }): StoredVacancy[];
   all(searchJobId: string): StoredVacancy[];
   count(searchJobId: string): number;
+  /** Guarda ranking, puntaje, razones y fuente (FR-017, FR-017b). */
+  saveRanking(
+    searchJobId: string,
+    rows: readonly {
+      readonly vacancyId: string;
+      readonly rank: number;
+      readonly score: number;
+      readonly why: string;
+      readonly source: "description" | "card";
+    }[],
+  ): void;
 }
 
 type Row = Record<string, unknown>;
@@ -81,6 +92,12 @@ export function createVacanciesRepo(db: Database, ids: IdGenerator): VacanciesRe
   );
   const allRows = db.prepare(`SELECT ${COLUMNS} FROM vacancies WHERE search_job_id = ? ORDER BY rowid`);
   const countRows = db.prepare("SELECT COUNT(*) AS n FROM vacancies WHERE search_job_id = ?");
+  const clearRanking = db.prepare(
+    "UPDATE vacancies SET rank = NULL, score = NULL, why = NULL, score_source = NULL WHERE search_job_id = ?",
+  );
+  const setRanking = db.prepare(
+    "UPDATE vacancies SET rank = ?, score = ?, why = ?, score_source = ? WHERE id = ? AND search_job_id = ?",
+  );
 
   return {
     merge(searchJobId, incoming) {
@@ -106,6 +123,12 @@ export function createVacanciesRepo(db: Database, ids: IdGenerator): VacanciesRe
     },
     count(searchJobId) {
       return Number(countRows.get(searchJobId)?.n ?? 0);
+    },
+    saveRanking(searchJobId, rows) {
+      transaction(db, () => {
+        clearRanking.run(searchJobId);
+        for (const r of rows) setRanking.run(r.rank, r.score, r.why, r.source, r.vacancyId, searchJobId);
+      });
     },
   };
 }

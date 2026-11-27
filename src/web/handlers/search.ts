@@ -2,6 +2,7 @@ import { mexicoToday } from "../../domain/dates.js";
 import { validateFilters } from "../../domain/filters.js";
 import { sortByRecency, sortByScore } from "../../domain/ordering.js";
 import type { Clock } from "../../domain/ports.js";
+import type { AiProvider } from "../../domain/ranking-provider.js";
 import { canStartAnother } from "../../domain/search-job.js";
 import type { PortalsRepo } from "../../storage/repositories/portals.js";
 import type { SearchesRepo } from "../../storage/repositories/searches.js";
@@ -11,11 +12,14 @@ import type { SafeHtml } from "../views/html.js";
 import {
   type FormValues,
   noPortalsMessage,
+  type RankingPanel,
   searchDetailPage,
   searchPage,
   tooManyMessage,
 } from "../views/search.js";
 import { htmlResponse } from "./auth.js";
+
+export type { RankingPanel } from "../views/search.js";
 
 export const PAGE_SIZE = 50;
 const HISTORY_DAYS = 30;
@@ -34,6 +38,12 @@ export function registerSearchRoutes(
     readonly portals: PortalsRepo;
     readonly queue: SearchQueuePort;
     readonly clock: Clock;
+    /** Proveedor con el que se rankearía una búsqueda nueva del usuario; null si falta CV, llave o consentimiento. */
+    readonly rankingFor?: (userId: string) => AiProvider | null;
+    /** Recalcula el ranking en segundo plano. */
+    readonly rerank?: (jobId: string) => Promise<unknown>;
+    /** Estado del CV, del proveedor preferido y del consentimiento para el panel de ranking. */
+    readonly rankingPanel?: (userId: string) => RankingPanel;
   },
 ): void {
   const history = (userId: string) =>
@@ -42,17 +52,30 @@ export function registerSearchRoutes(
       new Date(deps.clock.now().getTime() - HISTORY_DAYS * DAY_MS).toISOString(),
     );
 
-  const formPage = (ctx: AuthedRouteContext, status: number, error: SafeHtml | string, values: FormValues) =>
-    htmlResponse(
+  const panelFor = (userId: string): RankingPanel | undefined => deps.rankingPanel?.(userId);
+
+  const formPage = (
+    ctx: AuthedRouteContext,
+    status: number,
+    error: SafeHtml | string,
+    values: FormValues,
+  ) => {
+    const userId = ctx.session.user.id;
+    return htmlResponse(
       status,
-      searchPage({ session: ctx.session, history: history(ctx.session.user.id), values, error }),
+      searchPage({ session: ctx.session, history: history(userId), values, error, panel: panelFor(userId) }),
     );
+  };
 
   const notFound = (): AppResponse => htmlResponse(404, "<p>No encontramos esa búsqueda.</p>");
 
-  router.get("/search", "search", (ctx) =>
-    htmlResponse(200, searchPage({ session: ctx.session, history: history(ctx.session.user.id) })),
-  );
+  router.get("/search", "search", (ctx) => {
+    const userId = ctx.session.user.id;
+    return htmlResponse(
+      200,
+      searchPage({ session: ctx.session, history: history(userId), panel: panelFor(userId) }),
+    );
+  });
 
   router.post("/search", "search", (ctx) => {
     const form = ctx.req.form;
@@ -75,7 +98,14 @@ export function registerSearchRoutes(
       return formPage(ctx, 409, tooManyMessage(active), values);
     }
 
-    const job = deps.searches.create({ userId, filters: filters.value, portals, withRanking: false });
+    const rankingProvider = deps.rankingFor?.(userId) ?? null;
+    const job = deps.searches.create({
+      userId,
+      filters: filters.value,
+      portals,
+      withRanking: rankingProvider !== null,
+      rankingProvider,
+    });
     deps.queue.kick();
     return { status: 303, headers: { location: `/search/${job.id}` }, body: "" };
   });
@@ -111,6 +141,25 @@ export function registerSearchRoutes(
       headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
       body: JSON.stringify({ status: job.status, portals: job.progress, rankingStatus: job.rankingStatus }),
     };
+  });
+
+  // Recalcula un ranking fallido si siguen vigentes el CV, la llave y el consentimiento (FR-017f).
+  router.post("/search/:id/rerank", "search", (ctx) => {
+    const job = deps.searches.getForUser(ctx.params.id ?? "", ctx.session.user.id);
+    if (job === undefined) return notFound();
+    const provider = deps.rankingFor?.(job.userId) ?? null;
+    const finished = job.status === "done" || job.status === "done_with_failures";
+    if (!finished || provider === null || deps.rerank === undefined || job.rankingStatus === "pending") {
+      return htmlResponse(
+        409,
+        "<p>No se puede recalcular el ranking: revisa que tengas CV, un proveedor de IA conectado en Conectar y tu consentimiento vigente.</p>",
+      );
+    }
+    deps.searches.setRanking(job.id, "pending", provider, null);
+    void deps.rerank(job.id).catch(() => {
+      deps.searches.setRanking(job.id, "failed", provider, "No se pudo recalcular el ranking.");
+    });
+    return { status: 303, headers: { location: `/search/${job.id}` }, body: "" };
   });
 
   router.post("/search/:id/cancel", "search", (ctx) => {

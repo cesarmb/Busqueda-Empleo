@@ -1,4 +1,7 @@
 import { fileURLToPath } from "node:url";
+import { createClaudeProvider } from "./adapters/ai/claude.js";
+import { createGeminiProvider } from "./adapters/ai/gemini.js";
+import { createOpenAiProvider } from "./adapters/ai/openai.js";
 import { createCipher } from "./adapters/crypto.js";
 import {
   buildAuthorizationUrl,
@@ -13,10 +16,16 @@ import { michaelPageAdapter } from "./adapters/portals/michael-page.js";
 import { occAdapter } from "./adapters/portals/occ.js";
 import { nodeRandom, systemClock, uuidIds } from "./adapters/system.js";
 import { loadConfig } from "./config.js";
+import type { AiProvider, RankingProvider } from "./domain/ranking-provider.js";
 import { createSearchQueue } from "./jobs/queue.js";
+import { type RankDeps, rankingProviderFor, rankSearch } from "./jobs/rank-search.js";
 import { runSearch } from "./jobs/run-search.js";
 import { createLogger } from "./logging.js";
 import { migrate, openDatabase } from "./storage/db.js";
+import { createAuditRepo } from "./storage/repositories/audit.js";
+import { createConnectionsRepo } from "./storage/repositories/connections.js";
+import { createConsentsRepo } from "./storage/repositories/consents.js";
+import { createCvsRepo } from "./storage/repositories/cvs.js";
 import { createHealthRepo } from "./storage/repositories/health.js";
 import { createOAuthStatesRepo } from "./storage/repositories/oauth-states.js";
 import { createPortalsRepo } from "./storage/repositories/portals.js";
@@ -25,6 +34,7 @@ import { createUsersRepo } from "./storage/repositories/users.js";
 import { createVacanciesRepo } from "./storage/repositories/vacancies.js";
 import { seedAdmin } from "./storage/seed.js";
 import { type GoogleLogin, registerAuthRoutes } from "./web/handlers/auth.js";
+import { registerCvRoutes } from "./web/handlers/cv.js";
 import { registerSearchRoutes } from "./web/handlers/search.js";
 import { createRouter } from "./web/router.js";
 import { createAppServer } from "./web/server.js";
@@ -95,6 +105,25 @@ const portalHttp = createPoliteHttpClient({
   max429Retries: 1,
   timeoutMs: 20_000,
 });
+// Ranking con el CV y la llave de IA de cada usuario (FR-017 a FR-017g). El sitio no tiene llaves propias.
+const cvs = createCvsRepo(db, systemClock, cipher);
+const consents = createConsentsRepo(db, systemClock, uuidIds);
+const connections = createConnectionsRepo(db, systemClock, uuidIds, cipher);
+const rankDeps: RankDeps = {
+  searches,
+  vacancies,
+  cvs,
+  consents,
+  connections,
+  providers: new Map<AiProvider, RankingProvider>([
+    ["anthropic", createClaudeProvider()],
+    ["openai", createOpenAiProvider({ http: fetchTransport, model: config.openaiRankingModel })],
+    ["gemini", createGeminiProvider({ http: fetchTransport, model: config.geminiRankingModel })],
+  ]),
+};
+const rankingFor = (userId: string) => rankingProviderFor(rankDeps, userId);
+registerCvRoutes(router, { cvs, consents, audit: createAuditRepo(db, systemClock, uuidIds) });
+
 const searchDeps = {
   searches,
   vacancies,
@@ -105,13 +134,30 @@ const searchDeps = {
   isPortalActive: portals.isActive,
   http: portalHttp,
   clock: systemClock,
+  rank: (jobId: string, signal: AbortSignal) => rankSearch(rankDeps, jobId, signal),
 };
 const queue = createSearchQueue({
   searches,
   run: (jobId, signal) => runSearch(searchDeps, jobId, signal),
   onError: (jobId, error) => logger.error("search.failed", { jobId, error: String(error) }),
 });
-registerSearchRoutes(router, { searches, vacancies, portals, queue, clock: systemClock });
+registerSearchRoutes(router, {
+  searches,
+  vacancies,
+  portals,
+  queue,
+  clock: systemClock,
+  rankingFor,
+  rerank: (jobId) => rankSearch(rankDeps, jobId, new AbortController().signal),
+  rankingPanel: (userId) => {
+    const provider = connections.preferredAi(userId)?.provider ?? null;
+    return {
+      cv: cvs.info(userId),
+      provider,
+      consented: provider !== null && consents.active(userId, provider) !== undefined,
+    };
+  },
+});
 queue.start();
 
 const publicDir = fileURLToPath(new URL("../../public/", import.meta.url));

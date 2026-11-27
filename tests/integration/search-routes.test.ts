@@ -5,7 +5,7 @@ import { createPortalsRepo } from "../../src/storage/repositories/portals.js";
 import { createSearchesRepo } from "../../src/storage/repositories/searches.js";
 import { createUsersRepo } from "../../src/storage/repositories/users.js";
 import { createVacanciesRepo } from "../../src/storage/repositories/vacancies.js";
-import { registerSearchRoutes } from "../../src/web/handlers/search.js";
+import { type RankingPanel, registerSearchRoutes } from "../../src/web/handlers/search.js";
 import { createRouter } from "../../src/web/router.js";
 import { createSessionStore, SESSION_COOKIE } from "../../src/web/session.js";
 import { appRequest, cookieFrom } from "../helpers/app.js";
@@ -69,6 +69,51 @@ function vacancy(n: number): Vacancy {
 }
 
 describe("rutas de búsqueda", () => {
+  it("Buscar muestra el panel del CV: subir, conectar proveedor y consentimiento", async () => {
+    const db = freshDb();
+    const clock = new FakeClock();
+    const ids = new SequentialIdGenerator();
+    const users = createUsersRepo(db, clock, ids);
+    const sessions = createSessionStore({ db, clock, random: new FakeRandom(), users, secureCookies: false });
+    const router = createRouter({
+      resolveSession: (req) => sessions.resolve(req.cookies.get(SESSION_COOKIE) ?? ""),
+    });
+    let panel: RankingPanel = { cv: undefined, provider: null, consented: false };
+    registerSearchRoutes(router, {
+      searches: createSearchesRepo(db, clock, ids),
+      vacancies: createVacanciesRepo(db, ids),
+      portals: createPortalsRepo(db),
+      queue: { kick: () => {}, cancel: () => true },
+      clock,
+      rankingPanel: () => panel,
+    });
+    const user = users.create({ email: "ana@b.mx", name: "Ana", role: "user" });
+    const cookie = cookieFrom(sessions.create(user.id).setCookie);
+    const get = async () => String((await router.handle(appRequest("GET", "/search", { cookie }))).body);
+
+    let body = await get();
+    assert.ok(body.includes('enctype="multipart/form-data"'));
+    assert.ok(body.includes('action="/cv"'));
+    assert.ok(body.includes('href="/connect"'));
+
+    panel = {
+      cv: { fileName: "mi-cv.pdf", uploadedAt: "2026-11-27T18:00:00.000Z" },
+      provider: "openai",
+      consented: false,
+    };
+    body = await get();
+    assert.ok(body.includes("mi-cv.pdf"));
+    assert.ok(body.includes('action="/cv/delete"'));
+    assert.ok(body.includes('action="/cv/consent"'));
+    assert.match(body, /OpenAI/);
+    assert.match(body, /store: false/, "muestra el texto completo del consentimiento");
+
+    panel = { ...panel, consented: true };
+    body = await get();
+    assert.ok(body.includes('action="/cv/consent/revoke"'));
+    assert.match(body, /se rankearán/);
+  });
+
   it("POST /search crea la búsqueda con los portales seleccionados y activos y despierta la cola", async () => {
     const { router, portals, searches, kicked, login, db } = setup();
     const ana = login("ana@b.mx");

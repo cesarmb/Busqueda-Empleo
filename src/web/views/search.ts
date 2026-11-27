@@ -1,9 +1,12 @@
 import type { SearchFilters } from "../../domain/filters.js";
+import { AI_PROVIDER_NAMES, type AiProvider } from "../../domain/ranking-provider.js";
 import type { SearchStatus } from "../../domain/search-job.js";
 import type { PortalId } from "../../domain/vacancy.js";
+import type { CvInfo } from "../../storage/repositories/cvs.js";
 import type { SearchJob } from "../../storage/repositories/searches.js";
 import type { StoredVacancy } from "../../storage/repositories/vacancies.js";
 import type { SessionContext } from "../router.js";
+import { CONSENT_TEXTS } from "./consent-texts.js";
 import { html, type SafeHtml } from "./html.js";
 import { page } from "./layout.js";
 
@@ -101,11 +104,60 @@ function historyTable(jobs: readonly SearchJob[]): SafeHtml {
 </table>`;
 }
 
+/** Lo que necesita el panel de ranking: CV, proveedor preferido conectado y consentimiento para él. */
+export interface RankingPanel {
+  readonly cv: CvInfo | undefined;
+  readonly provider: AiProvider | null;
+  readonly consented: boolean;
+}
+
+function hiddenCsrf(session: SessionContext): SafeHtml {
+  return html`<input type="hidden" name="_csrf" value="${session.csrfToken}">`;
+}
+
+function rankingPanel(session: SessionContext, panel: RankingPanel): SafeHtml {
+  const cv =
+    panel.cv === undefined
+      ? html`<form method="post" action="/cv" enctype="multipart/form-data">
+      ${hiddenCsrf(session)}
+      <label>Tu CV en PDF (hasta 5 MB) <input type="file" name="cv" accept="application/pdf" required></label>
+      <button type="submit">Subir CV</button></form>`
+      : html`<p>CV: <strong>${panel.cv.fileName}</strong> (subido el ${panel.cv.uploadedAt.slice(0, 10)}).</p>
+      <form method="post" action="/cv/delete">${hiddenCsrf(session)}<button type="submit">Borrar mi CV</button></form>`;
+
+  let provider: SafeHtml;
+  if (panel.provider === null) {
+    provider = html`<p>Para rankear, conecta tu llave de Claude, ChatGPT o Gemini en <a href="/connect">Conectar</a>.</p>`;
+  } else if (!panel.consented) {
+    const consent = CONSENT_TEXTS[panel.provider];
+    provider = html`<form method="post" action="/cv/consent" class="consent">
+      ${hiddenCsrf(session)}<input type="hidden" name="provider" value="${panel.provider}">
+      <p><strong>Consentimiento para ${AI_PROVIDER_NAMES[panel.provider]}</strong></p>
+      <p>${consent.text}</p>
+      <button type="submit">Doy mi consentimiento</button></form>`;
+  } else {
+    provider = html`<form method="post" action="/cv/consent/revoke">
+      ${hiddenCsrf(session)}<input type="hidden" name="provider" value="${panel.provider}">
+      <p>Consentimiento vigente para ${AI_PROVIDER_NAMES[panel.provider]}.</p>
+      <button type="submit">Retirar mi consentimiento</button></form>`;
+  }
+
+  const ready = panel.cv !== undefined && panel.provider !== null && panel.consented;
+  return html`<section class="ranking-panel"><h2>Ranking con tu CV (opcional)</h2>
+    ${cv}${provider}
+    <p>${
+      ready && panel.provider !== null
+        ? `Tus búsquedas nuevas se rankearán con ${AI_PROVIDER_NAMES[panel.provider]}.`
+        : "Sin CV, proveedor y consentimiento, los resultados se muestran sin ranking."
+    }</p></section>`;
+}
+
 export function searchPage(input: {
   readonly session: SessionContext;
   readonly history: readonly SearchJob[];
   readonly values?: FormValues;
   readonly error?: SafeHtml | string;
+  readonly panel?: RankingPanel | undefined;
 }): SafeHtml {
   return page(
     "Buscar",
@@ -113,6 +165,7 @@ export function searchPage(input: {
     html`<h1>Buscar vacantes</h1>
     ${input.error === undefined ? "" : html`<p class="alert" role="alert">${input.error}</p>`}
     ${searchForm(input.session, input.values ?? DEFAULT_VALUES)}
+    ${input.panel === undefined ? "" : rankingPanel(input.session, input.panel)}
     <h2>Búsquedas recientes</h2>
     ${historyTable(input.history)}`,
   );
@@ -217,7 +270,15 @@ export function searchDetailPage(input: {
             (p) => html`<span>${PORTAL_NAMES[p.id]} (${p.error ?? "error desconocido"}) </span>`,
           )}. Se muestran los resultados de los demás portales.</p>`
     }
-    ${job.rankingError === null ? "" : html`<p class="alert">${job.rankingError}</p>`}
+    ${job.rankingStatus === "pending" && !active ? html`<p>Calculando el ranking con tu CV…</p>` : ""}
+    ${
+      job.rankingStatus === "failed"
+        ? html`<div class="alert"><p>${job.rankingError ?? "No se pudo calcular el ranking."}</p>
+        <form method="post" action="/search/${job.id}/rerank">
+          <input type="hidden" name="_csrf" value="${input.session.csrfToken}">
+          <button type="submit">Recalcular ranking</button></form></div>`
+        : ""
+    }
     ${
       total === 0
         ? active
@@ -228,6 +289,6 @@ export function searchDetailPage(input: {
           ${resultsTable(input.rows, ranked)}
           ${pager(job.id, input.page, input.pageSize, total)}`
     }`,
-    active ? [PROGRESS_SCRIPT] : [],
+    active || job.rankingStatus === "pending" ? [PROGRESS_SCRIPT] : [],
   );
 }

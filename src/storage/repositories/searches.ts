@@ -36,6 +36,8 @@ export interface SearchesRepo {
     readonly filters: SearchFilters;
     readonly portals: readonly PortalId[];
     readonly withRanking: boolean;
+    /** Proveedor con el que se calculará el ranking, si `withRanking`. */
+    readonly rankingProvider?: string | null;
   }): SearchJob;
   get(id: string): SearchJob | undefined;
   /** Solo si pertenece al usuario (FR-016e). */
@@ -45,6 +47,7 @@ export interface SearchesRepo {
   countActive(userId: string): number;
   setStatus(id: string, status: SearchStatus): void;
   setProgress(id: string, progress: readonly PortalProgress[]): void;
+  setRanking(id: string, status: RankingStatus, provider: string | null, error: string | null): void;
 }
 
 type Row = Record<string, unknown>;
@@ -73,7 +76,7 @@ function toJob(r: Row): SearchJob {
 
 export function createSearchesRepo(db: Database, clock: Clock, ids: IdGenerator): SearchesRepo {
   const insert = db.prepare(
-    `INSERT INTO search_jobs (${COLUMNS}) VALUES (?, ?, ?, ?, 'queued', ?, ?, NULL, 'none', NULL, ?, NULL)`,
+    `INSERT INTO search_jobs (${COLUMNS}) VALUES (?, ?, ?, ?, 'queued', ?, ?, ?, ?, NULL, ?, NULL)`,
   );
   const byId = db.prepare(`SELECT ${COLUMNS} FROM search_jobs WHERE id = ?`);
   const byIdForUser = db.prepare(`SELECT ${COLUMNS} FROM search_jobs WHERE id = ? AND user_id = ?`);
@@ -88,6 +91,9 @@ export function createSearchesRepo(db: Database, clock: Clock, ids: IdGenerator)
   );
   const updateStatus = db.prepare("UPDATE search_jobs SET status = ?, finished_at = ? WHERE id = ?");
   const updateProgress = db.prepare("UPDATE search_jobs SET progress = ? WHERE id = ?");
+  const updateRanking = db.prepare(
+    "UPDATE search_jobs SET ranking_status = ?, ranking_provider = ?, ranking_error = ? WHERE id = ?",
+  );
 
   const get = (id: string): SearchJob | undefined => {
     const r = byId.get(id);
@@ -105,6 +111,8 @@ export function createSearchesRepo(db: Database, clock: Clock, ids: IdGenerator)
         JSON.stringify(input.portals),
         JSON.stringify(progress),
         input.withRanking ? 1 : 0,
+        input.withRanking ? (input.rankingProvider ?? null) : null,
+        input.withRanking ? "pending" : "none",
         clock.now().toISOString(),
       );
       const job = get(id);
@@ -130,6 +138,9 @@ export function createSearchesRepo(db: Database, clock: Clock, ids: IdGenerator)
     },
     setProgress(id, progress) {
       updateProgress.run(JSON.stringify(progress), id);
+    },
+    setRanking(id, status, provider, error) {
+      updateRanking.run(status, provider, error, id);
     },
   };
 }
