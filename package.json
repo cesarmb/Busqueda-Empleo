@@ -1,0 +1,31 @@
+{
+  "name": "job-search-portal",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Portal web privado de búsqueda de empleo multiportal",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.client.json --noEmit && tsc -p tsconfig.test.json --noEmit",
+    "lint": "biome check .",
+    "format": "biome format --write .",
+    "pretest": "tsc -p tsconfig.test.json",
+    "test": "node --test --test-reporter=spec \"build-test/tests/**/*.test.js\"",
+    "test:coverage": "tsc -p tsconfig.test.json && node --test --experimental-test-coverage --test-coverage-include=\"build-test/src/domain/**\" --test-coverage-lines=90 --test-coverage-branches=90 \"build-test/tests/**/*.test.js\"",
+    "build": "tsc -p tsconfig.json && tsc -p tsconfig.client.json",
+    "dev": "tsc -p tsconfig.json && tsc -p tsconfig.client.json && node --env-file=.env --watch dist/src/main.js",
+    "start": "node dist/src/main.js"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "1.14.0",
+    "jose": "6.2.18",
+    "node-html-parser": "9.0.7"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.9",
+    "@types/node": "24.19.4",
+    "typescript": "5.9.3"
+  }
+}
