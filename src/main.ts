@@ -21,6 +21,7 @@ import { michaelPageAdapter } from "./adapters/portals/michael-page.js";
 import { occAdapter } from "./adapters/portals/occ.js";
 import { nodeRandom, systemClock, uuidIds } from "./adapters/system.js";
 import { loadConfig } from "./config.js";
+import { eraseUser } from "./domain/erase-user.js";
 import type { AiProvider, RankingProvider } from "./domain/ranking-provider.js";
 import { exportToSheets } from "./export/sheets-export.js";
 import { createSearchQueue } from "./jobs/queue.js";
@@ -40,6 +41,7 @@ import { createSearchesRepo } from "./storage/repositories/searches.js";
 import { createUsersRepo } from "./storage/repositories/users.js";
 import { createVacanciesRepo } from "./storage/repositories/vacancies.js";
 import { seedAdmin } from "./storage/seed.js";
+import { registerAdminUsersRoutes } from "./web/handlers/admin-users.js";
 import { type GoogleLogin, registerAuthRoutes } from "./web/handlers/auth.js";
 import { registerConnectRoutes } from "./web/handlers/connect.js";
 import { registerCvRoutes } from "./web/handlers/cv.js";
@@ -136,22 +138,24 @@ const rankDeps: RankDeps = {
     ["gemini", createGeminiProvider({ http: fetchTransport, model: config.geminiRankingModel })],
   ]),
 };
+const sheetsAuth = createSheetsAuth({
+  http: fetchTransport,
+  clientId: config.googleClientId,
+  clientSecret: config.googleClientSecret,
+  redirectUri: new URL("/connect/google/callback", config.publicBaseUrl).toString(),
+});
 // Conectar (FR-025 a FR-029): Google Sheets, Apify y llaves de IA de cada usuario.
 registerConnectRoutes(router, {
   connections,
   states,
   random: nodeRandom,
-  sheetsAuth: createSheetsAuth({
-    http: fetchTransport,
-    clientId: config.googleClientId,
-    clientSecret: config.googleClientSecret,
-    redirectUri: new URL("/connect/google/callback", config.publicBaseUrl).toString(),
-  }),
+  sheetsAuth,
   apify: createApifyClient(fetchTransport),
   aiProviders: rankDeps.providers,
 });
 const rankingFor = (userId: string) => rankingProviderFor(rankDeps, userId);
-registerCvRoutes(router, { cvs, consents, audit: createAuditRepo(db, systemClock, uuidIds) });
+const audit = createAuditRepo(db, systemClock, uuidIds);
+registerCvRoutes(router, { cvs, consents, audit });
 
 const searchDeps = {
   searches,
@@ -220,6 +224,31 @@ registerPortalsRoutes(router, {
   health,
   connections,
   unavailable: new Map(),
+});
+// Administrar usuarios (FR-031 a FR-035).
+const cancelSearches = (userId: string) => {
+  for (const job of searches.listForUser(userId, new Date(0).toISOString())) {
+    if (job.status === "queued" || job.status === "running") queue.cancel(job.id);
+  }
+};
+const closeSessions = (userId: string) => sessions.destroyAllForUser(userId);
+registerAdminUsersRoutes(router, {
+  users,
+  audit,
+  closeSessions,
+  cancelSearches,
+  erase: (userId) =>
+    eraseUser(
+      {
+        cancelSearches,
+        closeSessions,
+        sheetsToken: (id) => connections.secretFor(id, "google_sheets"),
+        revokeSheets: (token) => sheetsAuth.revoke(token),
+        wipe: (id, email) => users.wipe(id, email),
+        random: nodeRandom,
+      },
+      userId,
+    ),
 });
 queue.start();
 

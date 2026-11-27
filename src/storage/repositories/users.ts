@@ -1,3 +1,4 @@
+import { ERASED_NAME } from "../../domain/erase-user.js";
 import { ALL_SECTIONS, adjustSectionsForRole, type Role, type Section } from "../../domain/permissions.js";
 import type { Clock, IdGenerator } from "../../domain/ports.js";
 import { type NewUser, normalizeEmail, type UserStatus, type UserSummary } from "../../domain/users.js";
@@ -24,7 +25,22 @@ export interface UsersRepo {
   setRole(id: string, role: Role): void;
   sections(id: string): Section[];
   setSections(id: string, sections: readonly Section[]): void;
+  /** Borra los datos personales y deja la cuenta como eliminada (FR-033a); conserva la auditoría. */
+  wipe(id: string, erasedEmail: string): void;
 }
+
+/** Tablas con datos personales que se borran en la eliminación definitiva. */
+const PERSONAL_TABLES = [
+  "cvs",
+  "cv_consents",
+  "exports",
+  "search_jobs",
+  "user_portal_selection",
+  "connections",
+  "sessions",
+  "oauth_states",
+  "user_sections",
+] as const;
 
 type Row = Record<string, unknown>;
 
@@ -118,7 +134,22 @@ export function createUsersRepo(db: Database, clock: Clock, ids: IdGenerator): U
       return ALL_SECTIONS.filter((s) => set.has(s));
     },
     setSections(id, sections) {
-      transaction(db, () => replaceSections(id, sections));
+      transaction(db, () => {
+        replaceSections(id, sections);
+        db.prepare("UPDATE users SET updated_at = ? WHERE id = ?").run(clock.now().toISOString(), id);
+      });
+    },
+    wipe(id, erasedEmail) {
+      const now = clock.now().toISOString();
+      transaction(db, () => {
+        db.prepare(
+          "DELETE FROM vacancies WHERE search_job_id IN (SELECT id FROM search_jobs WHERE user_id = ?)",
+        ).run(id);
+        for (const table of PERSONAL_TABLES) db.prepare(`DELETE FROM ${table} WHERE user_id = ?`).run(id);
+        db.prepare(
+          "UPDATE users SET name = ?, email = ?, status = 'erased', erased_at = ?, updated_at = ? WHERE id = ?",
+        ).run(ERASED_NAME, erasedEmail, now, now, id);
+      });
     },
   };
 }

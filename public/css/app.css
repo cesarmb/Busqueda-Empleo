@@ -298,3 +298,18 @@ select:focus-visible {
   color: var(--muted);
   cursor: not-allowed;
 }
+
+/* Administrar usuarios */
+.table-scroll {
+  overflow-x: auto;
+}
+
+.admin-users fieldset label {
+  display: inline-block;
+  margin-right: 0.75rem;
+  white-space: nowrap;
+}
+
+.admin-users .actions form {
+  margin-bottom: 0.4rem;
+}

@@ -273,14 +273,14 @@ recuperable (quickstart escenarios 3, 12, 13, 14).
 
 ### Pruebas para User Story 6 (escribir primero, deben fallar)
 
-- [ ] T114 [US6] Prueba de administración de usuarios en `tests/integration/admin-users.test.ts`: alta con correo, nombre y rol, 409 si el correo existe (FR-031); `POST /admin/users/:id/sections` con una sección fuera del máximo del rol → 422 (FR-032a); cambio de rol ajusta secciones (FR-032b); el último administrador activo no se puede dar de baja ni perder el rol (FR-034); baja lógica cierra sus sesiones y cancela sus búsquedas en curso (FR-033); reactivar un `erased` → 422 (FR-033c); los cambios de permisos aplican en la siguiente acción del usuario; si dos administradores editan a la vez, gana el último guardado y el otro ve el aviso de que los datos cambiaron (comparando `updated_at`)
-- [ ] T115 [US6] Prueba de eliminación definitiva en `tests/integration/admin-erase.test.ts`: exige `confirm` igual al correo del usuario (FR-033b); borra CV, consentimientos, búsquedas, vacantes, exportaciones, selección de portales y conexiones, revocando en Google cuando se puede (FR-033a); deja `status = erased`, `name = "Cuenta eliminada"` y el correo como hash irreversible; conserva y agrega registros en `audit_log`
-- [ ] T116 [P] [US6] Prueba de auditoría en `tests/integration/audit.test.ts`: altas, bajas, reactivaciones, eliminaciones, cambios de secciones y de rol quedan con actor, acción, objetivo y fecha, sin datos personales en `details` (FR-035)
+- [X] T114 [US6] Prueba de administración de usuarios en `tests/integration/admin-users.test.ts`: alta con correo, nombre y rol, 409 si el correo existe (FR-031); `POST /admin/users/:id/sections` con una sección fuera del máximo del rol → 422 (FR-032a); cambio de rol ajusta secciones (FR-032b); el último administrador activo no se puede dar de baja ni perder el rol (FR-034); baja lógica cierra sus sesiones y cancela sus búsquedas en curso (FR-033); reactivar un `erased` → 422 (FR-033c); los cambios de permisos aplican en la siguiente acción del usuario; si dos administradores editan a la vez, gana el último guardado y el otro ve el aviso de que los datos cambiaron (comparando `updated_at`)
+- [X] T115 [US6] Prueba de eliminación definitiva en `tests/integration/admin-erase.test.ts`: exige `confirm` igual al correo del usuario (FR-033b); borra CV, consentimientos, búsquedas, vacantes, exportaciones, selección de portales y conexiones, revocando en Google cuando se puede (FR-033a); deja `status = erased`, `name = "Cuenta eliminada"` y el correo como hash irreversible; conserva y agrega registros en `audit_log`
+- [X] T116 [P] [US6] Prueba de auditoría en `tests/integration/audit.test.ts`: altas, bajas, reactivaciones, eliminaciones, cambios de secciones y de rol quedan con actor, acción, objetivo y fecha, sin datos personales en `details` (FR-035)
 
 ### Implementación para User Story 6
 
-- [ ] T117 [US6] Implementar `src/web/handlers/admin-users.ts` y `src/web/views/admin-users.ts` (lista, alta, secciones, rol, baja, reactivación) con registro en auditoría para pasar T114 y T116
-- [ ] T118 [US6] Implementar la eliminación definitiva en `src/domain/erase-user.ts` y `POST /admin/users/:id/erase` con pantalla de confirmación que dice qué se borra y que no se puede deshacer, para pasar T115
+- [X] T117 [US6] Implementar `src/web/handlers/admin-users.ts` y `src/web/views/admin-users.ts` (lista, alta, secciones, rol, baja, reactivación) con registro en auditoría para pasar T114 y T116
+- [X] T118 [US6] Implementar la eliminación definitiva en `src/domain/erase-user.ts` y `POST /admin/users/:id/erase` con pantalla de confirmación que dice qué se borra y que no se puede deshacer, para pasar T115
 
 **Checkpoint**: El administrador puede operar el sitio con varias personas.
 
