@@ -1,0 +1,112 @@
+// Cliente mínimo de la API de Apify v2 con el token de cada usuario (contracts/external-services.md):
+// valida el token, ejecuta un actor, espera a que termine y lee su dataset por páginas.
+import type { HttpClient, HttpResponse } from "../domain/ports.js";
+
+const API = "https://api.apify.com/v2";
+/** Segundos que Apify mantiene abierta cada petición esperando el fin de la corrida (menos que el límite HTTP). */
+const WAIT_SECS = 15;
+const PAGE = 100;
+const RUNNING = new Set(["READY", "RUNNING"]);
+
+export type ApifyRun =
+  | { readonly ok: true; readonly items: Record<string, unknown>[] }
+  | {
+      readonly ok: false;
+      readonly error: "expired" | "failed" | "unavailable" | "cancelled";
+      readonly message?: string;
+    };
+
+export interface ApifyClient {
+  validateToken(token: string): Promise<boolean>;
+  runActor(
+    token: string,
+    actor: string,
+    input: Record<string, unknown>,
+    opts: { readonly signal: AbortSignal; readonly maxItems: number },
+  ): Promise<ApifyRun>;
+}
+
+function body(res: HttpResponse): unknown {
+  try {
+    return JSON.parse(res.body);
+  } catch {
+    return null;
+  }
+}
+
+function runInfo(res: HttpResponse): { id: string; status: string; datasetId: string } | null {
+  const data = (body(res) as { data?: Record<string, unknown> } | null)?.data;
+  if (data === undefined || typeof data.id !== "string" || typeof data.status !== "string") return null;
+  return { id: data.id, status: data.status, datasetId: String(data.defaultDatasetId ?? "") };
+}
+
+export function createApifyClient(http: HttpClient): ApifyClient {
+  const auth = (token: string) => ({ authorization: `Bearer ${token}` });
+
+  async function call(req: Parameters<HttpClient["request"]>[0]): Promise<HttpResponse | "offline"> {
+    try {
+      return await http.request(req);
+    } catch {
+      return "offline";
+    }
+  }
+
+  function failure(res: HttpResponse | "offline"): ApifyRun {
+    if (res !== "offline" && (res.status === 401 || res.status === 403))
+      return { ok: false, error: "expired" };
+    return { ok: false, error: "unavailable" };
+  }
+
+  return {
+    async validateToken(token) {
+      const res = await call({ url: `${API}/users/me`, headers: auth(token) });
+      return res !== "offline" && res.status === 200;
+    },
+
+    async runActor(token, actor, input, opts) {
+      const started = await call({
+        url: `${API}/acts/${actor.replace("/", "~")}/runs?waitForFinish=${WAIT_SECS}`,
+        method: "POST",
+        headers: { ...auth(token), "content-type": "application/json" },
+        body: JSON.stringify(input),
+        signal: opts.signal,
+      });
+      if (started === "offline" || started.status >= 300) return failure(started);
+      let run = runInfo(started);
+      if (run === null) return { ok: false, error: "unavailable" };
+
+      while (RUNNING.has(run.status)) {
+        if (opts.signal.aborted) {
+          await call({ url: `${API}/actor-runs/${run.id}/abort`, method: "POST", headers: auth(token) });
+          return { ok: false, error: "cancelled" };
+        }
+        const polled = await call({
+          url: `${API}/actor-runs/${run.id}?waitForFinish=${WAIT_SECS}`,
+          headers: auth(token),
+          signal: opts.signal,
+        });
+        if (opts.signal.aborted) continue;
+        if (polled === "offline" || polled.status >= 300) return failure(polled);
+        run = runInfo(polled) ?? run;
+      }
+      if (run.status !== "SUCCEEDED") {
+        return { ok: false, error: "failed", message: `El actor de Apify terminó con estado ${run.status}` };
+      }
+
+      const items: Record<string, unknown>[] = [];
+      for (let offset = 0; items.length < opts.maxItems; offset += PAGE) {
+        const res = await call({
+          url: `${API}/datasets/${run.datasetId}/items?clean=true&format=json&offset=${offset}&limit=${PAGE}`,
+          headers: auth(token),
+          signal: opts.signal,
+        });
+        if (res === "offline" || res.status >= 300) return failure(res);
+        const page = body(res);
+        if (!Array.isArray(page)) return { ok: false, error: "unavailable" };
+        items.push(...(page as Record<string, unknown>[]));
+        if (page.length < PAGE) break;
+      }
+      return { ok: true, items: items.slice(0, opts.maxItems) };
+    },
+  };
+}

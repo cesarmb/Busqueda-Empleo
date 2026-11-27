@@ -1,0 +1,116 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { createApifyClient } from "../../src/adapters/apify.js";
+import { FakeHttpClient, fixture, response } from "../helpers/fakes.js";
+
+const API = "https://api.apify.com/v2";
+const START = `${API}/acts/curious_coder~linkedin-jobs-scraper/runs?waitForFinish=15`;
+const POLL = `${API}/actor-runs/RUN123?waitForFinish=15`;
+const items = (offset: number) =>
+  `${API}/datasets/DS456/items?clean=true&format=json&offset=${offset}&limit=100`;
+
+function page(n: number, start = 0): string {
+  return JSON.stringify(Array.from({ length: n }, (_, i) => ({ id: String(start + i) })));
+}
+
+describe("cliente de Apify", () => {
+  it("valida el token con una llamada de solo lectura a /users/me", async () => {
+    const ok = new FakeHttpClient().on(`${API}/users/me`, response(200, fixture("apify/user-me.json")));
+    assert.equal(await createApifyClient(ok).validateToken("apify_api_tok"), true);
+    assert.equal(ok.requests[0]?.method ?? "GET", "GET");
+    assert.equal(ok.requests[0]?.headers?.authorization, "Bearer apify_api_tok");
+    const bad = new FakeHttpClient().on(`${API}/users/me`, response(401, fixture("apify/error-401.json")));
+    assert.equal(await createApifyClient(bad).validateToken("x"), false);
+  });
+
+  it("ejecuta el actor, espera a que termine y lee el dataset por páginas hasta el máximo", async () => {
+    const http = new FakeHttpClient()
+      .on(START, response(201, fixture("apify/run-running.json")))
+      .on(
+        POLL,
+        response(200, fixture("apify/run-running.json")),
+        response(200, fixture("apify/run-succeeded.json")),
+      )
+      .on(items(0), response(200, page(100)))
+      .on(items(100), response(200, page(30, 100)));
+    const run = await createApifyClient(http).runActor(
+      "apify_api_tok",
+      "curious_coder/linkedin-jobs-scraper",
+      { keywords: "java" },
+      { signal: new AbortController().signal, maxItems: 500 },
+    );
+    assert.equal(run.ok, true);
+    assert.equal(run.ok ? run.items.length : 0, 130);
+    const start = http.requests[0];
+    assert.equal(start?.method, "POST");
+    assert.deepEqual(JSON.parse(start?.body ?? "{}"), { keywords: "java" });
+    assert.equal(start?.headers?.authorization, "Bearer apify_api_tok");
+    assert.equal(http.requests.filter((r) => r.url === POLL).length, 2, "espera mientras sigue corriendo");
+  });
+
+  it("no lee más páginas que el máximo pedido", async () => {
+    const http = new FakeHttpClient()
+      .on(START, response(201, fixture("apify/run-succeeded.json")))
+      .on(items(0), response(200, page(100)));
+    const run = await createApifyClient(http).runActor(
+      "t",
+      "curious_coder/linkedin-jobs-scraper",
+      {},
+      {
+        signal: new AbortController().signal,
+        maxItems: 50,
+      },
+    );
+    assert.equal(run.ok ? run.items.length : 0, 50);
+    assert.equal(http.requests.filter((r) => r.url.includes("/items")).length, 1);
+  });
+
+  it("401 en cualquier paso es 'expired'; un actor fallido es 'failed' con su estado", async () => {
+    const expired = new FakeHttpClient().on(START, response(401, fixture("apify/error-401.json")));
+    const r1 = await createApifyClient(expired).runActor(
+      "t",
+      "curious_coder/linkedin-jobs-scraper",
+      {},
+      {
+        signal: new AbortController().signal,
+        maxItems: 10,
+      },
+    );
+    assert.deepEqual(r1, { ok: false, error: "expired" });
+
+    const failed = new FakeHttpClient().on(START, response(201, fixture("apify/run-failed.json")));
+    const r2 = await createApifyClient(failed).runActor(
+      "t",
+      "curious_coder/linkedin-jobs-scraper",
+      {},
+      {
+        signal: new AbortController().signal,
+        maxItems: 10,
+      },
+    );
+    assert.equal(r2.ok ? "" : r2.error, "failed");
+    assert.match(r2.ok ? "" : (r2.message ?? ""), /FAILED/);
+  });
+
+  it("si la búsqueda se cancela, aborta la corrida en Apify para no seguir gastando", async () => {
+    const controller = new AbortController();
+    const http = new FakeHttpClient()
+      .on(START, response(201, fixture("apify/run-running.json")))
+      .on(POLL, () => {
+        controller.abort();
+        return response(200, fixture("apify/run-running.json"));
+      })
+      .on(`${API}/actor-runs/RUN123/abort`, response(200, fixture("apify/run-failed.json")));
+    const run = await createApifyClient(http).runActor(
+      "t",
+      "curious_coder/linkedin-jobs-scraper",
+      {},
+      {
+        signal: controller.signal,
+        maxItems: 10,
+      },
+    );
+    assert.equal(run.ok ? "" : run.error, "cancelled");
+    assert.ok(http.requests.some((r) => r.url.endsWith("/abort") && r.method === "POST"));
+  });
+});

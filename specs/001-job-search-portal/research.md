@@ -240,7 +240,9 @@ contra HTML/JSON grabado (tests/contract). Todos respetan pausas y reintentos; n
 5. Hireline (2026-11-27): no responde desde el equipo de desarrollo. Decisión: el usuario guarda las
    páginas desde su navegador para grabar fixtures (T048); si tampoco abren, Hireline queda en el catálogo
    desactivado hasta que responda.
-2. Elegir el actor de Apify para Indeed (R8).
+2. ~~Elegir el actor de Apify para Indeed~~ Resuelto el 2026-11-27: `valig/indeed-jobs-scraper` (43,700 usuarios,
+   4.7, US$0.0001 por vacante, entrada con `country: "mx"`); comparación en `tests/fixtures/indeed/README.md`.
+   Actores para OCC explorados (T104a) y sin adoptar todavía: ver `tests/fixtures/occ/README.md`.
 3. ~~Fijar los campos de ChatGPT y Gemini~~ Resuelto el 2026-11-27 con la documentación vigente:
    ChatGPT usa `POST /v1/responses` con `input_file` + `file_data` (data URL), `text.format` json_schema
    estricto y `store: false`; Gemini usa `models/{modelo}:generateContent` con `inlineData` y

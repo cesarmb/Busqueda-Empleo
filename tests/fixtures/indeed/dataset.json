@@ -1,0 +1,65 @@
+[
+  {
+    "key": "a1b2c3d4e5f60718",
+    "url": "https://mx.indeed.com/viewjob?jk=a1b2c3d4e5f60718",
+    "title": "Desarrollador Java Senior",
+    "jobUrl": "https://empleos.ejemplo.mx/vacantes/java-senior",
+    "datePublished": "2026-11-24T06:00:00.000Z",
+    "dateOnIndeed": "2026-11-24T15:12:00.000Z",
+    "expired": false,
+    "language": "es",
+    "location": {
+      "countryName": "Mexico",
+      "countryCode": "MX",
+      "admin1Code": "CDMX",
+      "city": "Ciudad de México",
+      "postalCode": null
+    },
+    "employer": { "name": "Banco Ejemplo", "companyPageUrl": "https://mx.indeed.com/cmp/Banco-Ejemplo" },
+    "attributes": { "CF3CP": "Tiempo completo", "PAXZC": "Trabajo híbrido", "EVPJU": "Java" },
+    "jobTypes": { "CF3CP": "Tiempo completo" },
+    "baseSalary": { "min": 55000, "max": 70000, "unitOfWork": "MONTH", "currencyCode": "MXN" },
+    "description": {
+      "text": "Desarrollo de microservicios con Java 17 y Spring Boot. Inglés intermedio (B1).",
+      "html": "<p>Desarrollo de microservicios con Java 17 y Spring Boot. Inglés intermedio (B1).</p>"
+    }
+  },
+  {
+    "key": "b2c3d4e5f6071829",
+    "url": "https://mx.indeed.com/viewjob?jk=b2c3d4e5f6071829",
+    "title": "Backend Engineer (Spring Boot) - Remoto",
+    "jobUrl": null,
+    "datePublished": "2026-11-20T06:00:00.000Z",
+    "dateOnIndeed": "2026-11-20T10:00:00.000Z",
+    "expired": false,
+    "language": "es",
+    "location": { "countryName": "Mexico", "countryCode": "MX", "admin1Code": "JAL", "city": "Guadalajara" },
+    "employer": { "name": "Software Ejemplo" },
+    "attributes": { "XXREM": "Remoto" },
+    "jobTypes": {},
+    "baseSalary": null,
+    "description": { "text": "Servicios REST con Spring Boot para clientes en Estados Unidos.", "html": "" }
+  },
+  {
+    "key": "c3d4e5f607182930",
+    "url": "https://mx.indeed.com/viewjob?jk=c3d4e5f607182930",
+    "title": "Arquitecto de Software",
+    "datePublished": "2026-11-25T06:00:00.000Z",
+    "location": { "countryCode": "MX", "city": "Ciudad de México" },
+    "employer": { "name": "Consultora Ejemplo" },
+    "attributes": {},
+    "baseSalary": { "min": 900000, "max": 1200000, "unitOfWork": "YEAR", "currencyCode": "MXN" },
+    "description": { "text": "Arquitectura de microservicios en la nube.", "html": "" }
+  },
+  {
+    "key": "d4e5f60718293041",
+    "url": "https://mx.indeed.com/viewjob?jk=d4e5f60718293041",
+    "title": "Cajero",
+    "datePublished": "2026-11-25T06:00:00.000Z",
+    "location": { "countryCode": "MX", "city": "Ciudad de México" },
+    "employer": { "name": "Tienda Ejemplo" },
+    "attributes": {},
+    "baseSalary": null,
+    "description": { "text": "Atención en caja.", "html": "" }
+  }
+]

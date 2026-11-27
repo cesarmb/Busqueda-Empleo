@@ -32,7 +32,8 @@ const ERROR_MESSAGES: Readonly<Record<Exclude<PortalError["kind"], "unknown">, s
   blocked: "El portal bloqueó la consulta (verificación anti-bots o acceso denegado)",
   rate_limited: "El portal limitó las consultas; intenta más tarde",
   changed: "El portal cambió la estructura de su página",
-  connection: "Falta la conexión que requiere este portal",
+  connection: "Falta la conexión que requiere este portal; conéctala en Conectar",
+  expired: "Apify rechazó tu token; vuelve a conectarlo en Conectar",
   timeout: "El portal no respondió a tiempo",
 };
 

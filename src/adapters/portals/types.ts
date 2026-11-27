@@ -36,6 +36,8 @@ export type PortalError =
   | { readonly kind: "rate_limited" }
   | { readonly kind: "changed" }
   | { readonly kind: "connection" }
+  /** El servicio rechazó la credencial del usuario (FR-029): la conexión pasa a "caducada". */
+  | { readonly kind: "expired" }
   | { readonly kind: "timeout" }
   | { readonly kind: "unknown"; readonly message: string };
 
