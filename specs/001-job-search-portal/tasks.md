@@ -55,14 +55,14 @@ sesión con Google. Todas las historias dependen de esto.
 
 ### Pruebas (escribir primero, deben fallar)
 
-- [ ] T008 [P] Prueba de configuración en `tests/unit/config.test.ts`: falla si falta cualquier variable de `.env.example`, si `DATA_ENCRYPTION_KEY` no decodifica a exactamente 32 bytes en base64, o si `PUBLIC_BASE_URL` no es URL; normaliza `SEED_ADMIN_EMAIL` a minúsculas
-- [ ] T009 [P] Prueba de cifrado en `tests/unit/adapters/crypto.test.ts`: AES-256-GCM cifra y descifra; dos cifrados del mismo texto difieren (nonce aleatorio inyectado); un byte alterado hace fallar el descifrado
+- [X] T008 [P] Prueba de configuración en `tests/unit/config.test.ts`: falla si falta cualquier variable de `.env.example`, si `DATA_ENCRYPTION_KEY` no decodifica a exactamente 32 bytes en base64, o si `PUBLIC_BASE_URL` no es URL; normaliza `SEED_ADMIN_EMAIL` a minúsculas
+- [X] T009 [P] Prueba de cifrado en `tests/unit/adapters/crypto.test.ts`: AES-256-GCM cifra y descifra; dos cifrados del mismo texto difieren (nonce aleatorio inyectado); un byte alterado hace fallar el descifrado
 - [ ] T010 [P] Prueba de migraciones en `tests/integration/db.test.ts`: sobre `:memory:` crea todas las tablas de data-model.md, es idempotente al correr dos veces y siembra los seis portales `occ`, `hireline`, `indeed`, `michael_page`, `computrabajo`, `linkedin` activos, con `requires_connection = 'apify'` solo en `indeed` y `linkedin`
-- [ ] T011 [P] Prueba de plantillas en `tests/unit/web/html.test.ts`: la etiqueta `html` escapa `& < > " '` en todo valor interpolado y solo deja pasar fragmentos marcados como seguros por la propia función
-- [ ] T012 [P] Prueba de permisos en `tests/unit/domain/permissions.test.ts`: `maxSections('user')` = `home, search, portals, connect`; `maxSections('admin')` = esas más `admin_portals, admin_users`; rechaza asignar a un `user` una sección fuera de su máximo; un `admin` siempre conserva `admin_users`; al cambiar de rol las secciones se ajustan al máximo del nuevo rol (FR-032a–c)
-- [ ] T013 [P] Prueba de reglas de usuarios en `tests/unit/domain/users.test.ts`: correo en minúsculas y obligatorio, `name` de 1–100 caracteres, `role` ∈ `user | admin`, `status` ∈ `active | deactivated | erased`, transiciones `active→deactivated→active`, `erased` terminal, y "siempre existe al menos un admin con status = active" (FR-034)
-- [ ] T014 [P] Prueba del cliente HTTP en `tests/unit/adapters/http-client.test.ts` con `FakeClock`: pausa de 500–700 ms entre peticiones al mismo host, ante 429 espera 3 s y reintenta hasta 2 veces, cancela con `AbortSignal`, y aplica límite de tiempo por petición
-- [ ] T015 [P] Prueba del registro técnico en `tests/unit/logging.test.ts`: escribe JSON a la salida estándar y elimina de los campos cualquier correo, llave, token o texto de CV (FR-027)
+- [X] T011 [P] Prueba de plantillas en `tests/unit/web/html.test.ts`: la etiqueta `html` escapa `& < > " '` en todo valor interpolado y solo deja pasar fragmentos marcados como seguros por la propia función
+- [X] T012 [P] Prueba de permisos en `tests/unit/domain/permissions.test.ts`: `maxSections('user')` = `home, search, portals, connect`; `maxSections('admin')` = esas más `admin_portals, admin_users`; rechaza asignar a un `user` una sección fuera de su máximo; un `admin` siempre conserva `admin_users`; al cambiar de rol las secciones se ajustan al máximo del nuevo rol (FR-032a–c)
+- [X] T013 [P] Prueba de reglas de usuarios en `tests/unit/domain/users.test.ts`: correo en minúsculas y obligatorio, `name` de 1–100 caracteres, `role` ∈ `user | admin`, `status` ∈ `active | deactivated | erased`, transiciones `active→deactivated→active`, `erased` terminal, y "siempre existe al menos un admin con status = active" (FR-034)
+- [X] T014 [P] Prueba del cliente HTTP en `tests/unit/adapters/http-client.test.ts` con `FakeClock`: pausa de 500–700 ms entre peticiones al mismo host, ante 429 espera 3 s y reintenta hasta 2 veces, cancela con `AbortSignal`, y aplica límite de tiempo por petición
+- [X] T015 [P] Prueba del registro técnico en `tests/unit/logging.test.ts`: escribe JSON a la salida estándar y elimina de los campos cualquier correo, llave, token o texto de CV (FR-027)
 - [ ] T016 Prueba del enrutador en `tests/unit/web/router.test.ts`: sin sesión responde 302 a `/login`; sin la sección requerida responde 403; POST sin token CSRF o con token distinto responde 403; rutas públicas no exigen sesión
 - [ ] T017 Prueba de sesiones en `tests/integration/session.test.ts`: la cookie es `HttpOnly; Secure; SameSite=Lax; Path=/`; en base solo se guarda el hash SHA-256 del identificador; expira tras 30 min sin actividad (FR-006); una sesión de un usuario `deactivated` o `erased` se invalida en su siguiente petición (FR-033)
 - [ ] T018 [P] Prueba de contrato de Google OIDC en `tests/contract/google-oidc.test.ts` con JWKS y tokens de `tests/fixtures/google/`: rechaza firma inválida, `iss` o `aud` incorrectos, `exp` vencido y `email_verified = false`; arma la URL de autorización con alcances solo `openid email profile`, PKCE S256 y `state`
@@ -73,14 +73,14 @@ sesión con Google. Todas las historias dependen de esto.
 
 ### Implementación
 
-- [ ] T023 [P] Implementar `src/config.ts` para pasar T008
-- [ ] T024 [P] Implementar `src/adapters/crypto.ts` (AES-256-GCM con `node:crypto`) para pasar T009
+- [X] T023 [P] Implementar `src/config.ts` para pasar T008
+- [X] T024 [P] Implementar `src/adapters/crypto.ts` (AES-256-GCM con `node:crypto`) para pasar T009
 - [ ] T025 Implementar `src/storage/db.ts` (`node:sqlite`, WAL, aplicación de migraciones numeradas) y `src/storage/migrations/001_init.sql` con todas las tablas, PK, FK, únicos e índices de data-model.md, incluido el sembrado de portales, para pasar T010
-- [ ] T026 [P] Implementar `src/web/views/html.ts` para pasar T011
-- [ ] T027 [P] Implementar `src/domain/permissions.ts` para pasar T012
-- [ ] T028 [P] Implementar `src/domain/users.ts` para pasar T013
-- [ ] T029 [P] Implementar `src/adapters/http-client.ts` para pasar T014
-- [ ] T030 [P] Implementar `src/logging.ts` para pasar T015
+- [X] T026 [P] Implementar `src/web/views/html.ts` para pasar T011
+- [X] T027 [P] Implementar `src/domain/permissions.ts` para pasar T012
+- [X] T028 [P] Implementar `src/domain/users.ts` para pasar T013
+- [X] T029 [P] Implementar `src/adapters/http-client.ts` para pasar T014
+- [X] T030 [P] Implementar `src/logging.ts` para pasar T015
 - [ ] T031 Implementar `src/storage/repositories/users.ts` (alta, búsqueda por correo, secciones en `user_sections`, cambio de estado) y `src/storage/repositories/audit.ts` (tabla `audit_log`) para pasar T021
 - [ ] T032 Implementar `src/web/router.ts` para pasar T016
 - [ ] T033 Implementar `src/web/session.ts` y `src/storage/repositories/sessions.ts` para pasar T017
