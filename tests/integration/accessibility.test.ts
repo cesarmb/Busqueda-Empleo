@@ -1,0 +1,77 @@
+// T129: accesibilidad básica de todas las pantallas: idioma, un solo h1, salto al contenido, campos con
+// etiqueta, botones con texto y menú lateral navegable con teclado (enlaces reales).
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { type HTMLElement, parse } from "node-html-parser";
+import { ADMIN_EMAIL, fullApp } from "../helpers/full-app.js";
+
+function problems(page: string, body: string): string[] {
+  const root = parse(body);
+  const found: string[] = [];
+  const say = (msg: string) => found.push(`${page}: ${msg}`);
+
+  if (root.querySelector("html")?.getAttribute("lang") !== "es") say("falta lang=es");
+  if (root.querySelectorAll("h1").length !== 1) say(`tiene ${root.querySelectorAll("h1").length} h1`);
+  const main = root.querySelector("main");
+  if (main === null) say("falta <main>");
+
+  const labelled = new Set(root.querySelectorAll("label[for]").map((l) => l.getAttribute("for")));
+  const insideLabel = (el: HTMLElement): boolean => {
+    for (let p = el.parentNode; p !== null; p = p.parentNode) if (p.rawTagName === "label") return true;
+    return false;
+  };
+  for (const field of root.querySelectorAll("input, select, textarea")) {
+    const type = field.getAttribute("type") ?? "text";
+    if (field.rawTagName === "input" && ["hidden", "submit", "button"].includes(type)) continue;
+    const id = field.getAttribute("id");
+    const ok =
+      insideLabel(field) ||
+      (id !== undefined && labelled.has(id)) ||
+      (field.getAttribute("aria-label") ?? "").trim() !== "";
+    if (!ok) say(`campo sin etiqueta: ${field.toString().slice(0, 80)}`);
+  }
+  for (const button of root.querySelectorAll("button")) {
+    if (button.text.trim() === "" && (button.getAttribute("aria-label") ?? "") === "") say("botón sin texto");
+  }
+  for (const img of root.querySelectorAll("img"))
+    if (img.getAttribute("alt") === undefined) say("imagen sin alt");
+
+  const nav = root.querySelector("nav.sidebar");
+  if (nav !== null) {
+    const skip = root.querySelector("a.skip-link");
+    if (skip === null || skip.getAttribute("href") !== "#contenido")
+      say("falta el enlace para saltar al contenido");
+    if (main?.getAttribute("id") !== "contenido") say("<main> sin id=contenido");
+    if (nav.querySelectorAll("a[href]").length === 0) say("el menú lateral no tiene enlaces");
+    if (nav.querySelector("[tabindex='-1']") !== null)
+      say("hay elementos del menú fuera del orden del teclado");
+  }
+  return found;
+}
+
+describe("accesibilidad básica de las pantallas", () => {
+  it("todas las pantallas cumplen la revisión", async () => {
+    const w = fullApp();
+    const admin = await w.login(ADMIN_EMAIL);
+    await admin.post("/admin/users", { email: "ana@b.mx", name: "Ana", role: "user" });
+    const ana = w.db.prepare("SELECT id FROM users WHERE email = 'ana@b.mx'").get()?.id;
+    const created = await admin.post("/search", { topics: "java", windowDays: "30", modalities: "remote" });
+
+    const pages: [string, string][] = [
+      ["/login", String((await w.anonymous.get("/login")).body)],
+      ["/", String((await admin.get("/")).body)],
+      ["/search", String((await admin.get("/search")).body)],
+      ["/search/:id", String((await admin.get(String(created.headers.location))).body)],
+      ["/portals", String((await admin.get("/portals")).body)],
+      ["/connect", String((await admin.get("/connect")).body)],
+      ["/admin/portals", String((await admin.get("/admin/portals")).body)],
+      ["/admin/users", String((await admin.get("/admin/users")).body)],
+      ["/admin/users/:id/erase", String((await admin.get(`/admin/users/${ana}/erase`)).body)],
+    ];
+    const anaClient = await w.login("ana@b.mx");
+    pages.push(["403", String((await anaClient.get("/admin/users")).body)]);
+
+    const all = pages.flatMap(([name, body]) => problems(name, body));
+    assert.deepEqual(all, []);
+  });
+});

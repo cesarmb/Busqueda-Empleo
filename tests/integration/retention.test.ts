@@ -1,0 +1,117 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { purgeExpired, RETENTION_DAYS } from "../../src/jobs/retention.js";
+import type { Database } from "../../src/storage/db.js";
+import { createAuditRepo } from "../../src/storage/repositories/audit.js";
+import { createExportsRepo } from "../../src/storage/repositories/exports.js";
+import { createHealthRepo } from "../../src/storage/repositories/health.js";
+import { createSearchesRepo } from "../../src/storage/repositories/searches.js";
+import { createUsersRepo } from "../../src/storage/repositories/users.js";
+import { createVacanciesRepo } from "../../src/storage/repositories/vacancies.js";
+import { createSessionStore } from "../../src/web/session.js";
+import { FILTERS } from "../helpers/admin.js";
+import { freshDb } from "../helpers/db.js";
+import { FakeClock, FakeRandom, SequentialIdGenerator } from "../helpers/fakes.js";
+
+const DAY = 86_400_000;
+
+function count(db: Database, table: string): number {
+  return Number(db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get()?.n);
+}
+
+function vacancy(title: string) {
+  return {
+    title,
+    company: "Acme",
+    link: `https://example.com/${title}`,
+    modality: "Remoto" as const,
+    location: "México",
+    salary: null,
+    publishedOn: "2026-10-01",
+    publishedApprox: false,
+    topic: "java",
+    english: "No especifica",
+    portals: ["occ" as const],
+    applicants: null,
+    description: null,
+  };
+}
+
+describe("purga diaria", () => {
+  it("borra búsquedas, vacantes, exportaciones y eventos de salud de más de 30 días; conserva lo reciente y la auditoría", () => {
+    assert.equal(RETENTION_DAYS, 30);
+    const db = freshDb();
+    const clock = new FakeClock("2026-10-01T12:00:00.000Z");
+    const ids = new SequentialIdGenerator();
+    const users = createUsersRepo(db, clock, ids);
+    const searches = createSearchesRepo(db, clock, ids);
+    const vacancies = createVacanciesRepo(db, ids);
+    const exports = createExportsRepo(db, clock, ids);
+    const health = createHealthRepo(db, clock, ids);
+    const audit = createAuditRepo(db, clock, ids);
+    const ana = users.create({ email: "ana@b.mx", name: "Ana", role: "user" });
+
+    // Hace 31 días: todo esto se borra, salvo la auditoría.
+    const old = searches.create({ userId: ana.id, filters: FILTERS, portals: ["occ"], withRanking: false });
+    searches.setStatus(old.id, "done");
+    vacancies.merge(old.id, [vacancy("vieja")]);
+    exports.record(old.id, ana.id, "xlsx", null);
+    health.record("occ", false, "El portal no respondió a tiempo");
+    audit.record({ actorUserId: null, action: "user_created", target: ana.id });
+
+    clock.advance(31 * DAY);
+    // Recientes: se conservan.
+    const recent = searches.create({
+      userId: ana.id,
+      filters: FILTERS,
+      portals: ["occ"],
+      withRanking: false,
+    });
+    vacancies.merge(recent.id, [vacancy("nueva")]);
+    exports.record(recent.id, ana.id, "xlsx", null);
+    health.record("occ", true, null);
+
+    const result = purgeExpired(db, clock.now());
+    assert.deepEqual(result, { searches: 1, healthEvents: 1, sessions: 0, oauthStates: 0 });
+    assert.equal(count(db, "search_jobs"), 1);
+    assert.equal(count(db, "vacancies"), 1);
+    assert.equal(count(db, "exports"), 1);
+    assert.equal(count(db, "portal_health_events"), 1);
+    assert.equal(count(db, "audit_log"), 1, "la auditoría se conserva al menos 1 año");
+  });
+
+  it("no borra una búsqueda vieja que sigue en curso", () => {
+    const db = freshDb();
+    const clock = new FakeClock("2026-10-01T12:00:00.000Z");
+    const ids = new SequentialIdGenerator();
+    const ana = createUsersRepo(db, clock, ids).create({ email: "ana@b.mx", name: "Ana", role: "user" });
+    const searches = createSearchesRepo(db, clock, ids);
+    const job = searches.create({ userId: ana.id, filters: FILTERS, portals: ["occ"], withRanking: false });
+    searches.setStatus(job.id, "running");
+    clock.advance(31 * DAY);
+    assert.equal(purgeExpired(db, clock.now()).searches, 0);
+  });
+
+  it("borra sesiones vencidas por inactividad y estados de OAuth caducados", () => {
+    const db = freshDb();
+    const clock = new FakeClock("2026-11-27T12:00:00.000Z");
+    const ids = new SequentialIdGenerator();
+    const users = createUsersRepo(db, clock, ids);
+    const sessions = createSessionStore({ db, clock, random: new FakeRandom(), users, secureCookies: false });
+    const ana = users.create({ email: "ana@b.mx", name: "Ana", role: "user" });
+    sessions.create(ana.id);
+    db.prepare(
+      "INSERT INTO oauth_states (state, code_verifier, purpose, user_id, expires_at) VALUES (?, ?, ?, ?, ?)",
+    ).run("viejo", new Uint8Array([1]), "login", null, "2026-11-27T12:10:00.000Z");
+    clock.advance(29 * 60_000);
+    sessions.create(ana.id);
+    clock.advance(2 * 60_000);
+    assert.deepEqual(purgeExpired(db, clock.now()), {
+      searches: 0,
+      healthEvents: 0,
+      sessions: 1,
+      oauthStates: 1,
+    });
+    assert.equal(count(db, "sessions"), 1);
+  });
+});

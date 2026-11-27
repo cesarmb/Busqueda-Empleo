@@ -56,6 +56,13 @@ describe("enrutador", () => {
     assert.equal(res.body, "id=abc");
   });
 
+  it("HEAD se atiende como GET, con los mismos permisos", async () => {
+    assert.equal((await setup(null).handle(request("HEAD", "/login"))).status, 200);
+    assert.equal((await setup(null).handle(request("HEAD", "/"))).headers.location, "/login");
+    assert.equal((await setup(session(["home"])).handle(request("HEAD", "/search/abc"))).status, 403);
+    assert.equal((await setup(session(["search"])).handle(request("HEAD", "/search"))).status, 404);
+  });
+
   it("POST sin token CSRF responde 403", async () => {
     const res = await setup(session(["search"])).handle(request("POST", "/search"));
     assert.equal(res.status, 403);

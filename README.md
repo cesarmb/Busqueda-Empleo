@@ -1,0 +1,162 @@
+# Portal de búsqueda de empleo
+
+Sitio web privado para buscar vacantes en varios portales de México a la vez (OCC, Hireline, Indeed,
+Michael Page, Computrabajo y LinkedIn), filtrarlas, rankearlas contra el CV de cada persona con su propia
+llave de IA y exportarlas a Excel o Google Sheets. Solo entran las personas que da de alta un administrador.
+
+La especificación completa está en [specs/001-job-search-portal/](specs/001-job-search-portal/): el spec,
+el plan, el modelo de datos, los contratos y la guía de validación ([quickstart.md](specs/001-job-search-portal/quickstart.md)).
+
+## Requisitos
+
+- Node.js 24 o superior y npm.
+- Un proyecto de Google Cloud con una credencial OAuth (ver abajo).
+- Para LinkedIn e Indeed, cada persona conecta su propia cuenta de Apify desde la pantalla Conectar.
+- Para el ranking, cada persona conecta su propia llave de Claude, ChatGPT o Gemini. El sitio no tiene
+  llaves de IA propias.
+
+## Configurar Google Cloud
+
+1. En [Google Cloud Console](https://console.cloud.google.com/), crea un proyecto (o usa uno existente).
+2. En **APIs y servicios → Biblioteca**, habilita **Google Drive API** y **Google Sheets API** (las usa la
+   exportación a Google Sheets).
+3. En **APIs y servicios → Pantalla de consentimiento de OAuth**, configura la aplicación:
+   - Tipo de usuario **Externo**; mientras esté en modo de prueba, agrega como usuarios de prueba los
+     correos de las personas invitadas.
+   - Permisos: `openid`, `email`, `profile` y `https://www.googleapis.com/auth/drive.file`. Este último solo
+     da acceso a las hojas que crea el sitio, nunca al resto del Drive.
+4. En **APIs y servicios → Credenciales**, crea una **ID de cliente de OAuth** de tipo **Aplicación web** con
+   estas dos URI de redireccionamiento autorizadas (cambia el dominio por el tuyo):
+   - `https://empleo.ejemplo.mx/auth/google/callback` (inicio de sesión)
+   - `https://empleo.ejemplo.mx/connect/google/callback` (conectar Google Sheets)
+
+   Para desarrollo agrega también `http://localhost:3000/auth/google/callback` y
+   `http://localhost:3000/connect/google/callback`.
+5. Copia el ID y el secreto del cliente a `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET`.
+
+## Variables de entorno
+
+Copia [.env.example](.env.example) a `.env` y llénalo. El archivo `.env` nunca se versiona.
+
+| Variable | Para qué sirve |
+|---|---|
+| `PUBLIC_BASE_URL` | Dirección pública del sitio, por ejemplo `https://empleo.ejemplo.mx`. Con `http://localhost` el sitio corre en modo desarrollo (sin exigir HTTPS). |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Credencial OAuth de Google para iniciar sesión y conectar Google Sheets. |
+| `DATA_ENCRYPTION_KEY` | 32 bytes aleatorios en base64. Cifra el CV, los tokens y las llaves guardadas. Si se pierde, esos datos no se pueden recuperar. |
+| `SEED_ADMIN_EMAIL` | Correo de Google del primer administrador; se crea al arrancar si no existe. |
+| `DATABASE_PATH` | Ruta del archivo SQLite. En Docker es `/data/job-search.sqlite`. |
+| `OPENAI_RANKING_MODEL`, `GEMINI_RANKING_MODEL` | Modelo que se usa cuando la persona elige ChatGPT o Gemini para el ranking. Con Claude se usa `claude-opus-5-5`. |
+| `PORT` | Puerto del servidor (3000 por omisión). |
+| `BACKUP_PASSPHRASE` | Solo para el respaldo: contraseña con la que se cifra (al menos 12 caracteres). |
+| `SITE_DOMAIN` | Solo para el despliegue con Caddy: el dominio público, igual al de `PUBLIC_BASE_URL`. |
+
+Genera la llave de cifrado con:
+
+```powershell
+node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))"
+```
+
+## Desarrollo
+
+```powershell
+npm ci
+```
+
+```powershell
+npm run dev
+```
+
+El sitio queda en `http://localhost:3000`. Al arrancar aplica las migraciones, siembra los seis portales y
+crea al administrador de `SEED_ADMIN_EMAIL`.
+
+Puertas de calidad (las exige la constitución del proyecto):
+
+```powershell
+npm run typecheck
+```
+
+```powershell
+npm run lint
+```
+
+```powershell
+npm run test:coverage
+```
+
+## Despliegue
+
+El sitio corre en un contenedor detrás de [Caddy](https://caddyserver.com/), que obtiene el certificado
+HTTPS solo. Hace falta un servidor con Docker, los puertos 80 y 443 abiertos y el dominio apuntando a él.
+
+```powershell
+docker compose -f deploy/compose.yaml --env-file .env up -d --build
+```
+
+- [Dockerfile](Dockerfile): Node 24, solo dependencias de producción, usuario sin privilegios y el volumen
+  `/data` para el archivo SQLite.
+- [deploy/Caddyfile](deploy/Caddyfile): HTTPS automático y la cabecera `X-Forwarded-Proto`, que el sitio usa
+  para redirigir todo a HTTPS.
+- [deploy/compose.yaml](deploy/compose.yaml): el portal y Caddy, con volúmenes persistentes.
+
+El sitio es un solo proceso: la cola de búsquedas vive en memoria y se recupera de SQLite al reiniciar. No
+lo escales a varias réplicas.
+
+## Respaldo diario
+
+Todo el estado está en el archivo SQLite. El CV, los tokens y las llaves ya van cifrados dentro, pero el
+archivo tiene también correos, búsquedas y la auditoría, así que el respaldo se cifra completo (AES-256-GCM
+con una llave derivada de una contraseña) y se guarda fuera del servidor.
+
+Define `BACKUP_PASSPHRASE` (al menos 12 caracteres, distinta de `DATA_ENCRYPTION_KEY`) en el `.env` del
+servidor y guárdala también fuera de él: sin ella no se puede restaurar.
+
+1. Respalda sin detener el sitio. La herramienta hace una copia consistente con `VACUUM INTO`, la cifra y
+   borra la copia en claro:
+
+   ```powershell
+   docker compose -f deploy/compose.yaml exec app node dist/src/tools/backup.js backup /data/respaldo.enc
+   ```
+
+2. Saca el archivo del servidor a un almacenamiento externo:
+
+   ```powershell
+   docker compose -f deploy/compose.yaml cp app:/data/respaldo.enc ./respaldo.enc
+   ```
+
+Programa los dos pasos una vez al día con el programador de tareas del servidor y conserva al menos 7 copias.
+
+### Restaurar
+
+1. Detén el sitio:
+
+   ```powershell
+   docker compose -f deploy/compose.yaml stop app
+   ```
+
+2. Copia el respaldo al volumen y descífralo sobre la base, con la misma contraseña:
+
+   ```powershell
+   docker compose -f deploy/compose.yaml cp ./respaldo.enc app:/data/respaldo.enc
+   ```
+
+   ```powershell
+   docker compose -f deploy/compose.yaml run --rm app sh -c "rm -f /data/job-search.sqlite-wal /data/job-search.sqlite-shm && node dist/src/tools/backup.js restore /data/respaldo.enc /data/job-search.sqlite"
+   ```
+
+3. Arranca con la **misma** `DATA_ENCRYPTION_KEY` de cuando se hizo el respaldo; con otra, el CV, los tokens y
+   las llaves no se podrán leer:
+
+   ```powershell
+   docker compose -f deploy/compose.yaml start app
+   ```
+
+4. Entra como administrador y revisa que estén las personas y las búsquedas recientes.
+
+Si la contraseña no coincide o el archivo está dañado, la herramienta lo dice y no escribe nada. Prueba la
+restauración una vez antes de abrir el sitio a invitados.
+
+## Retención de datos
+
+Una purga diaria borra búsquedas, vacantes y exportaciones de más de 30 días, eventos de salud de portales de
+más de 30 días, sesiones vencidas y estados de OAuth caducados. La auditoría se conserva. El CV, el
+consentimiento y las conexiones quedan hasta que la persona los borre o un administrador elimine sus datos.

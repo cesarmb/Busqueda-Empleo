@@ -1,0 +1,9 @@
+# Caddy delante del portal (research R13): HTTPS automático con Let's Encrypt y X-Forwarded-Proto hacia la app,
+# que en producción rechaza todo lo que no llegue por HTTPS. SITE_DOMAIN es el dominio público, por ejemplo
+# empleo.ejemplo.mx, y debe coincidir con PUBLIC_BASE_URL.
+{$SITE_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy app:3000 {
+		header_up X-Forwarded-Proto {scheme}
+	}
+}

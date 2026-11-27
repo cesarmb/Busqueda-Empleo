@@ -1,0 +1,32 @@
+# Despliegue en un servidor pequeño: el portal y Caddy. Corre desde la raíz del proyecto:
+#   docker compose -f deploy/compose.yaml --env-file .env up -d --build
+services:
+  app:
+    build: ..
+    restart: unless-stopped
+    env_file: ../.env
+    environment:
+      DATABASE_PATH: /data/job-search.sqlite
+    volumes:
+      - portal-data:/data
+
+  caddy:
+    image: caddy:2.10
+    restart: unless-stopped
+    depends_on:
+      - app
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      SITE_DOMAIN: ${SITE_DOMAIN:?Define SITE_DOMAIN en .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  portal-data:
+  caddy-data:
+  caddy-config:

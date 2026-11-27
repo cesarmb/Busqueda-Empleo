@@ -53,6 +53,11 @@ describe("registro técnico", () => {
     assert.equal(out.message, "llave [llave] rechazada");
   });
 
+  it("borra tokens de Google (de actualización y de acceso) dentro de textos", () => {
+    const out = redact({ message: "Google rechazó 1//0gAbCdEfGhIjKlMnOp y ya29.a0AbCdEfGhIjKlMnOp" });
+    assert.equal(out.message, "Google rechazó [token] y [token]");
+  });
+
   it("no altera los datos originales", () => {
     const original = { token: "abc" };
     redact(original);

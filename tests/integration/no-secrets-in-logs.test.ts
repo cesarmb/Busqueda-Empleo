@@ -1,0 +1,160 @@
+// FR-027: un flujo completo por HTTP no deja correos, llaves, tokens ni texto de CV en los registros.
+import assert from "node:assert/strict";
+import type { AddressInfo } from "node:net";
+import { describe, it } from "node:test";
+import { fileURLToPath } from "node:url";
+import type { PortalAdapter } from "../../src/adapters/portals/types.js";
+import type { RankingProvider } from "../../src/domain/ranking-provider.js";
+import { createAppServer } from "../../src/web/server.js";
+import { FakeHttpClient, response } from "../helpers/fakes.js";
+import { ADMIN_EMAIL, fullApp } from "../helpers/full-app.js";
+import { multipartBody } from "../helpers/multipart.js";
+
+const USER_EMAIL = "ana.secreta@b.mx";
+const AI_KEY = "sk-ant-api03-LLAVESECRETA1234567890";
+const APIFY_TOKEN = "apify_api_TOKENSECRETO1234567890";
+const REFRESH_TOKEN = "1//0gREFRESCOSECRETO1234567890";
+const ACCESS_TOKEN = "ya29.a0ACCESOSECRETO1234567890";
+const CV_TEXT = "EXPERIENCIA-CONFIDENCIAL-DEL-CV";
+const SECRETS = [USER_EMAIL, ADMIN_EMAIL, AI_KEY, APIFY_TOKEN, REFRESH_TOKEN, ACCESS_TOKEN, CV_TEXT];
+
+const fakeLinkedIn: PortalAdapter = {
+  id: "linkedin",
+  async search(query) {
+    return {
+      ok: true,
+      vacancies: [
+        {
+          title: `${query.topic} Developer`,
+          company: "Acme",
+          link: "https://www.linkedin.com/jobs/view/1",
+          location: "Ciudad de México",
+          modality: "Remoto",
+          salary: null,
+          publishedOn: "2026-11-25",
+          publishedApprox: false,
+          description: "Inglés intermedio",
+          applicants: null,
+        },
+      ],
+    };
+  },
+};
+
+/** Proveedor de IA que falla con un mensaje lleno de datos sensibles, como haría un SDK descuidado. */
+const leakyClaude: RankingProvider = {
+  id: "anthropic",
+  validateKey: async () => true,
+  rank: async (apiKey) => {
+    throw new Error(`401 invalid x-api-key ${apiKey} para ${USER_EMAIL}: ${CV_TEXT}`);
+  },
+};
+
+async function start() {
+  const http = new FakeHttpClient()
+    .on("https://api.apify.com/v2/users/me", response(200, JSON.stringify({ data: { id: "u1" } })))
+    .on("https://oauth2.googleapis.com/token", response(200, JSON.stringify({ access_token: ACCESS_TOKEN })));
+  const w = fullApp({
+    http,
+    aiProviders: new Map([["anthropic", leakyClaude]]),
+    portalAdapters: [fakeLinkedIn],
+  });
+  // Una ruta que revienta con datos sensibles, para probar el registro de errores no atrapados.
+  w.app.router.get("/revienta", "public", () => {
+    throw new Error(`fallo con ${USER_EMAIL}, ${AI_KEY}, ${REFRESH_TOKEN} y ${ACCESS_TOKEN}`);
+  });
+  const server = createAppServer({
+    router: w.app.router,
+    isProduction: false,
+    publicDir: fileURLToPath(new URL("../../../public/", import.meta.url)),
+    logger: w.logger,
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  return { w, server, base };
+}
+
+function browser(base: string) {
+  let cookie = "";
+  let csrf = "";
+  async function request(path: string, init: RequestInit = {}): Promise<Response> {
+    const res = await fetch(`${base}${path}`, {
+      ...init,
+      redirect: "manual",
+      headers: { ...(init.headers as Record<string, string>), cookie },
+    });
+    const set = res.headers.get("set-cookie");
+    if (set !== null) cookie = set.split(";")[0] ?? "";
+    return res;
+  }
+  return {
+    async login(email: string) {
+      const startRes = await request("/auth/google/start");
+      const state = new URL(startRes.headers.get("location") ?? "").searchParams.get("state") ?? "";
+      await request(`/auth/google/callback?state=${state}&code=${encodeURIComponent(email)}`);
+      csrf = /name="_csrf" value="([^"]+)"/.exec(await (await request("/")).text())?.[1] ?? "";
+    },
+    get: (path: string) => request(path),
+    post: (path: string, form: Record<string, string> = {}) =>
+      request(path, {
+        method: "POST",
+        headers: { "content-type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({ _csrf: csrf, ...form }).toString(),
+      }),
+    upload: (path: string, data: Uint8Array) =>
+      request(path, {
+        method: "POST",
+        headers: { "content-type": "multipart/form-data; boundary=LIMITE" },
+        body: Buffer.from(
+          multipartBody(
+            "LIMITE",
+            { _csrf: csrf },
+            {
+              name: "cv",
+              filename: "cv.pdf",
+              type: "application/pdf",
+              data,
+            },
+          ),
+        ),
+      }),
+  };
+}
+
+describe("registros sin datos sensibles", () => {
+  it("login, CV, conexiones, búsqueda con ranking fallido, exportación y un error no atrapado", async () => {
+    const { w, server, base } = await start();
+    try {
+      const admin = browser(base);
+      await admin.login(ADMIN_EMAIL);
+      await admin.post("/admin/users", { email: USER_EMAIL, name: "Ana Secreta", role: "user" });
+
+      const ana = browser(base);
+      await ana.login(USER_EMAIL);
+      const pdf = new TextEncoder().encode(`%PDF-1.4\n${CV_TEXT}\n%%EOF`);
+      assert.equal((await ana.upload("/cv", pdf)).status, 303);
+      assert.equal((await ana.post("/connect/ai/anthropic", { key: AI_KEY })).status, 303);
+      assert.equal((await ana.post("/cv/consent", { provider: "anthropic" })).status, 303);
+      assert.equal((await ana.post("/connect/apify", { token: APIFY_TOKEN })).status, 303);
+      await ana.post("/portals/selection", { portalIds: "linkedin" });
+
+      w.app.queue.start();
+      const created = await ana.post("/search", { topics: "java", windowDays: "30", modalities: "remote" });
+      assert.equal(created.status, 303);
+      await w.app.queue.idle();
+      const searchPath = created.headers.get("location") ?? "";
+      assert.match(await (await ana.get(searchPath)).text(), /java Developer/);
+      assert.equal((await ana.get(`${searchPath}/export.xlsx`)).status, 200);
+
+      assert.equal((await fetch(`${base}/revienta`)).status, 500);
+      await ana.post("/logout");
+
+      assert.ok(w.logs.length > 0, "hubo registros que revisar");
+      const all = w.logs.join("\n");
+      for (const secret of SECRETS) assert.ok(!all.includes(secret), `se filtró ${secret.slice(0, 12)}…`);
+      assert.match(all, /http\.unhandled/);
+    } finally {
+      server.close();
+    }
+  });
+});

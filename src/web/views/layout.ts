@@ -57,8 +57,9 @@ export function page(
   ${(options.scripts ?? []).map((src) => html`<script type="module" src="${src}"></script>`)}
 </head>
 <body class="app">
+  <a class="skip-link" href="#contenido">Saltar al contenido</a>
   ${sidebar(session, options.current)}
-  <main class="content">
+  <main class="content" id="contenido" tabindex="-1">
     ${body}
   </main>
 </body>

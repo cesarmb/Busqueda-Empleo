@@ -56,6 +56,7 @@ Respuestas HTML para pantallas; JSON (`application/json`) solo donde se indica. 
 | POST | `/admin/users/:id/role` | admin_users | Cambia el rol y ajusta secciones (FR-032b); 422 si deja sin administradores (FR-034) |
 | POST | `/admin/users/:id/deactivate` | admin_users | Baja lógica; 422 si es el último administrador |
 | POST | `/admin/users/:id/reactivate` | admin_users | Reactiva; 422 si está `erased` (FR-033c) |
+| GET | `/admin/users/:id/erase` | admin_users | Confirmación de la eliminación definitiva: qué se borra y que no se puede deshacer (FR-033b) |
 | POST | `/admin/users/:id/erase` | admin_users | Eliminación definitiva; exige el campo `confirm` = correo del usuario (FR-033b) |
 
 ## Cabeceras en todas las respuestas

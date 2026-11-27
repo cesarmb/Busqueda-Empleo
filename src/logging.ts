@@ -14,10 +14,12 @@ const SENSITIVE_KEY =
   /(api[-_]?key|token|secret|password|passwd|authorization|cookie|^cv$|cv[-_]?text|credential|code[-_]?verifier)/i;
 const EMAIL = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
 const API_KEY = /\b(sk-[A-Za-z0-9_-]{10,}|AIza[0-9A-Za-z_-]{20,}|apify_api_[A-Za-z0-9]{10,})\b/g;
+/** Tokens de Google: de actualización (1//…) y de acceso (ya29.…). */
+const GOOGLE_TOKEN = /(?:\b1\/\/|\bya29\.)[A-Za-z0-9_-]{10,}/g;
 
 function redactValue(value: unknown): unknown {
   if (typeof value === "string") {
-    return value.replace(API_KEY, "[llave]").replace(EMAIL, "[correo]");
+    return value.replace(API_KEY, "[llave]").replace(GOOGLE_TOKEN, "[token]").replace(EMAIL, "[correo]");
   }
   if (Array.isArray(value)) return value.map(redactValue);
   if (typeof value === "object" && value !== null) {

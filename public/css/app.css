@@ -43,11 +43,34 @@ body {
 }
 
 .button:focus-visible,
+button:focus-visible,
 a:focus-visible,
 input:focus-visible,
-select:focus-visible {
-  outline: 3px solid #93c5fd;
+select:focus-visible,
+textarea:focus-visible,
+summary:focus-visible {
+  outline: 3px solid var(--accent);
   outline-offset: 2px;
+}
+
+/* Enlace para saltar el menú lateral con el teclado: invisible hasta que recibe el foco. */
+.skip-link {
+  position: absolute;
+  left: 1rem;
+  top: -3rem;
+  z-index: 10;
+  background: var(--surface);
+  color: var(--accent);
+  padding: 0.5rem 0.9rem;
+  border-radius: 8px;
+}
+
+.skip-link:focus {
+  top: 1rem;
+}
+
+main:focus {
+  outline: none;
 }
 
 .alert {

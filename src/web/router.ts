@@ -124,8 +124,10 @@ export function createRouter(deps: {
     },
     async handle(req) {
       const segments = split(req.url.pathname);
+      // HEAD se atiende como GET; el servidor de Node no envía el cuerpo.
+      const method = req.method === "HEAD" ? "GET" : req.method;
       for (const route of routes) {
-        if (route.method !== req.method) continue;
+        if (route.method !== method) continue;
         const params = matches(route, segments);
         if (params === null) continue;
 
