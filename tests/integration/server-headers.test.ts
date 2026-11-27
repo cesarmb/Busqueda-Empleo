@@ -66,8 +66,8 @@ describe("servidor HTTP y cabeceras de seguridad", () => {
     const css = await fetch(`${dev.base}/static/app.css`);
     assert.equal(css.status, 200);
     assert.match(css.headers.get("content-type") ?? "", /text\/css/);
-    const escape = await fetch(`${dev.base}/static/..%2F..%2Fetc%2Fpasswd`);
-    assert.equal(escape.status, 404);
+    const outside = await fetch(`${dev.base}/static/..%2F..%2Fetc%2Fpasswd`);
+    assert.equal(outside.status, 404);
   });
 
   it("lee formularios y cookies", async () => {
