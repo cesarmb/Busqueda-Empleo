@@ -18,6 +18,10 @@ export interface ProgressView {
   readonly portals: readonly { readonly id: string; readonly text: string }[];
   /** true cuando ya no hay nada que esperar (búsqueda terminada y ranking sin pendientes). */
   readonly done: boolean;
+  /** true cuando la página no muestra nada aún y ya hay resultados guardados (SC-002). */
+  readonly showFirstResults: boolean;
+  /** Resultados guardados que la página todavía no muestra. */
+  readonly newResults: number;
 }
 
 export function isTerminal(status: string): boolean {
@@ -42,9 +46,10 @@ function record(value: unknown): Record<string, unknown> {
   return typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {};
 }
 
-/** Traduce el JSON de `/search/:id/progress` a lo que se muestra. */
-export function describeProgress(payload: unknown): ProgressView {
+/** Traduce el JSON de `/search/:id/progress` a lo que se muestra; `shown` son los resultados en pantalla. */
+export function describeProgress(payload: unknown, shown = 0): ProgressView {
   const data = record(payload);
+  const results = Number.isInteger(data.results) ? Number(data.results) : 0;
   const status = typeof data.status === "string" ? data.status : "";
   const portals = Array.isArray(data.portals) ? data.portals.map(record) : [];
   return {
@@ -58,5 +63,7 @@ export function describeProgress(payload: unknown): ProgressView {
       ),
     })),
     done: isTerminal(status) && data.rankingStatus !== "pending",
+    showFirstResults: shown === 0 && results > 0,
+    newResults: Math.max(0, results - shown),
   };
 }

@@ -209,8 +209,9 @@ export function tooManyMessage(active: readonly SearchJob[]): SafeHtml {
     ${active.map((j) => html` <a href="/search/${j.id}">${describeFilters(j.filters)}</a>`)}`;
 }
 
-function progressList(job: SearchJob): SafeHtml {
-  return html`<ul class="progress" id="search-progress" data-progress-url="/search/${job.id}/progress">
+function progressList(job: SearchJob, shownResults: number): SafeHtml {
+  return html`<ul class="progress" id="search-progress" data-progress-url="/search/${job.id}/progress"
+  data-shown-results="${shownResults}">
   ${job.progress.map(
     (p) => html`<li data-portal="${p.id}"><strong>${PORTAL_NAMES[p.id]}</strong>:
       <span class="state">${portalStateText(p.state, p.count, p.error)}</span></li>`,
@@ -317,7 +318,8 @@ export function searchDetailPage(input: {
     html`<p><a href="/search">← Volver a Buscar</a></p>
     <h1>Búsqueda: ${describeFilters(job.filters)}</h1>
     <p>Estado: <strong id="search-status">${STATUS_LABELS[job.status]}</strong></p>
-    ${progressList(job)}
+    ${progressList(job, total)}
+    ${active ? html`<p id="new-results" hidden><a href="/search/${job.id}" id="new-results-text">Mostrar resultados nuevos</a></p>` : ""}
     ${
       active
         ? html`<form method="post" action="/search/${job.id}/cancel">

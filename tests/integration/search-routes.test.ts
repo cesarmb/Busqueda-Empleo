@@ -233,7 +233,31 @@ describe("rutas de búsqueda", () => {
         { id: "computrabajo", state: "running", count: 7 },
       ],
       rankingStatus: "none",
+      results: 0,
     });
+  });
+
+  it("mientras la búsqueda corre, la página dice cuántos resultados ya muestra para avisar de los nuevos", async () => {
+    const { router, searches, login } = setup();
+    const ana = login("ana@b.mx");
+    const job = searches.create({
+      userId: ana.userId,
+      filters: {
+        topics: ["java"],
+        windowDays: 30,
+        modalities: ["remote"],
+        location: "CDMX",
+        salaryFloor: null,
+      },
+      portals: ["computrabajo"],
+      withRanking: false,
+    });
+    searches.setStatus(job.id, "running");
+    const body = String(
+      (await router.handle(appRequest("GET", `/search/${job.id}`, { cookie: ana.cookie }))).body,
+    );
+    assert.match(body, /id="search-progress"[^>]*data-shown-results="0"/);
+    assert.match(body, /<p id="new-results" hidden><a href="\/search\/[^"]+" id="new-results-text">/);
   });
 
   it("POST /search/:id/cancel cancela en la cola y vuelve a la búsqueda", async () => {

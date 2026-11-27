@@ -12,3 +12,6 @@ coverage/
 *.log
 .DS_Store
 Thumbs.db
+
+# Credenciales descargadas de Google Cloud: nunca se versionan.
+client_secret_*.json

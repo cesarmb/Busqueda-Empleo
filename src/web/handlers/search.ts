@@ -157,7 +157,12 @@ export function registerSearchRoutes(
     return {
       status: 200,
       headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
-      body: JSON.stringify({ status: job.status, portals: job.progress, rankingStatus: job.rankingStatus }),
+      body: JSON.stringify({
+        status: job.status,
+        portals: job.progress,
+        rankingStatus: job.rankingStatus,
+        results: deps.vacancies.count(job.id),
+      }),
     };
   });
 

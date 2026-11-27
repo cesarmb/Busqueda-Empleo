@@ -36,6 +36,15 @@ describe("modelo del avance de búsqueda", () => {
     assert.equal(describeProgress({ status: "done", portals: [], rankingStatus: "pending" }).done, false);
   });
 
+  it("muestra los primeros resultados en cuanto llegan y avisa de los nuevos sin recargar encima", () => {
+    const first = describeProgress({ status: "running", portals: [], rankingStatus: "none", results: 12 }, 0);
+    assert.deepEqual([first.showFirstResults, first.newResults], [true, 12]);
+    const more = describeProgress({ status: "running", portals: [], rankingStatus: "none", results: 30 }, 12);
+    assert.deepEqual([more.showFirstResults, more.newResults], [false, 18]);
+    const none = describeProgress({ status: "running", portals: [], rankingStatus: "none", results: 0 }, 0);
+    assert.deepEqual([none.showFirstResults, none.newResults], [false, 0]);
+  });
+
   it("ignora respuestas mal formadas sin romperse", () => {
     const view = describeProgress({ nada: true });
     assert.equal(view.statusText, "");

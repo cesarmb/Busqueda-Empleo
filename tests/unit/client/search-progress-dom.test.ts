@@ -16,12 +16,15 @@ function element(
   };
 }
 
-function fakePage() {
+function fakePage(shownResults = "0") {
+  const newResults = element({}, {});
+  newResults.hidden = true;
+  const newResultsText = element();
   const occState = element();
   const ctState = element();
   const status = element();
   const container = element(
-    { progressUrl: "/search/s1/progress" },
+    { progressUrl: "/search/s1/progress", shownResults },
     {
       '[data-portal="occ"] .state': occState,
       '[data-portal="computrabajo"] .state': ctState,
@@ -29,9 +32,17 @@ function fakePage() {
   );
   const document: MinimalDocument = {
     querySelector: (selector) =>
-      selector === "#search-progress" ? container : selector === "#search-status" ? status : null,
+      selector === "#search-progress"
+        ? container
+        : selector === "#search-status"
+          ? status
+          : selector === "#new-results"
+            ? newResults
+            : selector === "#new-results-text"
+              ? newResultsText
+              : null,
   };
-  return { document, occState, ctState, status };
+  return { document, occState, ctState, status, newResults, newResultsText };
 }
 
 function scheduler() {
@@ -105,6 +116,48 @@ describe("envoltura del avance de búsqueda", () => {
     await flush();
     assert.equal(reloads, 1);
     assert.equal(timer.timers.length, 0);
+  });
+
+  it("recarga en cuanto se guardan los primeros resultados, sin esperar a que terminen todos los portales", async () => {
+    const page = fakePage("0");
+    const timer = scheduler();
+    let reloads = 0;
+    startSearchProgress({
+      document: page.document,
+      fetch: async () => ({
+        ok: true,
+        json: async () => ({ status: "running", portals: [], rankingStatus: "none", results: 9 }),
+      }),
+      setTimeout: timer.setTimeout,
+      reload: () => {
+        reloads += 1;
+      },
+    });
+    timer.runNext();
+    await flush();
+    assert.equal(reloads, 1);
+  });
+
+  it("si ya hay resultados en pantalla, avisa de los nuevos con un enlace en lugar de recargar", async () => {
+    const page = fakePage("9");
+    const timer = scheduler();
+    startSearchProgress({
+      document: page.document,
+      fetch: async () => ({
+        ok: true,
+        json: async () => ({ status: "running", portals: [], rankingStatus: "none", results: 25 }),
+      }),
+      setTimeout: timer.setTimeout,
+      reload: () => assert.fail("no debe recargar encima de lo que la persona está viendo"),
+    });
+    timer.runNext();
+    await flush();
+    assert.equal(page.newResults.hidden, false);
+    assert.equal(page.newResultsText.textContent, "Mostrar 16 resultados nuevos");
+    assert.deepEqual(
+      timer.timers.map((t) => t.ms),
+      [3_000],
+    );
   });
 
   it("si falla la red reintenta a los 3 s", async () => {

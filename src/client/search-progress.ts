@@ -7,7 +7,7 @@ export interface ProgressDeps {
   readonly document: MinimalDocument;
   readonly fetch: (url: string) => Promise<{ readonly ok: boolean; json(): Promise<unknown> }>;
   readonly setTimeout: (fn: () => void, ms: number) => void;
-  /** Recarga la página para mostrar la tabla de resultados al terminar. */
+  /** Recarga la página para mostrar los primeros resultados y la tabla completa al terminar. */
   readonly reload: () => void;
 }
 
@@ -21,7 +21,8 @@ export function startSearchProgress(deps: ProgressDeps): boolean {
     try {
       const res = await deps.fetch(url);
       if (!res.ok) throw new Error("Respuesta no válida");
-      const view = describeProgress(await res.json());
+      const shown = Number(container.dataset.shownResults ?? "0");
+      const view = describeProgress(await res.json(), Number.isFinite(shown) ? shown : 0);
       const status = deps.document.querySelector("#search-status");
       if (status !== null && view.statusText !== "") status.textContent = view.statusText;
       for (const p of view.portals) {
@@ -31,6 +32,18 @@ export function startSearchProgress(deps: ProgressDeps): boolean {
       if (view.done) {
         deps.reload();
         return;
+      }
+      if (view.showFirstResults) {
+        // SC-002: los primeros resultados se muestran en cuanto un portal los guarda.
+        deps.reload();
+        return;
+      }
+      const notice = deps.document.querySelector("#new-results");
+      const noticeText = deps.document.querySelector("#new-results-text");
+      if (notice !== null && noticeText !== null && view.newResults > 0) {
+        // Con resultados ya en pantalla no se recarga encima: se ofrece un enlace.
+        noticeText.textContent = `Mostrar ${view.newResults} resultados nuevos`;
+        notice.hidden = false;
       }
     } catch {
       // Sin red o respuesta inválida: se reintenta en el siguiente turno.
