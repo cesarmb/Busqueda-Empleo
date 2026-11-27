@@ -14,6 +14,11 @@ export interface PortalsRepo {
   /** Portales que el usuario marcó en Portales (FR-023). */
   selectionFor(userId: string): PortalId[];
   setSelection(userId: string, portals: readonly PortalId[]): void;
+  /**
+   * Activa o desactiva un portal del catálogo (FR-030). Desactivarlo lo quita de la selección de todos, así
+   * que al reactivarlo no queda marcado para nadie; su historial de salud se conserva.
+   */
+  setActive(id: PortalId, active: boolean): void;
 }
 
 const ORDER =
@@ -45,6 +50,12 @@ export function createPortalsRepo(db: Database): PortalsRepo {
         .all(userId)
         .map((r) => String(r.id))
         .filter(isPortalId);
+    },
+    setActive(id, isActive) {
+      transaction(db, () => {
+        db.prepare("UPDATE portals SET active = ? WHERE id = ?").run(isActive ? 1 : 0, id);
+        if (!isActive) db.prepare("DELETE FROM user_portal_selection WHERE portal_id = ?").run(id);
+      });
     },
     setSelection(userId, portals) {
       transaction(db, () => {

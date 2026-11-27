@@ -295,13 +295,13 @@ seguidas y ver la marca "con fallas" (quickstart escenario 15).
 
 ### Pruebas para User Story 7 (escribir primero, deben fallar)
 
-- [ ] T119 [P] [US7] Prueba de salud de portal en `tests/unit/domain/portal-health.test.ts`: agrega por portal los últimos 7 días (consultas correctas, fallidas, última correcta, último error con fecha); "con fallas" cuando las 3 consultas más recientes fallaron; nunca se desactiva solo (FR-030a, FR-030c)
-- [ ] T120 [US7] Prueba de administración de portales en `tests/integration/admin-portals.test.ts`: la lista solo contiene portales del catálogo cerrado, sin opción de registrar uno nuevo; desactivar oculta el portal a todos y lo excluye de búsquedas sin borrar su historial; reactivarlo no lo marca para nadie; el panel no muestra correos, filtros ni resultados (FR-030, FR-030b); cada cambio queda en auditoría
+- [X] T119 [P] [US7] Prueba de salud de portal en `tests/unit/domain/portal-health.test.ts`: agrega por portal los últimos 7 días (consultas correctas, fallidas, última correcta, último error con fecha); "con fallas" cuando las 3 consultas más recientes fallaron; nunca se desactiva solo (FR-030a, FR-030c)
+- [X] T120 [US7] Prueba de administración de portales en `tests/integration/admin-portals.test.ts`: la lista solo contiene portales del catálogo cerrado, sin opción de registrar uno nuevo; desactivar oculta el portal a todos y lo excluye de búsquedas sin borrar su historial; reactivarlo no lo marca para nadie; el panel no muestra correos, filtros ni resultados (FR-030, FR-030b); cada cambio queda en auditoría
 
 ### Implementación para User Story 7
 
-- [ ] T121 [P] [US7] Implementar `src/domain/portal-health.ts` y las consultas de agregación en `src/storage/repositories/health.ts` para pasar T119
-- [ ] T122 [US7] Implementar `src/web/handlers/admin-portals.ts` y `src/web/views/admin-portals.ts` para pasar T120, y mostrar la marca "con fallas" también en `src/web/views/portals.ts`
+- [X] T121 [P] [US7] Implementar `src/domain/portal-health.ts` y las consultas de agregación en `src/storage/repositories/health.ts` para pasar T119
+- [X] T122 [US7] Implementar `src/web/handlers/admin-portals.ts` y `src/web/views/admin-portals.ts` para pasar T120, y mostrar la marca "con fallas" también en `src/web/views/portals.ts`
 
 **Checkpoint**: Todas las historias funcionan de forma independiente.
 

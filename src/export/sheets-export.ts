@@ -1,5 +1,6 @@
 // Exportación a una hoja nueva de Google Sheets (FR-019, FR-020): nunca se modifica una hoja anterior.
 import type { SheetsClient, SheetsError } from "../adapters/google/sheets.js";
+import { mexicoDateTime } from "../domain/dates.js";
 import type { Cell } from "./columns.js";
 
 const SHEET_NAME = "Resultados";
@@ -7,17 +8,7 @@ const BLOCK_ROWS = 500;
 
 /** `{temas} - {AAAA-MM-DD HH:mm}` en hora de México. */
 export function sheetTitle(topics: readonly string[], now: Date): string {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "America/Mexico_City",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  }).formatToParts(now);
-  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
-  return `${topics.join(", ")} - ${get("year")}-${get("month")}-${get("day")} ${get("hour")}:${get("minute")}`;
+  return `${topics.join(", ")} - ${mexicoDateTime(now)}`;
 }
 
 export type SheetsExport =

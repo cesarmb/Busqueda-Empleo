@@ -41,6 +41,7 @@ import { createSearchesRepo } from "./storage/repositories/searches.js";
 import { createUsersRepo } from "./storage/repositories/users.js";
 import { createVacanciesRepo } from "./storage/repositories/vacancies.js";
 import { seedAdmin } from "./storage/seed.js";
+import { registerAdminPortalsRoutes } from "./web/handlers/admin-portals.js";
 import { registerAdminUsersRoutes } from "./web/handlers/admin-users.js";
 import { type GoogleLogin, registerAuthRoutes } from "./web/handlers/auth.js";
 import { registerConnectRoutes } from "./web/handlers/connect.js";
@@ -225,6 +226,8 @@ registerPortalsRoutes(router, {
   connections,
   unavailable: new Map(),
 });
+// Administrar portales (FR-030 a FR-030c).
+registerAdminPortalsRoutes(router, { portals, health, audit });
 // Administrar usuarios (FR-031 a FR-035).
 const cancelSearches = (userId: string) => {
   for (const job of searches.listForUser(userId, new Date(0).toISOString())) {

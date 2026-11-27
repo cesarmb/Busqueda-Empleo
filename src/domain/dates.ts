@@ -13,6 +13,21 @@ export function mexicoToday(now: Date): string {
   }).format(now);
 }
 
+/** Fecha y hora (AAAA-MM-DD HH:mm) en hora de México. */
+export function mexicoDateTime(at: Date): string {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: MEXICO_TZ,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(at);
+  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
+  return `${get("year")}-${get("month")}-${get("day")} ${get("hour")}:${get("minute")}`;
+}
+
 function shift(today: string, days: number): string {
   return new Date(Date.parse(`${today}T12:00:00Z`) - days * DAY_MS).toISOString().slice(0, 10);
 }
