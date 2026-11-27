@@ -133,8 +133,9 @@ describe("rutas de búsqueda", () => {
   });
 
   it("sin portales seleccionados responde 422 y pide elegir en Portales", async () => {
-    const { router, searches, login } = setup();
+    const { router, searches, portals, login } = setup();
     const ana = login("ana@b.mx");
+    portals.setSelection(ana.userId, []);
     const res = await router.handle(
       appRequest("POST", "/search", { cookie: ana.cookie, form: { ...FORM, _csrf: ana.csrf } }),
     );

@@ -233,3 +233,48 @@ select:focus-visible {
 .progress {
   margin: 0.5rem 0 1rem;
 }
+
+.portals {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 1rem;
+  display: grid;
+  gap: 0.5rem;
+  max-width: 40rem;
+}
+
+.portal {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 0.6rem 0.9rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.portal label {
+  display: inline-flex;
+  gap: 0.5rem;
+  align-items: center;
+  margin-right: auto;
+}
+
+.portal .alert {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.tag {
+  font-size: 0.85rem;
+  color: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0.1rem 0.6rem;
+}
+
+.tag.warn {
+  color: var(--danger);
+  border-color: #fecdca;
+}

@@ -216,14 +216,14 @@ búsqueda usa solo esos dos (quickstart escenario 4).
 
 ### Pruebas para User Story 4 (escribir primero, deben fallar)
 
-- [ ] T096 [US4] Prueba de portales en `tests/integration/portals-routes.test.ts`: `GET /portals` lista solo portales activos con su casilla, si requieren conexión, si esa conexión está activa y la marca "con fallas"; `POST /portals/selection` guarda la selección y persiste entre sesiones (FR-022, FR-023); marcar un portal sin su conexión muestra el aviso de conectarlo (Historia 4, escenario 2); un portal desactivado no aparece ni se usa (Historia 4, escenario 3); un usuario nuevo empieza con todos los portales activos seleccionados; un portal "no disponible" (FR-024a) se muestra con su motivo
-- [ ] T097 [P] [US4] Prueba del modelo de casillas en `tests/unit/client/portal-toggles-model.test.ts`: función pura que, dada la selección y el estado de las conexiones, decide qué aviso mostrar al marcar un portal que requiere una conexión inactiva y qué datos enviar a `POST /portals/selection`; sin DOM ni red
-- [ ] T098 [P] [US4] Prueba de la envoltura de casillas en `tests/unit/client/portal-toggles-dom.test.ts` con un `document` falso mínimo y un `fetch` inyectado: al cambiar una casilla muestra el aviso que decide el modelo y envía la selección con el token CSRF de la página
+- [X] T096 [US4] Prueba de portales en `tests/integration/portals-routes.test.ts`: `GET /portals` lista solo portales activos con su casilla, si requieren conexión, si esa conexión está activa y la marca "con fallas"; `POST /portals/selection` guarda la selección y persiste entre sesiones (FR-022, FR-023); marcar un portal sin su conexión muestra el aviso de conectarlo (Historia 4, escenario 2); un portal desactivado no aparece ni se usa (Historia 4, escenario 3); un usuario nuevo empieza con todos los portales activos seleccionados; un portal "no disponible" (FR-024a) se muestra con su motivo
+- [X] T097 [P] [US4] Prueba del modelo de casillas en `tests/unit/client/portal-toggles-model.test.ts`: función pura que, dada la selección y el estado de las conexiones, decide qué aviso mostrar al marcar un portal que requiere una conexión inactiva y qué datos enviar a `POST /portals/selection`; sin DOM ni red
+- [X] T098 [P] [US4] Prueba de la envoltura de casillas en `tests/unit/client/portal-toggles-dom.test.ts` con un `document` falso mínimo y un `fetch` inyectado: al cambiar una casilla muestra el aviso que decide el modelo y envía la selección con el token CSRF de la página
 
 ### Implementación para User Story 4
 
-- [ ] T099 [US4] Implementar `src/storage/repositories/portals.ts` y `src/storage/repositories/portal-selection.ts`, y la selección inicial con todos los portales activos al dar de alta en `src/storage/repositories/users.ts`
-- [ ] T100 [US4] Implementar `src/web/handlers/portals.ts` y `src/web/views/portals.ts` para pasar T096, `src/client/portal-toggles-model.ts` (lógica pura) para pasar T097 y `src/client/portal-toggles.ts` como envoltura delgada de DOM (recibe `document` y `fetch` por parámetro) para pasar T098
+- [X] T099 [US4] Implementar `src/storage/repositories/portals.ts` y `src/storage/repositories/portal-selection.ts`, y la selección inicial con todos los portales activos al dar de alta en `src/storage/repositories/users.ts`
+- [X] T100 [US4] Implementar `src/web/handlers/portals.ts` y `src/web/views/portals.ts` para pasar T096, `src/client/portal-toggles-model.ts` (lógica pura) para pasar T097 y `src/client/portal-toggles.ts` como envoltura delgada de DOM (recibe `document` y `fetch` por parámetro) para pasar T098
 
 **Checkpoint**: Las historias 1 a 4 funcionan de forma independiente.
 

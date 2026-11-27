@@ -36,6 +36,7 @@ import { seedAdmin } from "./storage/seed.js";
 import { type GoogleLogin, registerAuthRoutes } from "./web/handlers/auth.js";
 import { registerCvRoutes } from "./web/handlers/cv.js";
 import { registerHomeRoutes } from "./web/handlers/home.js";
+import { registerPortalsRoutes } from "./web/handlers/portals.js";
 import { registerSearchRoutes } from "./web/handlers/search.js";
 import { createRouter } from "./web/router.js";
 import { createAppServer } from "./web/server.js";
@@ -99,6 +100,7 @@ registerHomeRoutes(router);
 const searches = createSearchesRepo(db, systemClock, uuidIds);
 const vacancies = createVacanciesRepo(db, uuidIds);
 const portals = createPortalsRepo(db);
+const health = createHealthRepo(db, systemClock, uuidIds);
 const portalHttp = createPoliteHttpClient({
   transport: fetchTransport,
   clock: systemClock,
@@ -131,7 +133,7 @@ registerCvRoutes(router, { cvs, consents, audit: createAuditRepo(db, systemClock
 const searchDeps = {
   searches,
   vacancies,
-  health: createHealthRepo(db, systemClock, uuidIds),
+  health,
   adapters: new Map(
     [occAdapter, hirelineAdapter, michaelPageAdapter, computrabajoAdapter].map((a) => [a.id, a]),
   ),
@@ -161,6 +163,16 @@ registerSearchRoutes(router, {
       consented: provider !== null && consents.active(userId, provider) !== undefined,
     };
   },
+});
+registerPortalsRoutes(router, {
+  portals,
+  health,
+  connections,
+  // Indeed y LinkedIn se leen con Apify; sus adaptadores llegan con la Historia 5.
+  unavailable: new Map([
+    ["indeed", "todavía no está disponible en el sitio; llegará con la conexión de Apify"],
+    ["linkedin", "todavía no está disponible en el sitio; llegará con la conexión de Apify"],
+  ]),
 });
 queue.start();
 

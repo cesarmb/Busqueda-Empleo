@@ -45,6 +45,9 @@ const COLUMNS = "id, email, name, role, status, created_at, updated_at, deactiva
 
 export function createUsersRepo(db: Database, clock: Clock, ids: IdGenerator): UsersRepo {
   const byId = db.prepare(`SELECT ${COLUMNS} FROM users WHERE id = ?`);
+  const selectAllActivePortals = db.prepare(
+    "INSERT INTO user_portal_selection (user_id, portal_id) SELECT ?, id FROM portals WHERE active = 1",
+  );
   const byEmail = db.prepare(`SELECT ${COLUMNS} FROM users WHERE email = ?`);
   const all = db.prepare(`SELECT ${COLUMNS} FROM users ORDER BY created_at, rowid`);
   const insertUser = db.prepare(
@@ -70,6 +73,8 @@ export function createUsersRepo(db: Database, clock: Clock, ids: IdGenerator): U
       transaction(db, () => {
         insertUser.run(id, email, input.name, input.role, now, now);
         replaceSections(id, adjustSectionsForRole(input.role));
+        // Un usuario nuevo empieza con todos los portales activos seleccionados (T099).
+        selectAllActivePortals.run(id);
       });
       const created = byId.get(id);
       if (created === undefined) throw new Error("No se pudo crear el usuario");

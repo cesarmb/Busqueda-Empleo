@@ -15,6 +15,8 @@ export interface ConnectionsRepo {
     apiKey: string,
     opts: { readonly preferred: boolean },
   ): void;
+  /** Token de Apify del usuario para LinkedIn e Indeed (la Historia 5 lo valida antes de guardarlo). */
+  saveApifyToken(userId: string, token: string): void;
   /** Proveedor elegido para el ranking, solo si su conexión está vigente (FR-017e1). */
   preferredAi(userId: string): { readonly provider: AiProvider; readonly apiKey: string } | undefined;
   status(userId: string, tool: ConnectionTool): ConnectionStatus | undefined;
@@ -50,6 +52,10 @@ export function createConnectionsRepo(
   );
 
   return {
+    saveApifyToken(userId, token) {
+      const now = clock.now().toISOString();
+      upsert.run(ids.next(), userId, "apify", cipher.encrypt(token), token.slice(-4), 0, now, now);
+    },
     saveAiKey(userId, provider, apiKey, opts) {
       transaction(db, () => {
         const now = clock.now().toISOString();
