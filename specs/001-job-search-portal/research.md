@@ -233,8 +233,13 @@ contra HTML/JSON grabado (tests/contract). Todos respetan pausas y reintentos; n
 
 ## Pendientes que no bloquean el plan
 
-1. Comprobar si el HTML de OCC lista vacantes sin JavaScript (R8, primera prueba de contrato); si no, usar
-   la excepción OCC con `playwright-core`.
+1. ~~Comprobar si el HTML de OCC lista vacantes sin JavaScript~~ Resuelto el 2026-11-27: no hace falta
+   JavaScript, pero Cloudflare responde con su verificación al cliente honesto casi siempre. Decisión: por
+   ahora el adaptador directo queda tal cual (se marca "bloqueado" sin evadir nada) y más adelante se
+   explora un actor de Apify para OCC (T104a), porque OCC aporta muchas vacantes.
+5. Hireline (2026-11-27): no responde desde el equipo de desarrollo. Decisión: el usuario guarda las
+   páginas desde su navegador para grabar fixtures (T048); si tampoco abren, Hireline queda en el catálogo
+   desactivado hasta que responda.
 2. Elegir el actor de Apify para Indeed (R8).
 3. Fijar el modelo por defecto de ChatGPT y de Gemini, y los campos exactos de documento PDF y de salida
    con esquema de sus API vigentes (R10).
