@@ -3,6 +3,7 @@ import { mexicoToday, parsePublished } from "../../domain/dates.js";
 import { normalizeText } from "../../domain/text.js";
 import type { VacancyModality } from "../../domain/vacancy.js";
 import { failed, getHtml, slugify } from "./common.js";
+import { occApifyAdapter } from "./occ-apify.js";
 import type { PortalAdapter, PortalQuery, RawVacancy } from "./types.js";
 
 // T049: OCC entrega las tarjetas en el HTML sin JavaScript; no se usa navegador (FR-024a).
@@ -57,7 +58,8 @@ function readCards(html: string, modality: VacancyModality, today: string): RawV
   return out;
 }
 
-export const occAdapter: PortalAdapter = {
+/** Lectura directa de occ.com.mx con el cliente honesto; hoy suele toparse con la verificación de Cloudflare. */
+export const occDirectAdapter: PortalAdapter = {
   id: "occ",
   async search(query, ctx) {
     const today = mexicoToday(ctx.clock.now());
@@ -84,5 +86,17 @@ export const occAdapter: PortalAdapter = {
       }
     }
     return { ok: true, vacancies: [...byLink.values()] };
+  },
+};
+
+/**
+ * OCC se lee con el actor de Apify cuando el usuario tiene Apify conectado (T104a); sin conexión queda la lectura
+ * directa como respaldo, que se detiene ante la verificación anti-bots sin intentar pasarla.
+ */
+export const occAdapter: PortalAdapter = {
+  id: "occ",
+  search(query, ctx) {
+    const viaApify = (ctx.connection?.apifyToken ?? "") !== "";
+    return (viaApify ? occApifyAdapter : occDirectAdapter).search(query, ctx);
   },
 };

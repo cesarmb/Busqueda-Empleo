@@ -11,7 +11,8 @@ el plan, el modelo de datos, los contratos y la guía de validación ([quickstar
 
 - Node.js 24 o superior y npm.
 - Un proyecto de Google Cloud con una credencial OAuth (ver abajo).
-- Para LinkedIn e Indeed, cada persona conecta su propia cuenta de Apify desde la pantalla Conectar.
+- Para OCC, LinkedIn e Indeed, cada persona conecta su propia cuenta de Apify desde la pantalla Conectar. Sin
+  Apify, OCC intenta la lectura directa, que hoy suele quedar bloqueada por la verificación anti-bots de OCC.
 - Para el ranking, cada persona conecta su propia llave de Claude, ChatGPT o Gemini. El sitio no tiene
   llaves de IA propias.
 

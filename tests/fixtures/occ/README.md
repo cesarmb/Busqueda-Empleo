@@ -22,8 +22,23 @@ Búsqueda en la tienda de Apify ("occ mundial"). Hay actores, pero con muy poco 
 | gio21/occmundial-jobs-scraper | 6 | sin reseñas | US$0.005 | Detalle completo |
 | ambiotec/mexico-jobs-scraper | 4 | sin reseñas | US$0.003 | OCC + Computrabajo, solo tarjeta en OCC |
 
-Estado: **sin adoptar**. Ninguno tiene historial suficiente para confiar en él como el de LinkedIn
-(curious_coder) o el de Indeed (valig). Siguiente paso, con permiso del usuario porque cuesta crédito de su
-cuenta: una corrida de prueba de `unfenced-group/occ-com-mx-scraper` y de `corvuslab/occ-mundial-jobs-scraper`
-con "java" en Ciudad de México (≈ US$0.05 cada una) para comparar cantidad, calidad y bloqueos. Mientras
-tanto OCC sigue con el adaptador directo.
+### Corrida de prueba (2026-11-27, con la cuenta de Apify del usuario y su permiso)
+
+Entrada: "java" en Ciudad de México, máximo 25 vacantes por actor. Costo total ≈ US$0.05.
+
+| | corvuslab/occ-mundial-jobs-scraper | unfenced-group/occ-com-mx-scraper |
+|---|---|---|
+| Resultado | 25 vacantes en 36 s | 25 vacantes en 179 s (más que el límite de 150 s por portal) |
+| Vacantes | Las mismas 25, en el mismo orden | Las mismas 25, en el mismo orden |
+| Sueldo | Texto y mínimo/máximo mensual separados | Solo el texto; mínimo y máximo vacíos |
+| Modalidad | `Presencial`, `Híbrido`, `Home office` y `remote` | `Presencial`, `Hibrido` (sin acento), `Remoto` |
+| Corridas exitosas en 30 días (Apify) | 527 de 541 (97 %) | 224 de 250 (90 %) |
+
+Decisión: **se adopta `corvuslab/occ-mundial-jobs-scraper`** (`src/adapters/portals/occ-apify.ts`). OCC pasa a
+requerir la conexión de Apify como LinkedIn e Indeed (migración 003); sin Apify conectado, el adaptador directo
+queda como respaldo y se detiene ante la verificación de Cloudflare sin intentar pasarla.
+
+- El actor no filtra por fecha ni por modalidad: la ventana de días la aplica el sitio y lo remoto se busca con
+  una corrida aparte de "<tema> home office" en todo México.
+- `apify-dataset.json`: 5 vacantes reales de la corrida (descripciones recortadas a 600 caracteres) y una
+  inventada, "Mesero", para probar que se descarta lo que no es del tema.

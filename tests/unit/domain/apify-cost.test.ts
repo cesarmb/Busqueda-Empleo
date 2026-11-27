@@ -14,7 +14,7 @@ describe("estimado de costo de Apify", () => {
       topics: ["java"],
       modalities: ["onsite", "remote"],
     });
-    assert.equal(one.items, 100);
+    assert.equal(one.items, 200, "OCC también se lee con Apify");
     const many = estimateApifyCost(["linkedin", "indeed", "computrabajo"], {
       topics: ["java", "ia"],
       modalities: ["hybrid", "remote"],
@@ -30,11 +30,19 @@ describe("estimado de costo de Apify", () => {
     assert.equal(cost.usd, 50 * 0.002 + 50 * 0.0001);
   });
 
+  it("OCC cuesta lo que cobra su actor por vacante", () => {
+    const cost = estimateApifyCost(["occ"], { topics: ["java"], modalities: ["onsite"] });
+    assert.equal(cost.usd, 50 * 0.001);
+  });
+
   it("sin portales de Apify no cuesta nada", () => {
-    assert.deepEqual(estimateApifyCost(["occ", "hireline"], { topics: ["java"], modalities: ["remote"] }), {
-      items: 0,
-      usd: 0,
-      needsConfirmation: false,
-    });
+    assert.deepEqual(
+      estimateApifyCost(["computrabajo", "hireline"], { topics: ["java"], modalities: ["remote"] }),
+      {
+        items: 0,
+        usd: 0,
+        needsConfirmation: false,
+      },
+    );
   });
 });

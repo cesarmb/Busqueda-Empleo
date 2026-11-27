@@ -8,7 +8,12 @@ export const APIFY_ITEMS_PER_RUN = 50;
 export const APIFY_CONFIRM_THRESHOLD = 300;
 
 /** Precio aproximado por vacante de cada actor (tienda de Apify, plan gratis, 2026-11-27). */
-const USD_PER_ITEM: Partial<Record<PortalId, number>> = { linkedin: 0.002, indeed: 0.0001 };
+const USD_PER_ITEM: Partial<Record<PortalId, number>> = {
+  linkedin: 0.002,
+  indeed: 0.0001,
+  // US$0.00099 por vacante más US$0.0005 al arrancar cada corrida, redondeado.
+  occ: 0.001,
+};
 
 export interface ApifyCost {
   readonly items: number;

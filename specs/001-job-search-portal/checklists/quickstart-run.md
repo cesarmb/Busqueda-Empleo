@@ -32,7 +32,7 @@ credenciales reales.
 | 16 | Cerrar sesión | Automatizado | `access.test.ts` |
 | 17 | Indexación | Automatizado · En vivo | Servidor compilado: `/robots.txt` con `Disallow: /`, `/login` con `X-Robots-Tag: noindex, nofollow` |
 | 18 | Tiempos | Automatizado (tiempo simulado) · Pendiente en vivo con los seis portales | `performance.test.ts`: 1 y 4 búsquedas de 6 portales, primeros resultados < 1 min y fin < 3 min; un portal colgado se corta a los 150 s |
-| 19 | Excepción OCC | No aplica | OCC se lee con `fetch`; no hizo falta navegador (FR-024a), así que ningún portal abre uno |
+| 19 | Excepción OCC | No aplica | Ningún portal abre navegador (FR-024a). Con Apify conectado OCC se lee con el actor `corvuslab/occ-mundial-jobs-scraper` (en vivo: 25 vacantes de Java en CDMX en 36 s); sin Apify, con `fetch` directo como respaldo |
 
 ## Validación de producción
 

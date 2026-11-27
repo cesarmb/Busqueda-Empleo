@@ -42,7 +42,7 @@ describe("migraciones", () => {
     assert.equal(Number(count?.n), 6);
   });
 
-  it("siembra los seis portales activos y solo indeed y linkedin requieren apify", () => {
+  it("siembra los seis portales activos; occ, indeed y linkedin requieren apify", () => {
     const db = openDatabase(":memory:");
     migrate(db);
     const rows = db.prepare("SELECT id, active, requires_connection FROM portals ORDER BY id").all();
@@ -54,7 +54,7 @@ describe("migraciones", () => {
         ["indeed", 1, "apify"],
         ["linkedin", 1, "apify"],
         ["michael_page", 1, null],
-        ["occ", 1, null],
+        ["occ", 1, "apify"],
       ],
     );
   });

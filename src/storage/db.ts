@@ -3,6 +3,7 @@ import { dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { MIGRATION_001 } from "./migrations/001_init.js";
 import { MIGRATION_002 } from "./migrations/002_vacancy_description.js";
+import { MIGRATION_003 } from "./migrations/003_occ_via_apify.js";
 
 export type Database = DatabaseSync;
 
@@ -10,6 +11,7 @@ export type Database = DatabaseSync;
 const MIGRATIONS: readonly (readonly [number, string])[] = [
   [1, MIGRATION_001],
   [2, MIGRATION_002],
+  [3, MIGRATION_003],
 ];
 
 export function openDatabase(path: string): Database {
