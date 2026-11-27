@@ -26,6 +26,10 @@ export interface RunSearchDeps {
   readonly clock: Clock;
   /** Calcula el ranking al terminar los portales, si la búsqueda lo pidió (FR-017). */
   readonly rank?: (jobId: string, signal: AbortSignal) => Promise<unknown>;
+  /** Token de Apify del dueño de la búsqueda, para LinkedIn e Indeed (FR-027). */
+  readonly apifyTokenFor?: (userId: string) => string | undefined;
+  /** Apify rechazó el token: la conexión queda vencida para pedir reconectar. */
+  readonly onApifyExpired?: (userId: string) => void;
 }
 
 const ERROR_MESSAGES: Readonly<Record<Exclude<PortalError["kind"], "unknown">, string>> = {
@@ -132,6 +136,7 @@ async function runPortal(
   // Vacantes únicas que aportó este portal (las repetidas entre temas cuentan una vez).
   const seen = new Set<string>();
   let count = 0;
+  const apifyToken = deps.apifyTokenFor?.(job.userId);
   update(id, { state: "running" });
 
   const work = (async (): Promise<string | null> => {
@@ -149,6 +154,7 @@ async function runPortal(
           clock: deps.clock,
           signal: portalSignal,
           onProgress: (found) => update(id, { count: count + found }),
+          ...(apifyToken === undefined ? {} : { connection: { apifyToken } }),
         },
       );
       const kept = accept(outcome.ok ? outcome.vacancies : outcome.partial, topic, id, job.filters, today);
@@ -156,7 +162,10 @@ async function runPortal(
       for (const v of kept) seen.add(dedupeKey(v.company, v.title));
       count = seen.size;
       update(id, { count });
-      if (!outcome.ok) return describeError(outcome.error);
+      if (!outcome.ok) {
+        if (outcome.error.kind === "expired") deps.onApifyExpired?.(job.userId);
+        return describeError(outcome.error);
+      }
     }
     return null;
   })().catch(() => "Error inesperado al consultar el portal");

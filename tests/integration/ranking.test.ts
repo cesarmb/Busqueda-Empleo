@@ -132,7 +132,7 @@ describe("ranking de punta a punta", () => {
 
   function ready(w: ReturnType<typeof world>) {
     w.cvs.save(userId, "cv.pdf", PDF);
-    w.connections.saveAiKey(userId, "anthropic", "sk-ant-usuario-1234", { preferred: true });
+    w.connections.saveAiKey(userId, "anthropic", "sk-ant-usuario-1234");
     w.consents.grant(userId, "anthropic", "v1");
   }
 
@@ -208,13 +208,13 @@ describe("ranking de punta a punta", () => {
       "sin consentimiento",
       (w: ReturnType<typeof world>) => {
         w.cvs.save(userId, "cv.pdf", PDF);
-        w.connections.saveAiKey(userId, "anthropic", "sk-ant-1234", { preferred: true });
+        w.connections.saveAiKey(userId, "anthropic", "sk-ant-1234");
       },
     ],
     [
       "sin CV",
       (w: ReturnType<typeof world>) => {
-        w.connections.saveAiKey(userId, "anthropic", "sk-ant-1234", { preferred: true });
+        w.connections.saveAiKey(userId, "anthropic", "sk-ant-1234");
         w.consents.grant(userId, "anthropic", "v1");
       },
     ],

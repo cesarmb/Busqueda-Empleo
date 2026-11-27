@@ -1,3 +1,4 @@
+import { estimateApifyCost } from "../../domain/apify-cost.js";
 import { mexicoToday } from "../../domain/dates.js";
 import { validateFilters } from "../../domain/filters.js";
 import type { Clock } from "../../domain/ports.js";
@@ -11,6 +12,7 @@ import type { VacanciesRepo } from "../../storage/repositories/vacancies.js";
 import type { AppResponse, AuthedRouteContext, Router } from "../router.js";
 import type { SafeHtml } from "../views/html.js";
 import {
+  confirmCostPage,
   type FormValues,
   noPortalsMessage,
   type RankingPanel,
@@ -47,6 +49,8 @@ export function registerSearchRoutes(
     readonly rankingPanel?: (userId: string) => RankingPanel;
     /** Exportaciones hechas de una búsqueda, para mostrar los enlaces a las hojas creadas. */
     readonly exportsFor?: (jobId: string) => readonly ExportRecord[];
+    /** Si el usuario tiene Apify conectado; sin él, LinkedIn e Indeed no gastan nada. */
+    readonly apifyConnected?: (userId: string) => boolean;
   },
 ): void {
   const history = (userId: string) =>
@@ -99,6 +103,16 @@ export function registerSearchRoutes(
     if (!canStartAnother(deps.searches.countActive(userId))) {
       const active = history(userId).filter((j) => j.status === "queued" || j.status === "running");
       return formPage(ctx, 409, tooManyMessage(active), values);
+    }
+
+    if (deps.apifyConnected?.(userId) === true && form.get("confirmCost") !== "1") {
+      const cost = estimateApifyCost(portals, filters.value);
+      if (cost.needsConfirmation) {
+        return htmlResponse(
+          200,
+          confirmCostPage({ session: ctx.session, values, items: cost.items, usd: cost.usd }),
+        );
+      }
     }
 
     const rankingProvider = deps.rankingFor?.(userId) ?? null;

@@ -110,7 +110,7 @@ describe("Portales", () => {
     assert.deepEqual(json.selection, ["linkedin"]);
     assert.match(json.warnings[0], /Apify/);
 
-    connections.saveApifyToken(userId, "apify_api_token_1234");
+    connections.saveSecret(userId, "apify", "apify_api_token_1234");
     body = String((await router.handle(appRequest("GET", "/portals", who))).body);
     assert.match(body, /LinkedIn[\s\S]*?Requiere Apify[\s\S]*?conectada/);
     assert.doesNotMatch(body, /Conecta Apify en/);

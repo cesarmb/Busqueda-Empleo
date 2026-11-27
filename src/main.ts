@@ -2,6 +2,7 @@ import { fileURLToPath } from "node:url";
 import { createClaudeProvider } from "./adapters/ai/claude.js";
 import { createGeminiProvider } from "./adapters/ai/gemini.js";
 import { createOpenAiProvider } from "./adapters/ai/openai.js";
+import { createApifyClient } from "./adapters/apify.js";
 import { createCipher } from "./adapters/crypto.js";
 import {
   buildAuthorizationUrl,
@@ -10,9 +11,12 @@ import {
   verifyGoogleIdToken,
 } from "./adapters/google/oidc.js";
 import { createSheetsClient } from "./adapters/google/sheets.js";
+import { createSheetsAuth } from "./adapters/google/sheets-auth.js";
 import { createPoliteHttpClient, fetchTransport } from "./adapters/http-client.js";
 import { computrabajoAdapter } from "./adapters/portals/computrabajo.js";
 import { hirelineAdapter } from "./adapters/portals/hireline.js";
+import { indeedAdapter } from "./adapters/portals/indeed.js";
+import { linkedinAdapter } from "./adapters/portals/linkedin.js";
 import { michaelPageAdapter } from "./adapters/portals/michael-page.js";
 import { occAdapter } from "./adapters/portals/occ.js";
 import { nodeRandom, systemClock, uuidIds } from "./adapters/system.js";
@@ -37,6 +41,7 @@ import { createUsersRepo } from "./storage/repositories/users.js";
 import { createVacanciesRepo } from "./storage/repositories/vacancies.js";
 import { seedAdmin } from "./storage/seed.js";
 import { type GoogleLogin, registerAuthRoutes } from "./web/handlers/auth.js";
+import { registerConnectRoutes } from "./web/handlers/connect.js";
 import { registerCvRoutes } from "./web/handlers/cv.js";
 import { registerExportRoutes } from "./web/handlers/export.js";
 import { registerHomeRoutes } from "./web/handlers/home.js";
@@ -131,6 +136,20 @@ const rankDeps: RankDeps = {
     ["gemini", createGeminiProvider({ http: fetchTransport, model: config.geminiRankingModel })],
   ]),
 };
+// Conectar (FR-025 a FR-029): Google Sheets, Apify y llaves de IA de cada usuario.
+registerConnectRoutes(router, {
+  connections,
+  states,
+  random: nodeRandom,
+  sheetsAuth: createSheetsAuth({
+    http: fetchTransport,
+    clientId: config.googleClientId,
+    clientSecret: config.googleClientSecret,
+    redirectUri: new URL("/connect/google/callback", config.publicBaseUrl).toString(),
+  }),
+  apify: createApifyClient(fetchTransport),
+  aiProviders: rankDeps.providers,
+});
 const rankingFor = (userId: string) => rankingProviderFor(rankDeps, userId);
 registerCvRoutes(router, { cvs, consents, audit: createAuditRepo(db, systemClock, uuidIds) });
 
@@ -139,12 +158,21 @@ const searchDeps = {
   vacancies,
   health,
   adapters: new Map(
-    [occAdapter, hirelineAdapter, michaelPageAdapter, computrabajoAdapter].map((a) => [a.id, a]),
+    [
+      occAdapter,
+      hirelineAdapter,
+      michaelPageAdapter,
+      computrabajoAdapter,
+      linkedinAdapter,
+      indeedAdapter,
+    ].map((a) => [a.id, a]),
   ),
   isPortalActive: portals.isActive,
   http: portalHttp,
   clock: systemClock,
   rank: (jobId: string, signal: AbortSignal) => rankSearch(rankDeps, jobId, signal),
+  apifyTokenFor: (userId: string) => connections.secretFor(userId, "apify"),
+  onApifyExpired: (userId: string) => connections.markExpired(userId, "apify"),
 };
 const queue = createSearchQueue({
   searches,
@@ -160,6 +188,7 @@ registerSearchRoutes(router, {
   rankingFor,
   rerank: (jobId) => rankSearch(rankDeps, jobId, new AbortController().signal),
   exportsFor: (jobId) => exportsRepo.list(jobId),
+  apifyConnected: (userId) => connections.secretFor(userId, "apify") !== undefined,
   rankingPanel: (userId) => {
     const provider = connections.preferredAi(userId)?.provider ?? null;
     return {
@@ -190,11 +219,7 @@ registerPortalsRoutes(router, {
   portals,
   health,
   connections,
-  // Indeed y LinkedIn se leen con Apify; sus adaptadores llegan con la Historia 5.
-  unavailable: new Map([
-    ["indeed", "todavía no está disponible en el sitio; llegará con la conexión de Apify"],
-    ["linkedin", "todavía no está disponible en el sitio; llegará con la conexión de Apify"],
-  ]),
+  unavailable: new Map(),
 });
 queue.start();
 

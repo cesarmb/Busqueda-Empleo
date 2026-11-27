@@ -173,6 +173,33 @@ export function searchPage(input: {
   );
 }
 
+/** Caso límite del spec: la búsqueda pediría muchas vacantes a Apify con la cuenta del usuario. */
+export function confirmCostPage(input: {
+  readonly session: SessionContext;
+  readonly values: FormValues;
+  readonly items: number;
+  readonly usd: number;
+}): SafeHtml {
+  const v = input.values;
+  const hidden = (name: string, value: string) => html`<input type="hidden" name="${name}" value="${value}">`;
+  return page(
+    "Confirmar búsqueda",
+    input.session,
+    html`<h1>Confirma la búsqueda</h1>
+    <p class="alert" role="alert">Esta búsqueda pediría unas <strong>${input.items} vacantes</strong> a Apify
+    con tu cuenta (LinkedIn e Indeed), con un costo aproximado de <strong>US$${input.usd.toFixed(2)}</strong>.</p>
+    <form method="post" action="/search">
+      ${hiddenCsrf(input.session)}
+      ${hidden("topics", v.topics)}${hidden("windowDays", v.windowDays)}
+      ${v.modalities.map((m) => hidden("modalities", m))}
+      ${hidden("location", v.location)}${hidden("salaryFloor", v.salaryFloor)}
+      ${hidden("confirmCost", "1")}
+      <button type="submit">Sí, buscar</button> <a href="/search">Cambiar los filtros</a>
+    </form>`,
+    { current: "search" },
+  );
+}
+
 export function noPortalsMessage(): SafeHtml {
   return html`Elige al menos un portal en <a href="/portals">Portales</a> antes de buscar.`;
 }

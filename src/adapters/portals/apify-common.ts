@@ -1,10 +1,11 @@
 // Partes comunes de los portales que se leen con actores de Apify y el token del usuario (LinkedIn, Indeed).
+
+import { APIFY_ITEMS_PER_RUN } from "../../domain/apify-cost.js";
 import { createApifyClient } from "../apify.js";
 import { failed } from "./common.js";
 import type { PortalContext, PortalOutcome, PortalQuery } from "./types.js";
 
-/** Vacantes que se piden por corrida; también sirve para estimar el costo antes de buscar (T105). */
-export const APIFY_ITEMS_PER_RUN = 50;
+export { APIFY_ITEMS_PER_RUN };
 
 export interface ApifyRunPlan {
   /** true en la corrida de vacantes remotas. */

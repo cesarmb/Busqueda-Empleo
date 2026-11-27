@@ -178,6 +178,33 @@ describe("orquestador de búsqueda", () => {
     assert.equal(searches.get(job.id)?.progress[0]?.count, 1);
   });
 
+  it("pasa el token de Apify del usuario a los portales y marca la conexión caducada si Apify lo rechaza", async () => {
+    const tokens: (string | undefined)[] = [];
+    const expired: string[] = [];
+    const job = searches.create({ userId, filters: FILTERS, portals: ["linkedin"], withRanking: false });
+    const status = await runSearch(
+      {
+        ...deps([
+          {
+            id: "linkedin",
+            search: async (_q, ctx) => {
+              tokens.push(ctx.connection?.apifyToken);
+              return { ok: false, error: { kind: "expired" }, partial: [] };
+            },
+          },
+        ]),
+        apifyTokenFor: (id) => (id === userId ? "apify_api_usuario" : undefined),
+        onApifyExpired: (id) => expired.push(id),
+      },
+      job.id,
+      new AbortController().signal,
+    );
+    assert.equal(status, "failed");
+    assert.deepEqual(tokens, ["apify_api_usuario"]);
+    assert.deepEqual(expired, [userId]);
+    assert.match(searches.get(job.id)?.progress[0]?.error ?? "", /Apify rechazó tu token.*Conectar/);
+  });
+
   it("si todos fallan la búsqueda queda 'failed'", async () => {
     const job = searches.create({ userId, filters: FILTERS, portals: ["occ"], withRanking: false });
     const status = await runSearch(
