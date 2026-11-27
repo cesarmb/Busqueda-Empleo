@@ -241,8 +241,14 @@ contra HTML/JSON grabado (tests/contract). Todos respetan pausas y reintentos; n
    páginas desde su navegador para grabar fixtures (T048); si tampoco abren, Hireline queda en el catálogo
    desactivado hasta que responda.
 2. Elegir el actor de Apify para Indeed (R8).
-3. Fijar el modelo por defecto de ChatGPT y de Gemini, y los campos exactos de documento PDF y de salida
-   con esquema de sus API vigentes (R10).
+3. ~~Fijar los campos de ChatGPT y Gemini~~ Resuelto el 2026-11-27 con la documentación vigente:
+   ChatGPT usa `POST /v1/responses` con `input_file` + `file_data` (data URL), `text.format` json_schema
+   estricto y `store: false`; Gemini usa `models/{modelo}:generateContent` con `inlineData` y
+   `generationConfig.responseJsonSchema`. El esquema que se envía omite `minimum`/`maximum` (el rango lo
+   valida el sitio). No se verificó en vivo: el proyecto no tiene llaves de IA; los códigos
+   `insufficient_quota` (OpenAI) y `API_KEY_INVALID`/`RESOURCE_EXHAUSTED` (Gemini) no aparecían en las
+   páginas leídas. El modelo sigue en `OPENAI_RANKING_MODEL` y `GEMINI_RANKING_MODEL`; la documentación
+   recomienda `gpt-6.2-astra` para proyectos nuevos de OpenAI.
 4. Redactar el texto de consentimiento por proveedor con un resumen de su política de retención (R10).
 
 Resueltos: quién paga el ranking (cada usuario con su llave) y el acuerdo de retención cero del sitio (ya

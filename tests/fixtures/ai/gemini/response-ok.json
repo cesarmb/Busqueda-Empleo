@@ -1,0 +1,1 @@
+{"candidates":[{"content":{"role":"model","parts":[{"text":"{\"rankings\":[{\"vacancyId\":\"v1\",\"score\":82,\"why\":\"Java y Spring en el título\",\"source\":\"description\"}]}"}]},"finishReason":"STOP","index":0}],"usageMetadata":{"promptTokenCount":1200,"candidatesTokenCount":80,"totalTokenCount":1280}}
