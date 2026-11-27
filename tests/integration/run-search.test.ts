@@ -162,6 +162,22 @@ describe("orquestador de búsqueda", () => {
     );
   });
 
+  it("el contador del portal cuenta vacantes únicas, sin duplicados entre temas", async () => {
+    const job = searches.create({
+      userId,
+      filters: { ...FILTERS, topics: ["java", "spring"] },
+      portals: ["computrabajo"],
+      withRanking: false,
+    });
+    await runSearch(
+      deps([adapter("computrabajo", () => ok([raw(), raw({ title: "Sr Desarrollador Java" })]))]),
+      job.id,
+      new AbortController().signal,
+    );
+    assert.equal(vacancies.count(job.id), 1);
+    assert.equal(searches.get(job.id)?.progress[0]?.count, 1);
+  });
+
   it("si todos fallan la búsqueda queda 'failed'", async () => {
     const job = searches.create({ userId, filters: FILTERS, portals: ["occ"], withRanking: false });
     const status = await runSearch(

@@ -2,6 +2,7 @@
 // clasifica el inglés, fusiona duplicados y guarda conforme llegan los resultados.
 import type { PortalAdapter, PortalError, RawVacancy } from "../adapters/portals/types.js";
 import { mexicoToday, withinWindow } from "../domain/dates.js";
+import { dedupeKey } from "../domain/dedupe.js";
 import { classifyEnglish } from "../domain/english-level.js";
 import { matchesGeography, type SearchFilters } from "../domain/filters.js";
 import type { Clock, HttpClient } from "../domain/ports.js";
@@ -121,6 +122,8 @@ async function runPortal(
   if (adapter === undefined) return false;
   const stop = new AbortController();
   const portalSignal = AbortSignal.any([signal, stop.signal]);
+  // Vacantes únicas que aportó este portal (las repetidas entre temas cuentan una vez).
+  const seen = new Set<string>();
   let count = 0;
   update(id, { state: "running" });
 
@@ -143,7 +146,8 @@ async function runPortal(
       );
       const kept = accept(outcome.ok ? outcome.vacancies : outcome.partial, topic, id, job.filters, today);
       deps.vacancies.merge(job.id, kept);
-      count += kept.length;
+      for (const v of kept) seen.add(dedupeKey(v.company, v.title));
+      count = seen.size;
       update(id, { count });
       if (!outcome.ok) return describeError(outcome.error);
     }
