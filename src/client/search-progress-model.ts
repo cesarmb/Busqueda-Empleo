@@ -1,0 +1,62 @@
+// Lógica pura del avance de una búsqueda: sin DOM ni red (constitución, principio I).
+
+export const POLL_INTERVAL_MS = 3_000;
+
+const STATUS_LABELS: Readonly<Record<string, string>> = {
+  queued: "En espera",
+  running: "En curso",
+  done: "Terminada",
+  done_with_failures: "Terminada con fallas",
+  cancelled: "Cancelada",
+  failed: "Fallida",
+};
+
+const TERMINAL = new Set(["done", "done_with_failures", "cancelled", "failed"]);
+
+export interface ProgressView {
+  readonly statusText: string;
+  readonly portals: readonly { readonly id: string; readonly text: string }[];
+  /** true cuando ya no hay nada que esperar (búsqueda terminada y ranking sin pendientes). */
+  readonly done: boolean;
+}
+
+export function isTerminal(status: string): boolean {
+  return TERMINAL.has(status);
+}
+
+/** Mismo texto que pinta el servidor en `src/web/views/search.ts`. */
+export function portalText(state: string, count: number, error?: string): string {
+  switch (state) {
+    case "pending":
+      return "en espera";
+    case "running":
+      return `buscando… ${count} encontradas`;
+    case "ok":
+      return `listo, ${count} vacantes`;
+    default:
+      return `falló: ${error ?? "error desconocido"}`;
+  }
+}
+
+function record(value: unknown): Record<string, unknown> {
+  return typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {};
+}
+
+/** Traduce el JSON de `/search/:id/progress` a lo que se muestra. */
+export function describeProgress(payload: unknown): ProgressView {
+  const data = record(payload);
+  const status = typeof data.status === "string" ? data.status : "";
+  const portals = Array.isArray(data.portals) ? data.portals.map(record) : [];
+  return {
+    statusText: STATUS_LABELS[status] ?? "",
+    portals: portals.map((p) => ({
+      id: String(p.id ?? ""),
+      text: portalText(
+        String(p.state ?? ""),
+        Number(p.count ?? 0),
+        typeof p.error === "string" ? p.error : undefined,
+      ),
+    })),
+    done: isTerminal(status) && data.rankingStatus !== "pending",
+  };
+}

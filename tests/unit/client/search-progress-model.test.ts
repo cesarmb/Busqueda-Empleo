@@ -1,0 +1,45 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { describeProgress, isTerminal, POLL_INTERVAL_MS } from "../../../src/client/search-progress-model.js";
+
+describe("modelo del avance de búsqueda", () => {
+  it("consulta cada 3 s", () => {
+    assert.equal(POLL_INTERVAL_MS, 3_000);
+  });
+
+  it("calcula el texto del estado y de cada portal", () => {
+    const view = describeProgress({
+      status: "running",
+      portals: [
+        { id: "occ", state: "failed", count: 0, error: "El portal bloqueó la consulta" },
+        { id: "computrabajo", state: "running", count: 7 },
+        { id: "hireline", state: "pending", count: 0 },
+        { id: "michael_page", state: "ok", count: 3 },
+      ],
+      rankingStatus: "none",
+    });
+    assert.equal(view.statusText, "En curso");
+    assert.equal(view.done, false);
+    assert.deepEqual(view.portals, [
+      { id: "occ", text: "falló: El portal bloqueó la consulta" },
+      { id: "computrabajo", text: "buscando… 7 encontradas" },
+      { id: "hireline", text: "en espera" },
+      { id: "michael_page", text: "listo, 3 vacantes" },
+    ]);
+  });
+
+  it("deja de consultar en estados terminales, salvo si el ranking sigue pendiente", () => {
+    for (const s of ["done", "done_with_failures", "cancelled", "failed"])
+      assert.equal(isTerminal(s), true, s);
+    for (const s of ["queued", "running"]) assert.equal(isTerminal(s), false, s);
+    assert.equal(describeProgress({ status: "done", portals: [], rankingStatus: "done" }).done, true);
+    assert.equal(describeProgress({ status: "done", portals: [], rankingStatus: "pending" }).done, false);
+  });
+
+  it("ignora respuestas mal formadas sin romperse", () => {
+    const view = describeProgress({ nada: true });
+    assert.equal(view.statusText, "");
+    assert.deepEqual(view.portals, []);
+    assert.equal(view.done, false);
+  });
+});

@@ -1,0 +1,310 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import type { Vacancy } from "../../src/domain/vacancy.js";
+import { createPortalsRepo } from "../../src/storage/repositories/portals.js";
+import { createSearchesRepo } from "../../src/storage/repositories/searches.js";
+import { createUsersRepo } from "../../src/storage/repositories/users.js";
+import { createVacanciesRepo } from "../../src/storage/repositories/vacancies.js";
+import { registerSearchRoutes } from "../../src/web/handlers/search.js";
+import { createRouter } from "../../src/web/router.js";
+import { createSessionStore, SESSION_COOKIE } from "../../src/web/session.js";
+import { appRequest, cookieFrom } from "../helpers/app.js";
+import { freshDb } from "../helpers/db.js";
+import { FakeClock, FakeRandom, SequentialIdGenerator } from "../helpers/fakes.js";
+
+const DAY_MS = 86_400_000;
+
+function setup() {
+  const db = freshDb();
+  const clock = new FakeClock("2026-11-27T18:00:00.000Z");
+  const ids = new SequentialIdGenerator();
+  const users = createUsersRepo(db, clock, ids);
+  const sessions = createSessionStore({ db, clock, random: new FakeRandom(), users, secureCookies: false });
+  const searches = createSearchesRepo(db, clock, ids);
+  const vacancies = createVacanciesRepo(db, ids);
+  const portals = createPortalsRepo(db);
+  const kicked: number[] = [];
+  const cancelled: string[] = [];
+  const queue = {
+    kick: () => kicked.push(1),
+    cancel: (id: string) => {
+      cancelled.push(id);
+      return true;
+    },
+  };
+  const router = createRouter({
+    resolveSession: (req) => sessions.resolve(req.cookies.get(SESSION_COOKIE) ?? ""),
+  });
+  registerSearchRoutes(router, { searches, vacancies, portals, queue, clock });
+
+  function login(email: string) {
+    const user = users.create({ email, name: email.split("@")[0] ?? "", role: "user" });
+    const s = sessions.create(user.id);
+    return { userId: user.id, cookie: cookieFrom(s.setCookie), csrf: s.csrfToken };
+  }
+  function relogin(userId: string) {
+    return cookieFrom(sessions.create(userId).setCookie);
+  }
+  return { relogin, db, clock, searches, vacancies, portals, router, kicked, cancelled, login };
+}
+
+const FORM = { topics: "java", windowDays: "30", modalities: "remote", location: "" };
+
+function vacancy(n: number): Vacancy {
+  return {
+    title: `Puesto ${n}`,
+    company: `Empresa ${n}`,
+    link: `https://example.com/${n}`,
+    modality: "Remoto",
+    location: "México",
+    salary: null,
+    publishedOn: "2026-11-20",
+    publishedApprox: false,
+    topic: "java",
+    english: "No verificado",
+    portals: ["occ"],
+    applicants: null,
+    description: null,
+  };
+}
+
+describe("rutas de búsqueda", () => {
+  it("POST /search crea la búsqueda con los portales seleccionados y activos y despierta la cola", async () => {
+    const { router, portals, searches, kicked, login, db } = setup();
+    const ana = login("ana@b.mx");
+    portals.setSelection(ana.userId, ["occ", "computrabajo", "hireline"]);
+    db.prepare("UPDATE portals SET active = 0 WHERE id = 'hireline'").run();
+    const res = await router.handle(
+      appRequest("POST", "/search", { cookie: ana.cookie, form: { ...FORM, _csrf: ana.csrf } }),
+    );
+    assert.equal(res.status, 303);
+    const id = (res.headers.location ?? "").replace("/search/", "");
+    const job = searches.get(id);
+    assert.equal(job?.status, "queued");
+    assert.deepEqual(job?.portals, ["occ", "computrabajo"]);
+    assert.deepEqual(job?.filters.modalities, ["remote"]);
+    assert.equal(job?.filters.location, "Ciudad de México");
+    assert.equal(kicked.length, 1);
+  });
+
+  it("sin portales seleccionados responde 422 y pide elegir en Portales", async () => {
+    const { router, searches, login } = setup();
+    const ana = login("ana@b.mx");
+    const res = await router.handle(
+      appRequest("POST", "/search", { cookie: ana.cookie, form: { ...FORM, _csrf: ana.csrf } }),
+    );
+    assert.equal(res.status, 422);
+    assert.match(String(res.body), /elige al menos un portal/i);
+    assert.match(String(res.body), /href="\/portals"/);
+    assert.equal(searches.listForUser(ana.userId, "2000-01-01").length, 0);
+  });
+
+  it("filtros inválidos responden 422 con el motivo", async () => {
+    const { router, portals, login } = setup();
+    const ana = login("ana@b.mx");
+    portals.setSelection(ana.userId, ["occ"]);
+    const res = await router.handle(
+      appRequest("POST", "/search", {
+        cookie: ana.cookie,
+        form: { ...FORM, windowDays: "3", _csrf: ana.csrf },
+      }),
+    );
+    assert.equal(res.status, 422);
+    assert.match(String(res.body), /1, 7, 15 o 30/);
+  });
+
+  it("con 2 búsquedas en curso responde 409 e indica cuáles", async () => {
+    const { router, portals, searches, login } = setup();
+    const ana = login("ana@b.mx");
+    portals.setSelection(ana.userId, ["occ"]);
+    for (let i = 0; i < 2; i += 1) {
+      await router.handle(
+        appRequest("POST", "/search", { cookie: ana.cookie, form: { ...FORM, _csrf: ana.csrf } }),
+      );
+    }
+    const res = await router.handle(
+      appRequest("POST", "/search", { cookie: ana.cookie, form: { ...FORM, _csrf: ana.csrf } }),
+    );
+    assert.equal(res.status, 409);
+    for (const job of searches.listForUser(ana.userId, "2000-01-01")) {
+      assert.ok(String(res.body).includes(`/search/${job.id}`));
+    }
+  });
+
+  it("la búsqueda de otro usuario responde 404 en todas sus rutas", async () => {
+    const { router, searches, login, cancelled } = setup();
+    const ana = login("ana@b.mx");
+    const beto = login("beto@b.mx");
+    const job = searches.create({
+      userId: ana.userId,
+      filters: {
+        topics: ["java"],
+        windowDays: 30,
+        modalities: ["remote"],
+        location: "CDMX",
+        salaryFloor: null,
+      },
+      portals: ["occ"],
+      withRanking: false,
+    });
+    for (const path of [`/search/${job.id}`, `/search/${job.id}/progress`]) {
+      const res = await router.handle(appRequest("GET", path, { cookie: beto.cookie }));
+      assert.equal(res.status, 404, path);
+    }
+    const res = await router.handle(
+      appRequest("POST", `/search/${job.id}/cancel`, { cookie: beto.cookie, form: { _csrf: beto.csrf } }),
+    );
+    assert.equal(res.status, 404);
+    assert.deepEqual(cancelled, []);
+  });
+
+  it("GET /search/:id/progress devuelve el JSON del contrato", async () => {
+    const { router, searches, login } = setup();
+    const ana = login("ana@b.mx");
+    const job = searches.create({
+      userId: ana.userId,
+      filters: {
+        topics: ["java"],
+        windowDays: 30,
+        modalities: ["remote"],
+        location: "CDMX",
+        salaryFloor: null,
+      },
+      portals: ["occ", "computrabajo"],
+      withRanking: false,
+    });
+    searches.setProgress(job.id, [
+      { id: "occ", state: "failed", count: 0, error: "Bloqueado" },
+      { id: "computrabajo", state: "running", count: 7 },
+    ]);
+    const res = await router.handle(appRequest("GET", `/search/${job.id}/progress`, { cookie: ana.cookie }));
+    assert.equal(res.status, 200);
+    assert.match(res.headers["content-type"] ?? "", /application\/json/);
+    assert.deepEqual(JSON.parse(String(res.body)), {
+      status: "queued",
+      portals: [
+        { id: "occ", state: "failed", count: 0, error: "Bloqueado" },
+        { id: "computrabajo", state: "running", count: 7 },
+      ],
+      rankingStatus: "none",
+    });
+  });
+
+  it("POST /search/:id/cancel cancela en la cola y vuelve a la búsqueda", async () => {
+    const { router, searches, login, cancelled } = setup();
+    const ana = login("ana@b.mx");
+    const job = searches.create({
+      userId: ana.userId,
+      filters: {
+        topics: ["java"],
+        windowDays: 30,
+        modalities: ["remote"],
+        location: "CDMX",
+        salaryFloor: null,
+      },
+      portals: ["occ"],
+      withRanking: false,
+    });
+    const res = await router.handle(
+      appRequest("POST", `/search/${job.id}/cancel`, { cookie: ana.cookie, form: { _csrf: ana.csrf } }),
+    );
+    assert.equal(res.status, 303);
+    assert.equal(res.headers.location, `/search/${job.id}`);
+    assert.deepEqual(cancelled, [job.id]);
+  });
+
+  it("el historial muestra solo las búsquedas propias de los últimos 30 días", async () => {
+    const { router, searches, login, clock, relogin } = setup();
+    const filters = {
+      topics: ["java"],
+      windowDays: 30 as const,
+      modalities: ["remote" as const],
+      location: "CDMX",
+      salaryFloor: null,
+    };
+    const ana = login("ana@b.mx");
+    const old = searches.create({ userId: ana.userId, filters, portals: ["occ"], withRanking: false });
+    clock.advance(31 * DAY_MS);
+    const cookie = relogin(ana.userId);
+    const beto = login("beto@b.mx");
+    const mine = searches.create({ userId: ana.userId, filters, portals: ["occ"], withRanking: false });
+    const theirs = searches.create({ userId: beto.userId, filters, portals: ["occ"], withRanking: false });
+    const oldMine = searches.create({ userId: ana.userId, filters, portals: ["occ"], withRanking: false });
+    const res = await router.handle(appRequest("GET", "/search", { cookie }));
+    assert.equal(res.status, 200);
+    const body = String(res.body);
+    assert.ok(body.includes(`/search/${mine.id}`));
+    assert.ok(body.includes(`/search/${oldMine.id}`));
+    assert.ok(!body.includes(`/search/${theirs.id}`));
+    assert.ok(!body.includes(`/search/${old.id}`));
+    assert.match(body, /name="topics"/);
+  });
+
+  it("muestra 50 filas por página con anterior, siguiente y total", async () => {
+    const { router, searches, vacancies, login } = setup();
+    const ana = login("ana@b.mx");
+    const job = searches.create({
+      userId: ana.userId,
+      filters: {
+        topics: ["java"],
+        windowDays: 30,
+        modalities: ["remote"],
+        location: "CDMX",
+        salaryFloor: null,
+      },
+      portals: ["occ"],
+      withRanking: false,
+    });
+    vacancies.merge(
+      job.id,
+      Array.from({ length: 120 }, (_, i) => vacancy(i + 1)),
+    );
+    searches.setStatus(job.id, "running");
+    searches.setStatus(job.id, "done");
+
+    const rows = (body: string) => (body.match(/<tr class="result">/g) ?? []).length;
+    const p2 = String(
+      (await router.handle(appRequest("GET", `/search/${job.id}?page=2`, { cookie: ana.cookie }))).body,
+    );
+    assert.equal(rows(p2), 50);
+    assert.match(p2, /51–100 de 120/);
+    assert.match(p2, new RegExp(`href="/search/${job.id}\\?page=1"`));
+    assert.match(p2, new RegExp(`href="/search/${job.id}\\?page=3"`));
+    const p3 = String(
+      (await router.handle(appRequest("GET", `/search/${job.id}?page=3`, { cookie: ana.cookie }))).body,
+    );
+    assert.equal(rows(p3), 20);
+    assert.doesNotMatch(p3, /\?page=4/);
+    assert.match(p3, /Puesto/);
+    assert.match(p3, /Publicada/);
+  });
+
+  it("una búsqueda terminada sin resultados sugiere ampliar filtros y avisa qué portal falló", async () => {
+    const { router, searches, login } = setup();
+    const ana = login("ana@b.mx");
+    const job = searches.create({
+      userId: ana.userId,
+      filters: {
+        topics: ["cobol"],
+        windowDays: 1,
+        modalities: ["remote"],
+        location: "CDMX",
+        salaryFloor: null,
+      },
+      portals: ["occ", "computrabajo"],
+      withRanking: false,
+    });
+    searches.setProgress(job.id, [
+      { id: "occ", state: "failed", count: 0, error: "El portal bloqueó la consulta" },
+      { id: "computrabajo", state: "ok", count: 0 },
+    ]);
+    searches.setStatus(job.id, "running");
+    searches.setStatus(job.id, "done_with_failures");
+    const body = String(
+      (await router.handle(appRequest("GET", `/search/${job.id}`, { cookie: ana.cookie }))).body,
+    );
+    assert.match(body, /sin resultados/i);
+    assert.match(body, /ampl/i);
+    assert.match(body, /OCC.*bloqueó la consulta/s);
+  });
+});

@@ -6,15 +6,26 @@ import {
   googleJwks,
   verifyGoogleIdToken,
 } from "./adapters/google/oidc.js";
-import { fetchTransport } from "./adapters/http-client.js";
+import { createPoliteHttpClient, fetchTransport } from "./adapters/http-client.js";
+import { computrabajoAdapter } from "./adapters/portals/computrabajo.js";
+import { hirelineAdapter } from "./adapters/portals/hireline.js";
+import { michaelPageAdapter } from "./adapters/portals/michael-page.js";
+import { occAdapter } from "./adapters/portals/occ.js";
 import { nodeRandom, systemClock, uuidIds } from "./adapters/system.js";
 import { loadConfig } from "./config.js";
+import { createSearchQueue } from "./jobs/queue.js";
+import { runSearch } from "./jobs/run-search.js";
 import { createLogger } from "./logging.js";
 import { migrate, openDatabase } from "./storage/db.js";
+import { createHealthRepo } from "./storage/repositories/health.js";
 import { createOAuthStatesRepo } from "./storage/repositories/oauth-states.js";
+import { createPortalsRepo } from "./storage/repositories/portals.js";
+import { createSearchesRepo } from "./storage/repositories/searches.js";
 import { createUsersRepo } from "./storage/repositories/users.js";
+import { createVacanciesRepo } from "./storage/repositories/vacancies.js";
 import { seedAdmin } from "./storage/seed.js";
 import { type GoogleLogin, registerAuthRoutes } from "./web/handlers/auth.js";
+import { registerSearchRoutes } from "./web/handlers/search.js";
 import { createRouter } from "./web/router.js";
 import { createAppServer } from "./web/server.js";
 import { createSessionStore, SESSION_COOKIE } from "./web/session.js";
@@ -69,6 +80,39 @@ const router = createRouter({
   resolveSession: (req) => sessions.resolve(req.cookies.get(SESSION_COOKIE) ?? ""),
 });
 registerAuthRoutes(router, { google, states, users, sessions, random: nodeRandom });
+
+// Búsquedas en segundo plano (FR-016a): la cola vive en el proceso y se recupera al reiniciar.
+const searches = createSearchesRepo(db, systemClock, uuidIds);
+const vacancies = createVacanciesRepo(db, uuidIds);
+const portals = createPortalsRepo(db);
+const portalHttp = createPoliteHttpClient({
+  transport: fetchTransport,
+  clock: systemClock,
+  random: nodeRandom,
+  minDelayMs: 500,
+  maxDelayMs: 700,
+  retryAfter429Ms: 3_000,
+  max429Retries: 1,
+  timeoutMs: 20_000,
+});
+const searchDeps = {
+  searches,
+  vacancies,
+  health: createHealthRepo(db, systemClock, uuidIds),
+  adapters: new Map(
+    [occAdapter, hirelineAdapter, michaelPageAdapter, computrabajoAdapter].map((a) => [a.id, a]),
+  ),
+  isPortalActive: portals.isActive,
+  http: portalHttp,
+  clock: systemClock,
+};
+const queue = createSearchQueue({
+  searches,
+  run: (jobId, signal) => runSearch(searchDeps, jobId, signal),
+  onError: (jobId, error) => logger.error("search.failed", { jobId, error: String(error) }),
+});
+registerSearchRoutes(router, { searches, vacancies, portals, queue, clock: systemClock });
+queue.start();
 
 const publicDir = fileURLToPath(new URL("../../public/", import.meta.url));
 const port = Number(process.env.PORT ?? "3000");
