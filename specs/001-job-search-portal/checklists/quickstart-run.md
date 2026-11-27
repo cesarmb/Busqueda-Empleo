@@ -41,4 +41,5 @@ credenciales reales.
 | Solo HTTPS; HTTP redirige | En vivo (local) | Con `PUBLIC_BASE_URL` https: HTTP → 301 a https; con `X-Forwarded-Proto: https` responde 200 con HSTS |
 | Textos de consentimiento revisados | Pendiente | Revisión humana de `src/web/views/consent-texts.ts` |
 | Respaldo diario y restauración probada | En vivo (local) · Pendiente en el servidor | `backup.test.ts`; la herramienta `dist/src/tools/backup.js` respaldó y restauró una base real y rechazó una contraseña equivocada |
-| Imagen de contenedor | Pendiente | `Dockerfile` y `deploy/` escritos; no se construyó porque Docker Desktop no estaba en ejecución |
+| Imagen de contenedor | En vivo (local) | La imagen se construyó (377 MB) y corrió en modo producción: HTTP → 301 a https, `/login` 200 con `X-Forwarded-Proto: https`, CSS y JS servidos, usuario `node`, base en el volumen `/data`, prueba de salud "healthy" y respaldo y restauración dentro del contenedor |
+| Caddy y compose | En vivo (local) | `caddy validate` acepta `deploy/Caddyfile` con la imagen `caddy:2.10`; `docker compose config` acepta `deploy/compose.yaml`. Falta probarlos en el servidor con el dominio real |
