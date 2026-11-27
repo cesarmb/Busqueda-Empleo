@@ -1,0 +1,12 @@
+node_modules/
+dist/
+public/js/
+coverage/
+.env
+.env.*
+!.env.example
+*.sqlite
+*.sqlite-*
+*.log
+.DS_Store
+Thumbs.db
