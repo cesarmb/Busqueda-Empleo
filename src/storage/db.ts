@@ -1,0 +1,61 @@
+import { mkdirSync } from "node:fs";
+import { dirname } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { MIGRATION_001 } from "./migrations/001_init.js";
+
+export type Database = DatabaseSync;
+
+/** Migraciones numeradas, en orden. Nunca se edita una ya publicada: se agrega otra. */
+const MIGRATIONS: readonly (readonly [number, string])[] = [[1, MIGRATION_001]];
+
+export function openDatabase(path: string): Database {
+  if (path !== ":memory:") {
+    mkdirSync(dirname(path), { recursive: true });
+  }
+  const db = new DatabaseSync(path);
+  db.exec("PRAGMA foreign_keys = ON;");
+  if (path !== ":memory:") {
+    db.exec("PRAGMA journal_mode = WAL;");
+  }
+  return db;
+}
+
+export function migrate(db: Database): void {
+  db.exec(
+    "CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL)",
+  );
+  const applied = new Set(
+    db
+      .prepare("SELECT version FROM schema_migrations")
+      .all()
+      .map((r) => Number(r.version)),
+  );
+  for (const [version, sql] of MIGRATIONS) {
+    if (applied.has(version)) continue;
+    db.exec("BEGIN");
+    try {
+      db.exec(sql);
+      db.prepare("INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)").run(
+        version,
+        new Date().toISOString(),
+      );
+      db.exec("COMMIT");
+    } catch (err) {
+      db.exec("ROLLBACK");
+      throw err;
+    }
+  }
+}
+
+/** Ejecuta `fn` dentro de una transacción. */
+export function transaction<T>(db: Database, fn: () => T): T {
+  db.exec("BEGIN");
+  try {
+    const result = fn();
+    db.exec("COMMIT");
+    return result;
+  } catch (err) {
+    db.exec("ROLLBACK");
+    throw err;
+  }
+}
