@@ -168,13 +168,13 @@ y tras cerrar sesión ya no abre ninguna sección (quickstart escenarios 1, 2, 1
 
 ### Pruebas para User Story 2 (escribir primero, deben fallar)
 
-- [ ] T084 [P] [US2] Prueba de la plantilla base en `tests/unit/web/layout.test.ts`: la barra lateral izquierda muestra solo las secciones del usuario en el orden Home, Buscar, Portales, Conectar, Administrar portales, Administrar usuarios, y siempre Cerrar sesión como formulario POST con CSRF (FR-002)
-- [ ] T085 [US2] Prueba de acceso en `tests/integration/access.test.ts`: Home muestra la bienvenida con el nombre (FR-008); `POST /logout` invalida la sesión y luego `/search` redirige a `/login` (FR-005); una sección sin permiso abierta por URL responde 403 sin contenido (FR-003); tras 30 min sin actividad se pide iniciar sesión otra vez
+- [X] T084 [P] [US2] Prueba de la plantilla base en `tests/unit/web/layout.test.ts`: la barra lateral izquierda muestra solo las secciones del usuario en el orden Home, Buscar, Portales, Conectar, Administrar portales, Administrar usuarios, y siempre Cerrar sesión como formulario POST con CSRF (FR-002)
+- [X] T085 [US2] Prueba de acceso en `tests/integration/access.test.ts`: Home muestra la bienvenida con el nombre (FR-008); `POST /logout` invalida la sesión y luego `/search` redirige a `/login` (FR-005); una sección sin permiso abierta por URL responde 403 sin contenido (FR-003); tras 30 min sin actividad se pide iniciar sesión otra vez
 
 ### Implementación para User Story 2
 
-- [ ] T086 [P] [US2] Implementar `src/web/views/layout.ts` y `public/css/app.css` para pasar T084
-- [ ] T087 [US2] Implementar `src/web/handlers/home.ts`, `src/web/views/home.ts`, `POST /logout` en `src/web/handlers/auth.ts` y la página 403 "Sin acceso" en `src/web/views/forbidden.ts`; aplicar la plantilla base a todas las vistas existentes, para pasar T085
+- [X] T086 [P] [US2] Implementar `src/web/views/layout.ts` y `public/css/app.css` para pasar T084
+- [X] T087 [US2] Implementar `src/web/handlers/home.ts`, `src/web/views/home.ts`, `POST /logout` en `src/web/handlers/auth.ts` y la página 403 "Sin acceso" en `src/web/views/forbidden.ts`; aplicar la plantilla base a todas las vistas existentes, para pasar T085
 
 **Checkpoint**: User Stories 1 y 2 funcionan; el MVP es usable por personas invitadas.
 

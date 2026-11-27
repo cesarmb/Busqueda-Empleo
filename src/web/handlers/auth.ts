@@ -3,7 +3,7 @@ import type { RandomSource } from "../../domain/ports.js";
 import type { OAuthStatesRepo } from "../../storage/repositories/oauth-states.js";
 import type { UsersRepo } from "../../storage/repositories/users.js";
 import { type AppResponse, type Router, redirect } from "../router.js";
-import type { SessionStore } from "../session.js";
+import { SESSION_COOKIE, type SessionStore } from "../session.js";
 import { loginPage } from "../views/login.js";
 
 /** Lo que el flujo de login necesita de Google; se sustituye en pruebas. */
@@ -52,5 +52,11 @@ export function registerAuthRoutes(
 
     const { setCookie } = deps.sessions.create(user.id);
     return redirect("/", { "set-cookie": setCookie });
+  });
+
+  // FR-005: cerrar sesión la invalida de inmediato en el servidor y borra la cookie.
+  router.post("/logout", "any", (ctx) => {
+    const cookie = deps.sessions.destroy(ctx.req.cookies.get(SESSION_COOKIE) ?? "");
+    return redirect("/login", { "set-cookie": cookie });
   });
 }

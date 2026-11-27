@@ -168,6 +168,7 @@ export function searchPage(input: {
     ${input.panel === undefined ? "" : rankingPanel(input.session, input.panel)}
     <h2>Búsquedas recientes</h2>
     ${historyTable(input.history)}`,
+    { current: "search" },
   );
 }
 
@@ -289,6 +290,6 @@ export function searchDetailPage(input: {
           ${resultsTable(input.rows, ranked)}
           ${pager(job.id, input.page, input.pageSize, total)}`
     }`,
-    active || job.rankingStatus === "pending" ? [PROGRESS_SCRIPT] : [],
+    { scripts: active || job.rankingStatus === "pending" ? [PROGRESS_SCRIPT] : [], current: "search" },
   );
 }

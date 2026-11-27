@@ -35,10 +35,12 @@ import { createVacanciesRepo } from "./storage/repositories/vacancies.js";
 import { seedAdmin } from "./storage/seed.js";
 import { type GoogleLogin, registerAuthRoutes } from "./web/handlers/auth.js";
 import { registerCvRoutes } from "./web/handlers/cv.js";
+import { registerHomeRoutes } from "./web/handlers/home.js";
 import { registerSearchRoutes } from "./web/handlers/search.js";
 import { createRouter } from "./web/router.js";
 import { createAppServer } from "./web/server.js";
 import { createSessionStore, SESSION_COOKIE } from "./web/session.js";
+import { forbiddenPage } from "./web/views/forbidden.js";
 
 const logger = createLogger();
 const config = loadConfig(process.env);
@@ -88,8 +90,10 @@ const google: GoogleLogin = {
 
 const router = createRouter({
   resolveSession: (req) => sessions.resolve(req.cookies.get(SESSION_COOKIE) ?? ""),
+  forbidden: forbiddenPage,
 });
 registerAuthRoutes(router, { google, states, users, sessions, random: nodeRandom });
+registerHomeRoutes(router);
 
 // Búsquedas en segundo plano (FR-016a): la cola vive en el proceso y se recupera al reiniciar.
 const searches = createSearchesRepo(db, systemClock, uuidIds);
