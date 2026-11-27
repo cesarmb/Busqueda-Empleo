@@ -3,6 +3,7 @@ import { AI_PROVIDER_NAMES, type AiProvider } from "../../domain/ranking-provide
 import type { SearchStatus } from "../../domain/search-job.js";
 import type { PortalId } from "../../domain/vacancy.js";
 import type { CvInfo } from "../../storage/repositories/cvs.js";
+import type { ExportRecord } from "../../storage/repositories/exports.js";
 import type { SearchJob } from "../../storage/repositories/searches.js";
 import type { StoredVacancy } from "../../storage/repositories/vacancies.js";
 import type { SessionContext } from "../router.js";
@@ -238,6 +239,38 @@ function pager(jobId: string, pageNumber: number, pageSize: number, total: numbe
 </nav>`;
 }
 
+/** FR-018 a FR-021: botones de exportar (deshabilitados sin resultados) y enlaces a las hojas creadas. */
+function exportBar(
+  session: SessionContext,
+  job: SearchJob,
+  total: number,
+  exports: readonly ExportRecord[],
+): SafeHtml {
+  const sheets = exports.filter((e) => e.kind === "google_sheets" && e.sheetUrl !== null);
+  const disabled = total === 0;
+  return html`<section class="export-bar">
+    ${
+      disabled
+        ? html`<button type="button" disabled>Descargar Excel</button>`
+        : html`<a class="button" href="/search/${job.id}/export.xlsx">Descargar Excel</a>`
+    }
+    <form method="post" action="/search/${job.id}/export/sheets">
+      <input type="hidden" name="_csrf" value="${session.csrfToken}">
+      <button type="submit" ${disabled ? "disabled" : ""}>Exportar a Google Sheets</button>
+    </form>
+    ${
+      sheets.length === 0
+        ? ""
+        : html`<ul class="exported">${sheets.map(
+            (
+              e,
+            ) => html`<li><a href="${e.sheetUrl ?? ""}" target="_blank" rel="noopener noreferrer">Hoja exportada el
+              ${e.createdAt.slice(0, 16).replace("T", " ")}</a></li>`,
+          )}</ul>`
+    }
+  </section>`;
+}
+
 export function searchDetailPage(input: {
   readonly session: SessionContext;
   readonly job: SearchJob;
@@ -245,6 +278,7 @@ export function searchDetailPage(input: {
   readonly page: number;
   readonly pageSize: number;
   readonly total: number;
+  readonly exports?: readonly ExportRecord[];
 }): SafeHtml {
   const { job, total } = input;
   const active = job.status === "queued" || job.status === "running";
@@ -280,6 +314,7 @@ export function searchDetailPage(input: {
           <button type="submit">Recalcular ranking</button></form></div>`
         : ""
     }
+    ${active ? "" : exportBar(input.session, job, total, input.exports ?? [])}
     ${
       total === 0
         ? active

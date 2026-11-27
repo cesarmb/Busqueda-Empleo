@@ -1,9 +1,10 @@
 import { mexicoToday } from "../../domain/dates.js";
 import { validateFilters } from "../../domain/filters.js";
-import { sortByRecency, sortByScore } from "../../domain/ordering.js";
 import type { Clock } from "../../domain/ports.js";
 import type { AiProvider } from "../../domain/ranking-provider.js";
 import { canStartAnother } from "../../domain/search-job.js";
+import { tableOrder } from "../../export/columns.js";
+import type { ExportRecord } from "../../storage/repositories/exports.js";
 import type { PortalsRepo } from "../../storage/repositories/portals.js";
 import type { SearchesRepo } from "../../storage/repositories/searches.js";
 import type { VacanciesRepo } from "../../storage/repositories/vacancies.js";
@@ -44,6 +45,8 @@ export function registerSearchRoutes(
     readonly rerank?: (jobId: string) => Promise<unknown>;
     /** Estado del CV, del proveedor preferido y del consentimiento para el panel de ranking. */
     readonly rankingPanel?: (userId: string) => RankingPanel;
+    /** Exportaciones hechas de una búsqueda, para mostrar los enlaces a las hojas creadas. */
+    readonly exportsFor?: (jobId: string) => readonly ExportRecord[];
   },
 ): void {
   const history = (userId: string) =>
@@ -115,7 +118,7 @@ export function registerSearchRoutes(
     if (job === undefined) return notFound();
     const today = mexicoToday(deps.clock.now());
     const all = deps.vacancies.all(job.id);
-    const sorted = job.rankingStatus === "done" ? sortByScore(all, today) : sortByRecency(all, today);
+    const sorted = tableOrder(job.rankingStatus, all, today);
     const pages = Math.max(1, Math.ceil(sorted.length / PAGE_SIZE));
     const requested = Number.parseInt(ctx.req.url.searchParams.get("page") ?? "1", 10);
     const pageNumber = Math.min(pages, Math.max(1, Number.isNaN(requested) ? 1 : requested));
@@ -125,6 +128,7 @@ export function registerSearchRoutes(
       searchDetailPage({
         session: ctx.session,
         job,
+        exports: deps.exportsFor?.(job.id) ?? [],
         rows,
         page: pageNumber,
         pageSize: PAGE_SIZE,

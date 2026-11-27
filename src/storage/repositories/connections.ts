@@ -20,6 +20,8 @@ export interface ConnectionsRepo {
   /** Proveedor elegido para el ranking, solo si su conexión está vigente (FR-017e1). */
   preferredAi(userId: string): { readonly provider: AiProvider; readonly apiKey: string } | undefined;
   status(userId: string, tool: ConnectionTool): ConnectionStatus | undefined;
+  /** Secreto descifrado de una conexión vigente; undefined si no existe o caducó. */
+  secretFor(userId: string, tool: ConnectionTool): string | undefined;
   /** FR-029: la llave dejó de funcionar; el usuario debe reconectarla. */
   markExpired(userId: string, tool: ConnectionTool): void;
 }
@@ -47,6 +49,9 @@ export function createConnectionsRepo(
      WHERE user_id = ? AND preferred_for_ranking = 1 AND status = 'connected' AND tool LIKE 'ai_%'`,
   );
   const statusOf = db.prepare("SELECT status FROM connections WHERE user_id = ? AND tool = ?");
+  const secretOf = db.prepare(
+    "SELECT secret FROM connections WHERE user_id = ? AND tool = ? AND status = 'connected'",
+  );
   const expire = db.prepare(
     "UPDATE connections SET status = 'expired', last_checked_at = ? WHERE user_id = ? AND tool = ?",
   );
@@ -81,6 +86,10 @@ export function createConnectionsRepo(
     status(userId, tool) {
       const r = statusOf.get(userId, tool);
       return r === undefined ? undefined : (String(r.status) as ConnectionStatus);
+    },
+    secretFor(userId, tool) {
+      const r = secretOf.get(userId, tool);
+      return r === undefined ? undefined : cipher.decryptText(r.secret as Uint8Array);
     },
     markExpired(userId, tool) {
       expire.run(clock.now().toISOString(), userId, tool);

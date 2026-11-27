@@ -190,17 +190,17 @@ tienen las mismas filas y columnas que la tabla (quickstart escenarios 8, 9).
 
 ### Pruebas para User Story 3 (escribir primero, deben fallar)
 
-- [ ] T088 [P] [US3] Prueba de columnas y valores en `tests/unit/export/columns.test.ts`: sin ranking `Puesto, Empresa, Link, Modalidad, Ubicación, Sueldo, Publicada (aprox.), Tema, Idioma, Portal`; con ranking `Ranking` al inicio y `Puntaje (0-100), Por qué` al final; `Portal` unido con " / "; Sueldo vacío → "Sueldo no publicado" (contracts/export-formats.md)
-- [ ] T089 [P] [US3] Prueba del escritor XLSX en `tests/unit/export/xlsx.test.ts`: el ZIP generado se puede leer de vuelta, contiene una hoja "Resultados" con encabezados en negrita, conserva comas, comillas, saltos de línea y acentos, y escribe Ranking y Puntaje como números; nombre `vacantes-{temas}-{AAAA-MM-DD}.xlsx` sin acentos
-- [ ] T090 [P] [US3] Prueba de contrato de Google Sheets en `tests/contract/google/sheets.test.ts` con respuestas grabadas: crea la hoja con título `{temas} - {AAAA-MM-DD HH:mm}` en hora de México, escribe en bloques de 500 filas y devuelve la URL; 401 o `invalid_grant` → conexión `expired` (FR-029)
-- [ ] T091 [US3] Prueba de las rutas de exportación en `tests/integration/export-routes.test.ts`: `GET /search/:id/export.xlsx` incluye todas las filas, no solo la página visible; 409 sin resultados y botones deshabilitados en la vista (FR-021); `POST /search/:id/export/sheets` crea una hoja nueva por llamada y registra la exportación sin tocar las anteriores (FR-020); 412 si Google Sheets no está conectado, sin perder los resultados
+- [X] T088 [P] [US3] Prueba de columnas y valores en `tests/unit/export/columns.test.ts`: sin ranking `Puesto, Empresa, Link, Modalidad, Ubicación, Sueldo, Publicada (aprox.), Tema, Idioma, Portal`; con ranking `Ranking` al inicio y `Puntaje (0-100), Por qué` al final; `Portal` unido con " / "; Sueldo vacío → "Sueldo no publicado" (contracts/export-formats.md)
+- [X] T089 [P] [US3] Prueba del escritor XLSX en `tests/unit/export/xlsx.test.ts`: el ZIP generado se puede leer de vuelta, contiene una hoja "Resultados" con encabezados en negrita, conserva comas, comillas, saltos de línea y acentos, y escribe Ranking y Puntaje como números; nombre `vacantes-{temas}-{AAAA-MM-DD}.xlsx` sin acentos
+- [X] T090 [P] [US3] Prueba de contrato de Google Sheets en `tests/contract/google/sheets.test.ts` con respuestas grabadas: crea la hoja con título `{temas} - {AAAA-MM-DD HH:mm}` en hora de México, escribe en bloques de 500 filas y devuelve la URL; 401 o `invalid_grant` → conexión `expired` (FR-029)
+- [X] T091 [US3] Prueba de las rutas de exportación en `tests/integration/export-routes.test.ts`: `GET /search/:id/export.xlsx` incluye todas las filas, no solo la página visible; 409 sin resultados y botones deshabilitados en la vista (FR-021); `POST /search/:id/export/sheets` crea una hoja nueva por llamada y registra la exportación sin tocar las anteriores (FR-020); 412 si Google Sheets no está conectado, sin perder los resultados
 
 ### Implementación para User Story 3
 
-- [ ] T092 [P] [US3] Implementar `src/export/columns.ts` para pasar T088
-- [ ] T093 [P] [US3] Implementar `src/export/xlsx.ts` (SpreadsheetML, ZIP con `node:zlib` `deflateRawSync` y CRC32 propio) para pasar T089
-- [ ] T094 [P] [US3] Implementar `src/adapters/google/sheets.ts` y `src/export/sheets-export.ts` con `fetch` para pasar T090
-- [ ] T095 [US3] Implementar `src/storage/repositories/exports.ts`, las rutas de exportación en `src/web/handlers/search.ts` y los botones en `src/web/views/search.ts` para pasar T091
+- [X] T092 [P] [US3] Implementar `src/export/columns.ts` para pasar T088
+- [X] T093 [P] [US3] Implementar `src/export/xlsx.ts` (SpreadsheetML, ZIP con `node:zlib` `deflateRawSync` y CRC32 propio) para pasar T089
+- [X] T094 [P] [US3] Implementar `src/adapters/google/sheets.ts` y `src/export/sheets-export.ts` con `fetch` para pasar T090
+- [X] T095 [US3] Implementar `src/storage/repositories/exports.ts`, las rutas de exportación en `src/web/handlers/search.ts` y los botones en `src/web/views/search.ts` para pasar T091
 
 **Checkpoint**: La exportación a Excel funciona sola; la de Google Sheets se completa en cuanto existe la
 conexión de T108 (US5).

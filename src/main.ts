@@ -9,6 +9,7 @@ import {
   googleJwks,
   verifyGoogleIdToken,
 } from "./adapters/google/oidc.js";
+import { createSheetsClient } from "./adapters/google/sheets.js";
 import { createPoliteHttpClient, fetchTransport } from "./adapters/http-client.js";
 import { computrabajoAdapter } from "./adapters/portals/computrabajo.js";
 import { hirelineAdapter } from "./adapters/portals/hireline.js";
@@ -17,6 +18,7 @@ import { occAdapter } from "./adapters/portals/occ.js";
 import { nodeRandom, systemClock, uuidIds } from "./adapters/system.js";
 import { loadConfig } from "./config.js";
 import type { AiProvider, RankingProvider } from "./domain/ranking-provider.js";
+import { exportToSheets } from "./export/sheets-export.js";
 import { createSearchQueue } from "./jobs/queue.js";
 import { type RankDeps, rankingProviderFor, rankSearch } from "./jobs/rank-search.js";
 import { runSearch } from "./jobs/run-search.js";
@@ -26,6 +28,7 @@ import { createAuditRepo } from "./storage/repositories/audit.js";
 import { createConnectionsRepo } from "./storage/repositories/connections.js";
 import { createConsentsRepo } from "./storage/repositories/consents.js";
 import { createCvsRepo } from "./storage/repositories/cvs.js";
+import { createExportsRepo } from "./storage/repositories/exports.js";
 import { createHealthRepo } from "./storage/repositories/health.js";
 import { createOAuthStatesRepo } from "./storage/repositories/oauth-states.js";
 import { createPortalsRepo } from "./storage/repositories/portals.js";
@@ -35,6 +38,7 @@ import { createVacanciesRepo } from "./storage/repositories/vacancies.js";
 import { seedAdmin } from "./storage/seed.js";
 import { type GoogleLogin, registerAuthRoutes } from "./web/handlers/auth.js";
 import { registerCvRoutes } from "./web/handlers/cv.js";
+import { registerExportRoutes } from "./web/handlers/export.js";
 import { registerHomeRoutes } from "./web/handlers/home.js";
 import { registerPortalsRoutes } from "./web/handlers/portals.js";
 import { registerSearchRoutes } from "./web/handlers/search.js";
@@ -155,6 +159,7 @@ registerSearchRoutes(router, {
   clock: systemClock,
   rankingFor,
   rerank: (jobId) => rankSearch(rankDeps, jobId, new AbortController().signal),
+  exportsFor: (jobId) => exportsRepo.list(jobId),
   rankingPanel: (userId) => {
     const provider = connections.preferredAi(userId)?.provider ?? null;
     return {
@@ -164,6 +169,23 @@ registerSearchRoutes(router, {
     };
   },
 });
+// Exportación (FR-018 a FR-021): Excel siempre; Google Sheets con la conexión del usuario (Historia 5).
+const exportsRepo = createExportsRepo(db, systemClock, uuidIds);
+const sheets = createSheetsClient({
+  http: fetchTransport,
+  clientId: config.googleClientId,
+  clientSecret: config.googleClientSecret,
+});
+registerExportRoutes(router, {
+  searches,
+  vacancies,
+  exports: exportsRepo,
+  clock: systemClock,
+  sheetsTokenFor: (userId) => connections.secretFor(userId, "google_sheets"),
+  exportSheets: (refreshToken, input) => exportToSheets(sheets, { refreshToken, ...input }),
+  markSheetsExpired: (userId) => connections.markExpired(userId, "google_sheets"),
+});
+
 registerPortalsRoutes(router, {
   portals,
   health,

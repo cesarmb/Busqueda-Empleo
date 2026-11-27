@@ -5,7 +5,11 @@ export type RankingValidation =
   | { readonly ok: true; readonly rankings: Ranking[] }
   | { readonly ok: false; readonly reason: string };
 
-const SOURCE_NOTE = { description: "(descripción leída)", card: "(solo con tarjeta)" } as const;
+/** Cierre del "Por qué" según contracts/export-formats.md. */
+const SOURCE_NOTE = {
+  description: "Puntaje con descripción leída",
+  card: "Puntaje solo con tarjeta",
+} as const;
 
 function fail(reason: string): RankingValidation {
   return { ok: false, reason };
@@ -42,7 +46,8 @@ export function validateRankingOutput(text: string, batch: readonly RankableVaca
     }
     seen.add(vacancyId);
     const source = vacancy.description === null ? "card" : "description";
-    rankings.push({ vacancyId, score, source, why: `${why.trim()} ${SOURCE_NOTE[source]}` });
+    const reason = why.trim().replace(/[.\s]+$/, "");
+    rankings.push({ vacancyId, score, source, why: `${reason}. ${SOURCE_NOTE[source]}` });
   }
   if (seen.size !== batch.length) return fail("Faltan vacantes en el ranking");
   return { ok: true, rankings };

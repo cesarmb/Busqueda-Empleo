@@ -38,7 +38,7 @@ describe("validación de la salida del ranking", () => {
     assert.deepEqual(first, {
       vacancyId: "v1",
       score: 88,
-      why: "Java y Spring en el título (descripción leída)",
+      why: "Java y Spring en el título. Puntaje con descripción leída",
       source: "description",
     });
     assert.equal(
@@ -46,7 +46,7 @@ describe("validación de la salida del ranking", () => {
       "card",
       "sin descripción la fuente es la tarjeta aunque el modelo diga otra cosa",
     );
-    assert.match(second?.why ?? "", /\(solo con tarjeta\)$/);
+    assert.match(second?.why ?? "", /\. Puntaje solo con tarjeta$/);
   });
 
   it("rechaza JSON inválido o sin la forma del esquema", () => {
