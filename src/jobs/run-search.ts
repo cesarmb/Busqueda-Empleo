@@ -137,6 +137,8 @@ async function runPortal(
   const seen = new Set<string>();
   let count = 0;
   const apifyToken = deps.apifyTokenFor?.(job.userId);
+  // La falta o caducidad de la conexión es del usuario, no del portal: no cuenta en su salud (FR-030a).
+  let userSideFailure = false;
   update(id, { state: "running" });
 
   const work = (async (): Promise<string | null> => {
@@ -164,6 +166,7 @@ async function runPortal(
       update(id, { count });
       if (!outcome.ok) {
         if (outcome.error.kind === "expired") deps.onApifyExpired?.(job.userId);
+        userSideFailure = outcome.error.kind === "connection" || outcome.error.kind === "expired";
         return describeError(outcome.error);
       }
     }
@@ -189,6 +192,6 @@ async function runPortal(
     return true;
   }
   update(id, { state: "failed", count, error });
-  deps.health.record(id, false, error);
+  if (!userSideFailure) deps.health.record(id, false, error);
   return false;
 }

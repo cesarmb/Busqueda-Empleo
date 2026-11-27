@@ -1,38 +1,48 @@
 # Ejecución de quickstart.md (T131)
 
-**Fecha**: 2026-11-27 · **Commit base**: fase final (Phase 10)
+**Fecha**: 2026-11-27 · **Dónde**: sitio local (`npm run dev`, `http://localhost:3000`) con credenciales reales:
+cliente OAuth de Google en el proyecto "Project Job Search" (modo de prueba), Google Sheets, token de Apify y
+llave de Claude de la persona administradora, y una segunda cuenta de Google para los escenarios de usuario.
 
-Este registro separa lo que ya se comprobó de lo que falta. El recorrido completo en local necesita
-credenciales reales que todavía no están configuradas: una credencial OAuth de Google, un token de Apify y una
-llave de IA (Claude, ChatGPT o Gemini). Por eso T131 sigue abierta.
-
-Leyenda: **Automatizado** = lo cubre la suite (416 pruebas en verde) con dobles de Google, Apify e IA ·
-**En vivo** = comprobado contra el servidor real o los portales reales · **Pendiente** = requiere
-credenciales reales.
+Leyenda: **En vivo** = comprobado en el sitio real con los servicios reales · **Automatizado** = lo cubre la
+suite (435 pruebas en verde) · **Pendiente** = falta comprobarlo en vivo, con el motivo.
 
 | # | Escenario | Estado | Evidencia |
 |---|---|---|---|
-| 1 | Acceso y menú | Automatizado · Pendiente con Google real | `access.test.ts`, `route-permissions.test.ts` (inicio de sesión por `/auth/google/*` con Google falso) |
-| 2 | Correo no invitado | Automatizado · Pendiente con Google real | `auth.test.ts` |
-| 3 | Alta con permisos | Automatizado | `admin-users.test.ts`, `route-permissions.test.ts` (usuario sin la sección → 403) |
-| 4 | Selección de portales | Automatizado | `portals-routes.test.ts` |
-| 5 | Búsqueda en segundo plano | Automatizado · En vivo parcial | `run-search.test.ts`, `queue.test.ts`; en vivo Computrabajo devolvió 63 vacantes de Java en CDMX y Michael Page respondió sin vacantes de Java |
-| 6 | Portal que falla | Automatizado · En vivo | `run-search.test.ts`; en vivo OCC respondió con la verificación de Cloudflare y quedó como "bloqueado" sin detener a los demás |
-| 7 | Límite de búsquedas | Automatizado | `search-routes.test.ts` |
-| 8 | Excel | Automatizado | `export-routes.test.ts`, `xlsx.test.ts`; el archivo se abrió con `System.IO.Packaging` de .NET (no con Excel) |
-| 9 | Google Sheets | Automatizado · Pendiente con Google real | `sheets.test.ts`, `sheets-auth.test.ts`, `export-routes.test.ts`, `connect-routes.test.ts` |
-| 10 | Ranking con llave propia | Automatizado · Pendiente con llave real | `ranking.test.ts`, contratos de `claude`, `openai` y `gemini` |
-| 11 | Ranking sin consentimiento | Automatizado | `ranking.test.ts` |
-| 11a | Llave inválida o proveedor no permitido | Automatizado | `connect-routes.test.ts` |
-| 11b | Cambio de proveedor | Automatizado | `connections-repo.test.ts`, `connect-routes.test.ts` |
-| 12 | Baja lógica | Automatizado | `admin-users.test.ts` (la sesión abierta deja de servir), `route-permissions.test.ts` |
-| 13 | Último administrador | Automatizado | `admin-users.test.ts` |
-| 14 | Eliminación definitiva | Automatizado | `admin-erase.test.ts` |
-| 15 | Panel de salud | Automatizado | `admin-portals.test.ts`, `portal-health.test.ts` |
-| 16 | Cerrar sesión | Automatizado | `access.test.ts` |
-| 17 | Indexación | Automatizado · En vivo | Servidor compilado: `/robots.txt` con `Disallow: /`, `/login` con `X-Robots-Tag: noindex, nofollow` |
-| 18 | Tiempos | Automatizado (tiempo simulado) · Pendiente en vivo con los seis portales | `performance.test.ts`: 1 y 4 búsquedas de 6 portales, primeros resultados < 1 min y fin < 3 min; un portal colgado se corta a los 150 s |
-| 19 | Excepción OCC | No aplica | Ningún portal abre navegador (FR-024a). Con Apify conectado OCC se lee con el actor `corvuslab/occ-mundial-jobs-scraper` (en vivo: 25 vacantes de Java en CDMX en 36 s); sin Apify, con `fetch` directo como respaldo |
+| 1 | Acceso y menú | En vivo ✅ | Entrada con Google; bienvenida y las 6 secciones más Cerrar sesión |
+| 2 | Correo no invitado | En vivo ✅ | La segunda cuenta, sin alta, recibe el mensaje genérico; no se crea ninguna cuenta |
+| 3 | Alta con permisos | En vivo ✅ | Alta con rol Usuario y solo Home y Buscar; desde otro navegador ve solo esas secciones y `/portals` responde "Sin acceso" |
+| 4 | Selección de portales | En vivo ✅ | Solo Michael Page y Computrabajo; se conserva tras cerrar sesión y volver a entrar |
+| 5 | Búsqueda en segundo plano | En vivo ✅ | Siguió sin nadie en su página; 27 vacantes, sin repetidos y dentro de 30 días. Michael Page respondió sin vacantes de Java en CDMX |
+| 6 | Portal que falla | En vivo ✅ | LinkedIn sin Apify: "Falta la conexión…"; "Terminada con fallas" con los resultados de los demás |
+| 7 | Límite de búsquedas | En vivo ✅ | La tercera responde 409 y nombra las 2 en curso |
+| 8 | Excel | En vivo ✅ | El XLSX tiene las mismas 27 filas, columnas y orden que la tabla |
+| 9 | Google Sheets | En vivo ✅ | Dos exportaciones crean dos hojas distintas, "java - 2026-11-27 16:10", pestaña "Resultados", 27 filas iguales a la tabla |
+| 10 | Ranking con llave propia | Pendiente | Consentimiento y llave de Claude válidos, pero la cuenta de Anthropic no tiene saldo: el sitio lo informa ("no tiene saldo o cuota disponible"). Falta repetirlo con saldo |
+| 11 | Ranking sin consentimiento | En vivo ✅ | Con CV y Claude conectado pero sin consentimiento, la búsqueda queda sin ranking y sin proveedor: no se llamó a Claude |
+| 11a | Llave inválida o proveedor no permitido | En vivo ✅ | OpenAI rechazó una llave falsa (422, nada guardado); un proveedor fuera de los tres responde 422 |
+| 11b | Cambio de proveedor | Automatizado · Pendiente | Solo hay un proveedor conectado (Claude) |
+| 12 | Baja lógica | En vivo ✅ | La sesión abierta de la cuenta de prueba se cerró (0 sesiones) y su siguiente clic la llevó a iniciar sesión |
+| 13 | Último administrador | En vivo ✅ | Dar de baja al único administrador responde 422 con la explicación |
+| 14 | Eliminación definitiva | En vivo ✅ | Un correo equivocado no borra nada; con el correcto no queda CV, búsquedas, selección, conexiones, sesiones ni secciones, el correo queda como hash, la auditoría se conserva y reactivar responde 422 |
+| 15 | Panel de salud | En vivo parcial · Automatizado | El panel muestra conteos de 7 días, última correcta y último error con fecha en hora de México, sin datos personales. LinkedIn tuvo 3 fallas seguidas reales, pero una corrida buena las borró antes de ver la marca "con fallas" en pantalla |
+| 16 | Cerrar sesión | En vivo ✅ | Después, `/search` lleva a `/login` |
+| 17 | Indexación | En vivo ✅ | `/robots.txt` con `Disallow: /` y `X-Robots-Tag: noindex, nofollow` |
+| 18 | Tiempos | En vivo ✅ (1 búsqueda) · Automatizado (4 a la vez) | Seis portales, "java", 30 días, híbrido y remoto, CDMX: primeros resultados a los ~8 s y terminada en menos de 54 s con los seis en "listo" (156 vacantes). Cuatro búsquedas a la vez de personas distintas necesitaría 4 cuentas de Google; lo cubre `performance.test.ts` |
+| 19 | Excepción OCC | No aplica | Ningún portal abre navegador. OCC se leyó con el actor de Apify (51 vacantes en la búsqueda de 6 portales) |
+
+## Hallazgos del recorrido y su corrección
+
+| Hallazgo | Corrección |
+|---|---|
+| La tabla solo aparecía al terminar todos los portales (SC-002 pedía primeros resultados antes de 1 min) | La página carga los primeros resultados en cuanto se guardan y luego ofrece "Mostrar N resultados nuevos" (`c04db25`) |
+| LinkedIn pasaba de 150 s: sus dos corridas de Apify iban en serie (~80 s cada una) | Las corridas de OCC, LinkedIn e Indeed van a la vez (`f5c5a39`) |
+| Con todas las corridas a la vez, Apify no dejaba arrancar una por el límite de la cuenta ("Apify no respondió") | El cliente espera 5 s y reintenta el arranque ante 402/429 (`f5c5a39`) |
+| Sin saldo en Anthropic el sitio decía "Claude no respondió" (Anthropic responde 400, no 402) | Se reconoce el 400 de saldo insuficiente y el detalle técnico queda en el registro sin la llave (`f5c5a39`) |
+| El historial y la lista de hojas exportadas mostraban la hora UTC | Hora de México (`f5c5a39`) |
+| La falta de conexión del usuario contaba como falla del portal en el panel de salud | No se registra como falla del portal |
+| Textos de Apify sin OCC | Corregidos |
+| En pantallas angostas los botones de acción de Administrar usuarios quedan fuera de la vista hasta desplazar la tabla | Pendiente de mejorar |
 
 ## Validación de producción
 
@@ -40,6 +50,6 @@ credenciales reales.
 |---|---|---|
 | Solo HTTPS; HTTP redirige | En vivo (local) | Con `PUBLIC_BASE_URL` https: HTTP → 301 a https; con `X-Forwarded-Proto: https` responde 200 con HSTS |
 | Textos de consentimiento revisados | Pendiente | Revisión humana de `src/web/views/consent-texts.ts` |
-| Respaldo diario y restauración probada | En vivo (local) · Pendiente en el servidor | `backup.test.ts`; la herramienta `dist/src/tools/backup.js` respaldó y restauró una base real y rechazó una contraseña equivocada |
-| Imagen de contenedor | En vivo (local) | La imagen se construyó (377 MB) y corrió en modo producción: HTTP → 301 a https, `/login` 200 con `X-Forwarded-Proto: https`, CSS y JS servidos, usuario `node`, base en el volumen `/data`, prueba de salud "healthy" y respaldo y restauración dentro del contenedor |
-| Caddy y compose | En vivo (local) | `caddy validate` acepta `deploy/Caddyfile` con la imagen `caddy:2.10`; `docker compose config` acepta `deploy/compose.yaml`. Falta probarlos en el servidor con el dominio real |
+| Respaldo diario y restauración probada | En vivo (local) · Pendiente en el servidor | `backup.test.ts`; la herramienta respaldó y restauró una base real, también dentro del contenedor |
+| Imagen de contenedor | En vivo (local) | Construida (377 MB) y probada en modo producción: usuario `node`, base en `/data`, salud "healthy" |
+| Caddy y compose | En vivo (local) | `caddy validate` acepta `deploy/Caddyfile` con `caddy:2.10`; `docker compose config` acepta `deploy/compose.yaml`. Falta el servidor con dominio real |

@@ -162,6 +162,29 @@ describe("orquestador de búsqueda", () => {
     );
   });
 
+  it("la falta o caducidad de la conexión del usuario no cuenta como falla del portal en su salud", async () => {
+    const job = searches.create({
+      userId,
+      filters: FILTERS,
+      portals: ["linkedin", "indeed"],
+      withRanking: false,
+    });
+    await runSearch(
+      deps([
+        adapter("linkedin", () => Promise.resolve({ ok: false, error: { kind: "connection" }, partial: [] })),
+        adapter("indeed", () => Promise.resolve({ ok: false, error: { kind: "expired" }, partial: [] })),
+      ]),
+      job.id,
+      new AbortController().signal,
+    );
+    const progress = searches.get(job.id)?.progress ?? [];
+    assert.ok(
+      progress.every((p) => p.state === "failed"),
+      "la búsqueda sí muestra la falla al usuario",
+    );
+    assert.deepEqual(healthRows(), [], "el panel de salud no culpa al portal por la conexión del usuario");
+  });
+
   it("el contador del portal cuenta vacantes únicas, sin duplicados entre temas", async () => {
     const job = searches.create({
       userId,
