@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { extname, resolve, sep } from "node:path";
 import type { Logger } from "../logging.js";
+import { parseMultipart } from "./multipart.js";
 import type { AppRequest, AppResponse, Router } from "./router.js";
 
 export const MAX_BODY_BYTES = 6 * 1024 * 1024;
@@ -145,9 +146,10 @@ export function createAppServer(deps: {
       }
 
       const contentType = req.headers["content-type"] ?? "";
+      // Los campos de texto de un multipart (p. ej. el token CSRF de la subida del CV) también van a `form`.
       const form = contentType.startsWith("application/x-www-form-urlencoded")
         ? new URLSearchParams(Buffer.from(rawBody).toString("utf8"))
-        : new URLSearchParams();
+        : (parseMultipart(rawBody, contentType)?.fields ?? new URLSearchParams());
       const headers = new Map<string, string>();
       for (const [key, value] of Object.entries(req.headers)) {
         if (typeof value === "string") headers.set(key.toLowerCase(), value);
