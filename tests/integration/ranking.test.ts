@@ -20,7 +20,13 @@ import { createRouter } from "../../src/web/router.js";
 import { createSessionStore, SESSION_COOKIE } from "../../src/web/session.js";
 import { appRequest, cookieFrom } from "../helpers/app.js";
 import { freshDb } from "../helpers/db.js";
-import { FakeHttpClient, FakeRandom, ManualClock, SequentialIdGenerator } from "../helpers/fakes.js";
+import {
+  FakeClock,
+  FakeHttpClient,
+  FakeRandom,
+  ManualClock,
+  SequentialIdGenerator,
+} from "../helpers/fakes.js";
 
 const FILTERS: SearchFilters = {
   topics: ["java"],
@@ -76,8 +82,10 @@ describe("ranking de punta a punta", () => {
     const cvs = createCvsRepo(db, clock, cipher);
     const consents = createConsentsRepo(db, clock, ids);
     const connections = createConnectionsRepo(db, clock, ids, cipher);
+    // Reloj propio del ranking: las esperas entre reintentos se resuelven al instante y quedan registradas.
+    const rankClock = new FakeClock();
     const rankDeps: RankDeps = {
-      clock,
+      clock: rankClock,
       searches,
       vacancies,
       cvs,
@@ -129,7 +137,7 @@ describe("ranking de punta a punta", () => {
       });
     };
     const rankingPlanFor = () => connections.preferredAi(userId)?.provider ?? null;
-    return { searches, vacancies, cvs, consents, connections, rankDeps, run, create };
+    return { searches, vacancies, cvs, consents, connections, rankDeps, rankClock, run, create };
   }
 
   function ready(w: ReturnType<typeof world>) {
@@ -282,8 +290,21 @@ describe("ranking de punta a punta", () => {
     });
   }
 
-  it("un error del proveedor deja el ranking fallido con motivo y 'rerank' lo recalcula", async () => {
-    const { provider, calls } = fakeProvider([{ ok: false, error: "unavailable" }, "score"]);
+  it("si el proveedor está saturado, espera y reintenta el mismo lote antes de darse por vencido", async () => {
+    const busy = { ok: false, error: "unavailable" } as const;
+    const { provider, calls } = fakeProvider([busy, "score"]);
+    const w = world(provider);
+    ready(w);
+    const job = w.create();
+    await w.run(job.id);
+    assert.equal(w.searches.get(job.id)?.rankingStatus, "done", "el segundo intento sale bien");
+    assert.equal(calls.length, 2);
+    assert.deepEqual(w.rankClock.sleeps, [5_000]);
+  });
+
+  it("un error del proveedor que persiste tras los reintentos deja el ranking fallido y 'rerank' lo recalcula", async () => {
+    const busy = { ok: false, error: "unavailable" } as const;
+    const { provider, calls } = fakeProvider([busy, busy, busy, "score"]);
     const w = world(provider);
     ready(w);
     const job = w.create();
@@ -292,12 +313,27 @@ describe("ranking de punta a punta", () => {
     assert.equal(failed?.status, "done");
     assert.equal(failed?.rankingStatus, "failed");
     assert.match(failed?.rankingError ?? "", /no respondió/);
+    assert.equal(calls.length, 3, "el intento y dos reintentos");
+    assert.deepEqual(w.rankClock.sleeps, [5_000, 15_000]);
 
     assert.equal(await rankSearch(w.rankDeps, job.id, new AbortController().signal), "done");
-    assert.equal(calls.length, 2);
+    assert.equal(calls.length, 4);
     const done = w.searches.get(job.id);
     assert.equal(done?.rankingStatus, "done");
     assert.equal(done?.rankingError, null);
+  });
+
+  it("los errores que esperar no arregla (llave, saldo, modelo) no se reintentan", async () => {
+    for (const error of ["no_credit", "model_unavailable"] as const) {
+      const { provider, calls } = fakeProvider([{ ok: false, error }, "score"]);
+      const w = world(provider);
+      ready(w);
+      const job = w.create();
+      await w.run(job.id);
+      assert.equal(w.searches.get(job.id)?.rankingStatus, "failed", error);
+      assert.equal(calls.length, 1, error);
+      assert.deepEqual(w.rankClock.sleeps, [], error);
+    }
   });
 
   it("'invalid_key' marca la conexión como caducada y pide reconectarla en Conectar", async () => {

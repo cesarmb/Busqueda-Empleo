@@ -28,6 +28,13 @@ import type { VacanciesRepo } from "../storage/repositories/vacancies.js";
  */
 const MISSING_RETRIES = 2;
 
+/**
+ * Esperas antes de reintentar un lote cuando el proveedor no responde o está saturado (503, límite de
+ * velocidad momentáneo, red): visto con Gemini en uso real. Los errores que esperar no arregla (llave,
+ * saldo, modelo retirado, rechazo) no se reintentan.
+ */
+const BUSY_RETRY_DELAYS_MS: readonly number[] = [5_000, 15_000];
+
 export interface RankDeps {
   readonly searches: SearchesRepo;
   readonly vacancies: VacanciesRepo;
@@ -79,7 +86,7 @@ export async function rankSearch(deps: RankDeps, jobId: string, signal: AbortSig
     description: v.description,
   }));
 
-  const ask = async (batch: readonly RankableVacancy[]): Promise<RankingOutcome> => {
+  const askOnce = async (batch: readonly RankableVacancy[]): Promise<RankingOutcome> => {
     try {
       return await provider.rank(
         key.apiKey,
@@ -93,6 +100,19 @@ export async function rankSearch(deps: RankDeps, jobId: string, signal: AbortSig
     } catch {
       return { ok: false, error: "unavailable" };
     }
+  };
+  const ask = async (batch: readonly RankableVacancy[]): Promise<RankingOutcome> => {
+    let outcome = await askOnce(batch);
+    for (const delay of BUSY_RETRY_DELAYS_MS) {
+      if (outcome.ok || outcome.error !== "unavailable" || signal.aborted) break;
+      try {
+        await deps.clock.sleep(delay, signal);
+      } catch {
+        break;
+      }
+      outcome = await askOnce(batch);
+    }
+    return outcome;
   };
 
   const rankings: Ranking[] = [];
