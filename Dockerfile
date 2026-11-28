@@ -20,10 +20,12 @@ COPY --from=build /app/dist ./dist
 COPY public ./public
 COPY --from=build /app/public/js ./public/js
 RUN mkdir -p /data && chown node:node /data
-USER node
+# El script deja /data al usuario node y corre el sitio como node, también cuando el volumen llega como root.
+COPY --chmod=755 deploy/entrypoint.sh /usr/local/bin/entrypoint.sh
 VOLUME ["/data"]
 EXPOSE 3000
 # Detrás de Caddy el sitio exige HTTPS; la prueba de salud se presenta como si viniera por HTTPS.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s \
   CMD node -e "fetch('http://127.0.0.1:'+process.env.PORT+'/login',{headers:{'x-forwarded-proto':'https'}}).then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
+ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
 CMD ["node", "dist/src/main.js"]
