@@ -1,4 +1,7 @@
 // Ranking de una búsqueda contra el CV con el proveedor de IA del usuario (FR-017 a FR-017f, FR-029).
+
+import { mexicoToday } from "../domain/dates.js";
+import type { Clock } from "../domain/ports.js";
 import {
   assignRanks,
   BATCH_SIZE,
@@ -21,6 +24,7 @@ export interface RankDeps {
   readonly consents: ConsentsRepo;
   readonly connections: ConnectionsRepo;
   readonly providers: ReadonlyMap<AiProvider, RankingProvider>;
+  readonly clock: Clock;
 }
 
 /**
@@ -50,7 +54,8 @@ export async function rankSearch(deps: RankDeps, jobId: string, signal: AbortSig
   }
   deps.searches.setRanking(job.id, "pending", providerId, null);
 
-  const rankable: RankableVacancy[] = deps.vacancies.all(job.id).map((v) => ({
+  const stored = deps.vacancies.all(job.id);
+  const rankable: RankableVacancy[] = stored.map((v) => ({
     id: v.id,
     title: v.title,
     company: v.company,
@@ -87,7 +92,8 @@ export async function rankSearch(deps: RankDeps, jobId: string, signal: AbortSig
     rankings.push(...outcome.rankings);
   }
 
-  const ranks = assignRanks(rankings);
+  const dates = new Map(stored.map((v) => [v.id, v]));
+  const ranks = assignRanks(rankings, dates, mexicoToday(deps.clock.now()));
   deps.vacancies.saveRanking(
     job.id,
     rankings.map((r) => ({ ...r, rank: ranks.get(r.vacancyId) ?? rankings.length })),

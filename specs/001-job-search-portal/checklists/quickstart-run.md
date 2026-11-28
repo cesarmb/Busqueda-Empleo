@@ -5,7 +5,7 @@ cliente OAuth de Google en el proyecto "Project Job Search" (modo de prueba), Go
 llave de Claude de la persona administradora, y una segunda cuenta de Google para los escenarios de usuario.
 
 Leyenda: **En vivo** = comprobado en el sitio real con los servicios reales · **Automatizado** = lo cubre la
-suite (435 pruebas en verde) · **Pendiente** = falta comprobarlo en vivo, con el motivo.
+suite (439 pruebas en verde) · **Pendiente** = falta comprobarlo en vivo, con el motivo.
 
 | # | Escenario | Estado | Evidencia |
 |---|---|---|---|
@@ -18,7 +18,7 @@ suite (435 pruebas en verde) · **Pendiente** = falta comprobarlo en vivo, con e
 | 7 | Límite de búsquedas | En vivo ✅ | La tercera responde 409 y nombra las 2 en curso |
 | 8 | Excel | En vivo ✅ | El XLSX tiene las mismas 27 filas, columnas y orden que la tabla |
 | 9 | Google Sheets | En vivo ✅ | Dos exportaciones crean dos hojas distintas, "java - 2026-11-27 16:10", pestaña "Resultados", 27 filas iguales a la tabla |
-| 10 | Ranking con llave propia | Pendiente | Consentimiento y llave de Claude válidos, pero la cuenta de Anthropic no tiene saldo: el sitio lo informa ("no tiene saldo o cuota disponible"). Falta repetirlo con saldo |
+| 10 | Ranking con llave propia | En vivo ✅ | Con CV, consentimiento y la llave de Claude: columnas Ranking, Puntaje y Por qué; 17 vacantes con ranking 1 a 17 en orden y puntajes de 80 a 2; razones específicas del CV con su nota de fuente; la llave solo se ve con sus últimos 4 caracteres. Antes de recargar saldo, el sitio informó "no tiene saldo o cuota disponible" |
 | 11 | Ranking sin consentimiento | En vivo ✅ | Con CV y Claude conectado pero sin consentimiento, la búsqueda queda sin ranking y sin proveedor: no se llamó a Claude |
 | 11a | Llave inválida o proveedor no permitido | En vivo ✅ | OpenAI rechazó una llave falsa (422, nada guardado); un proveedor fuera de los tres responde 422 |
 | 11b | Cambio de proveedor | Automatizado · Pendiente | Solo hay un proveedor conectado (Claude) |
@@ -42,6 +42,9 @@ suite (435 pruebas en verde) · **Pendiente** = falta comprobarlo en vivo, con e
 | El historial y la lista de hojas exportadas mostraban la hora UTC | Hora de México (`f5c5a39`) |
 | La falta de conexión del usuario contaba como falla del portal en el panel de salud | No se registra como falla del portal |
 | Textos de Apify sin OCC | Corregidos |
+| Claude rechazaba el esquema de salida: no acepta `minimum`/`maximum` en enteros (400) | Claude usa el esquema portátil; el rango 0-100 lo sigue exigiendo la validación |
+| En empates de puntaje y fecha la tabla mostraba el ranking 16 antes que el 15 | Con ranking, la tabla y el Excel ordenan por el número de ranking |
+| Una salida de Claude se rechazó como inválida sin dejar el motivo | El registro guarda el motivo (corte del modelo o validación); al recalcular salió bien |
 | En pantallas angostas los botones de acción de Administrar usuarios quedan fuera de la vista hasta desplazar la tabla | Pendiente de mejorar |
 
 ## Validación de producción

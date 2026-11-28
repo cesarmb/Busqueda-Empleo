@@ -149,6 +149,7 @@ export function createApp(deps: AppDeps): App {
   const consents = createConsentsRepo(db, clock, ids);
   const connections = createConnectionsRepo(db, clock, ids, cipher);
   const rankDeps: RankDeps = {
+    clock,
     searches,
     vacancies,
     cvs,

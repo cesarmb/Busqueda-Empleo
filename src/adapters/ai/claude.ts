@@ -1,9 +1,9 @@
 // Proveedor Claude con el SDK oficial (research R10): claude-opus-5-5, esfuerzo medio, salida estructurada,
 // el CV como documento PDF en base64 dentro de la petición y respaldo del servidor ante rechazos.
 import Anthropic from "@anthropic-ai/sdk";
-import { RANKING_SCHEMA } from "../../domain/ranking.js";
 import type { RankingError, RankingProvider } from "../../domain/ranking-provider.js";
 import { validateRankingOutput } from "../../validation/ranking-output.js";
+import { PORTABLE_RANKING_SCHEMA } from "./common.js";
 
 export const CLAUDE_MODEL = "claude-opus-5-5";
 const FALLBACK_BETA = "server-side-fallback-2026-07-01";
@@ -90,7 +90,10 @@ export function createClaudeProvider(
             max_tokens: MAX_TOKENS,
             betas: [FALLBACK_BETA],
             fallbacks: "default",
-            output_config: { effort: "medium", format: { type: "json_schema", schema: RANKING_SCHEMA } },
+            output_config: {
+              effort: "medium",
+              format: { type: "json_schema", schema: PORTABLE_RANKING_SCHEMA },
+            },
             messages: [
               {
                 role: "user",
@@ -115,16 +118,24 @@ export function createClaudeProvider(
         return { ok: false, error: mapError(error) };
       }
 
-      if (reply.stop_reason === "refusal") return { ok: false, error: "refused" };
-      if (reply.stop_reason !== "end_turn") return { ok: false, error: "invalid_output" };
+      if (reply.stop_reason === "refusal") {
+        report({ provider: "anthropic", message: "stop_reason refusal" });
+        return { ok: false, error: "refused" };
+      }
+      if (reply.stop_reason !== "end_turn") {
+        report({ provider: "anthropic", message: `stop_reason ${reply.stop_reason ?? "null"}` });
+        return { ok: false, error: "invalid_output" };
+      }
       const text = reply.content
         .filter((b) => b.type === "text")
         .map((b) => b.text ?? "")
         .join("");
       const validation = validateRankingOutput(text, request.vacancies);
-      return validation.ok
-        ? { ok: true, rankings: validation.rankings }
-        : { ok: false, error: "invalid_output" };
+      if (!validation.ok) {
+        report({ provider: "anthropic", message: `salida inválida: ${validation.reason}` });
+        return { ok: false, error: "invalid_output" };
+      }
+      return { ok: true, rankings: validation.rankings };
     },
   };
 }

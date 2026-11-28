@@ -319,7 +319,7 @@ seguidas y ver la marca "con fallas" (quickstart escenario 15).
 - [X] T128 [P] Documentar en `README.md` la configuración de Google Cloud (credencial OAuth y direcciones de regreso), las variables de entorno, el respaldo diario cifrado del archivo SQLite y su restauración
 - [X] T129 [P] Revisar accesibilidad básica de las vistas en `src/web/views/`: etiquetas en todos los campos, foco visible, contraste y navegación con teclado de la barra lateral
 - [X] T130 Ejecutar las puertas de calidad (`npm run typecheck`, `npm run lint`, `npm run test:coverage` con ≥ 90 % en `src/domain`) y corregir lo que falle
-- [ ] T131 Ejecutar los escenarios 1 a 19 de `specs/001-job-search-portal/quickstart.md` contra el sitio en local y registrar el resultado en `specs/001-job-search-portal/checklists/quickstart-run.md`
+- [X] T131 Ejecutar los escenarios 1 a 19 de `specs/001-job-search-portal/quickstart.md` contra el sitio en local y registrar el resultado en `specs/001-job-search-portal/checklists/quickstart-run.md`
 
 ---
 

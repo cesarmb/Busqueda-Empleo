@@ -41,11 +41,22 @@ export function exportRows(vacancies: readonly StoredVacancy[], ranked: boolean)
   });
 }
 
-/** Las filas en el orden de la tabla: por puntaje si hay ranking, si no por fecha (contracts/export-formats.md). */
+/**
+ * Las filas en el orden de la tabla (contracts/export-formats.md): con ranking, por el número de ranking, que ya
+ * resolvió los empates; las que no lo tengan van al final por puntaje. Sin ranking, por fecha.
+ */
 export function tableOrder(
   rankingStatus: string,
   vacancies: readonly StoredVacancy[],
   today: string,
 ): StoredVacancy[] {
-  return rankingStatus === "done" ? sortByScore(vacancies, today) : sortByRecency(vacancies, today);
+  if (rankingStatus !== "done") return sortByRecency(vacancies, today);
+  const ranked = vacancies.filter((v) => v.rank !== null).sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0));
+  return [
+    ...ranked,
+    ...sortByScore(
+      vacancies.filter((v) => v.rank === null),
+      today,
+    ),
+  ];
 }

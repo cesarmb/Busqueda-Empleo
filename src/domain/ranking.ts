@@ -1,4 +1,5 @@
 // Encargo común del ranking contra CV (FR-017, FR-017a, FR-017b): lo usan igual Claude, ChatGPT y Gemini.
+import { sortByScore } from "./ordering.js";
 
 /** Lo que se le manda al proveedor de cada vacante. */
 export interface RankableVacancy {
@@ -92,7 +93,19 @@ export function buildRankingInstructions(
 }
 
 /** Ranking 1..N por puntaje descendente (los empates conservan el orden recibido). */
-export function assignRanks(rankings: readonly { readonly vacancyId: string; readonly score: number }[]) {
-  const sorted = [...rankings].sort((a, b) => b.score - a.score);
-  return new Map(sorted.map((r, i) => [r.vacancyId, i + 1]));
+/**
+ * Ranking 1..n en el mismo orden que la tabla (`sortByScore`): puntaje descendente y, en empate, la vacante más
+ * reciente primero. `dates` trae la fecha de publicación de cada vacante.
+ */
+export function assignRanks(
+  rankings: readonly { readonly vacancyId: string; readonly score: number }[],
+  dates: ReadonlyMap<string, { readonly publishedOn: string; readonly publishedApprox: boolean }>,
+  today: string,
+): Map<string, number> {
+  const items = rankings.map((r) => ({
+    ...r,
+    publishedOn: dates.get(r.vacancyId)?.publishedOn ?? "",
+    publishedApprox: dates.get(r.vacancyId)?.publishedApprox ?? true,
+  }));
+  return new Map(sortByScore(items, today).map((r, i) => [r.vacancyId, i + 1]));
 }

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { exportHeaders, exportRows } from "../../../src/export/columns.js";
+import { exportHeaders, exportRows, tableOrder } from "../../../src/export/columns.js";
 import type { StoredVacancy } from "../../../src/storage/repositories/vacancies.js";
 
 function vacancy(over: Partial<StoredVacancy> = {}): StoredVacancy {
@@ -26,6 +26,27 @@ function vacancy(over: Partial<StoredVacancy> = {}): StoredVacancy {
     ...over,
   };
 }
+
+describe("orden de la tabla", () => {
+  it("con ranking sigue el número de ranking, también en empates de puntaje y fecha (recorrido de quickstart)", () => {
+    const a = vacancy({ id: "a", rank: 16, score: 5 });
+    const b = vacancy({ id: "b", rank: 15, score: 5 });
+    const c = vacancy({ id: "c", rank: 1, score: 80 });
+    assert.deepEqual(
+      tableOrder("done", [a, b, c], "2026-11-27").map((v) => v.id),
+      ["c", "b", "a"],
+    );
+  });
+
+  it("sin ranking ordena de más reciente a más antigua", () => {
+    const old = vacancy({ id: "old", publishedOn: "2026-11-01" });
+    const recent = vacancy({ id: "recent", publishedOn: "2026-11-25" });
+    assert.deepEqual(
+      tableOrder("none", [old, recent], "2026-11-27").map((v) => v.id),
+      ["recent", "old"],
+    );
+  });
+});
 
 describe("columnas de exportación", () => {
   it("sin ranking usa las 10 columnas del contrato", () => {

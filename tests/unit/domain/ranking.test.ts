@@ -67,17 +67,49 @@ describe("armado del ranking", () => {
   });
 
   it("asigna el ranking por puntaje descendente", () => {
-    const ranks = assignRanks([
-      { vacancyId: "a", score: 40 },
-      { vacancyId: "b", score: 90 },
-      { vacancyId: "c", score: 70 },
+    const date = { publishedOn: "2026-11-20", publishedApprox: false };
+    const dates = new Map([
+      ["a", date],
+      ["b", date],
+      ["c", date],
     ]);
+    const ranks = assignRanks(
+      [
+        { vacancyId: "a", score: 40 },
+        { vacancyId: "b", score: 90 },
+        { vacancyId: "c", score: 70 },
+      ],
+      dates,
+      "2026-11-27",
+    );
     assert.deepEqual(
       ranks,
       new Map([
         ["b", 1],
         ["c", 2],
         ["a", 3],
+      ]),
+    );
+  });
+
+  it("en un empate de puntaje va primero la más reciente, igual que la tabla (recorrido de quickstart)", () => {
+    const dates = new Map([
+      ["vieja", { publishedOn: "2026-11-02", publishedApprox: false }],
+      ["nueva", { publishedOn: "2026-11-25", publishedApprox: false }],
+    ]);
+    const ranks = assignRanks(
+      [
+        { vacancyId: "vieja", score: 5 },
+        { vacancyId: "nueva", score: 5 },
+      ],
+      dates,
+      "2026-11-27",
+    );
+    assert.deepEqual(
+      ranks,
+      new Map([
+        ["nueva", 1],
+        ["vieja", 2],
       ]),
     );
   });

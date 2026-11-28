@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import Anthropic from "@anthropic-ai/sdk";
 import { type ClaudeClient, createClaudeProvider } from "../../../src/adapters/ai/claude.js";
-import { RANKING_SCHEMA } from "../../../src/domain/ranking.js";
+import { PORTABLE_RANKING_SCHEMA } from "../../../src/adapters/ai/common.js";
 import type { RankingRequest } from "../../../src/domain/ranking-provider.js";
 
 const REQUEST: RankingRequest = {
@@ -74,10 +74,12 @@ describe("proveedor Claude", () => {
 
     const params = calls[0]?.params ?? {};
     assert.equal(params.model, "claude-opus-5-5");
+    // Claude no acepta minimum/maximum en enteros (400 visto en el recorrido de quickstart): esquema portátil.
     assert.deepEqual(params.output_config, {
       effort: "medium",
-      format: { type: "json_schema", schema: RANKING_SCHEMA },
+      format: { type: "json_schema", schema: PORTABLE_RANKING_SCHEMA },
     });
+    assert.doesNotMatch(JSON.stringify(params.output_config), /minimum|maximum/);
     assert.equal(params.fallbacks, "default");
     assert.deepEqual(params.betas, ["server-side-fallback-2026-07-01"]);
     const [content] = params.messages as { content: Record<string, unknown>[] }[];
@@ -175,6 +177,22 @@ describe("proveedor Claude", () => {
     assert.equal(detail?.type, "invalid_request_error");
     assert.match(String(detail?.message), /campo no permitido/);
     assert.doesNotMatch(JSON.stringify(reports), /sk-ant-secreta/);
+  });
+
+  it("deja en el registro por qué se rechazó una salida: corte del modelo o validación", async () => {
+    const reports: Record<string, unknown>[] = [];
+    const make = (reply: Message) =>
+      createClaudeProvider(
+        () => ({
+          beta: { messages: { create: async () => reply } },
+          models: { list: async () => ({}) },
+        }),
+        (detail) => reports.push({ ...detail }),
+      );
+    await make(message('{"rankings": [', "max_tokens")).rank("k", REQUEST, new AbortController().signal);
+    await make(message(JSON.stringify({ rankings: [] }))).rank("k", REQUEST, new AbortController().signal);
+    assert.match(String(reports[0]?.message), /max_tokens/);
+    assert.match(String(reports[1]?.message), /Faltan vacantes/);
   });
 
   it("valida la llave listando modelos; una llave rechazada devuelve false", async () => {
