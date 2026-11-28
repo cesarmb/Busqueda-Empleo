@@ -442,6 +442,22 @@ main:focus {
   font-weight: 600;
 }
 
+/* El puesto es el enlace a la vacante: subrayado siempre para que se note que se puede abrir. */
+.results td.title a {
+  text-decoration-line: underline;
+  text-decoration-thickness: 1px;
+}
+
+/* Texto solo para lectores de pantalla. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
 .results td.why {
   min-width: 20rem;
   max-width: 34rem;

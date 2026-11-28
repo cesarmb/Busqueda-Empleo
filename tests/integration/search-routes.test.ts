@@ -424,6 +424,35 @@ describe("rutas de búsqueda", () => {
     assert.match(p3, /Publicada/);
   });
 
+  it("el puesto es el enlace a la vacante y ya no hay columna Link", async () => {
+    const { router, searches, vacancies, login } = setup();
+    const ana = login("ana@b.mx");
+    const job = searches.create({
+      userId: ana.userId,
+      filters: {
+        topics: ["java"],
+        windowDays: 30,
+        modalities: ["remote"],
+        location: "CDMX",
+        salaryFloor: null,
+      },
+      portals: ["occ"],
+      withRanking: false,
+    });
+    vacancies.merge(job.id, [vacancy(7)]);
+    searches.setStatus(job.id, "running");
+    searches.setStatus(job.id, "done");
+    const body = String(
+      (await router.handle(appRequest("GET", `/search/${job.id}`, { cookie: ana.cookie }))).body,
+    );
+    assert.match(
+      body,
+      /<td class="title"><a href="https:\/\/example\.com\/7" rel="noopener noreferrer" target="_blank">Puesto 7<span class="visually-hidden"> \(se abre en otra pestaña\)<\/span><\/a><\/td>/,
+    );
+    assert.doesNotMatch(body, /<th>Link<\/th>/);
+    assert.doesNotMatch(body, /Ver vacante/);
+  });
+
   it("una búsqueda terminada sin resultados sugiere ampliar filtros y avisa qué portal falló", async () => {
     const { router, searches, login } = setup();
     const ana = login("ana@b.mx");

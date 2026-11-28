@@ -245,7 +245,7 @@ function resultsTable(rows: readonly StoredVacancy[], ranked: boolean): SafeHtml
   return html`<table class="results">
   <thead><tr>
     ${ranked ? html`<th class="rank">Ranking</th><th class="score">Puntaje</th>` : ""}
-    <th>Puesto</th><th>Empresa</th><th>Link</th><th>Modalidad</th><th>Ubicación</th><th>Sueldo</th>
+    <th>Puesto</th><th>Empresa</th><th>Modalidad</th><th>Ubicación</th><th>Sueldo</th>
     <th>Publicada</th><th>Tema</th><th>Idioma</th><th>Portal</th>
     ${ranked ? html`<th>Por qué</th>` : ""}
   </tr></thead>
@@ -253,8 +253,8 @@ function resultsTable(rows: readonly StoredVacancy[], ranked: boolean): SafeHtml
     ${rows.map(
       (v) => html`<tr class="result">
       ${ranked ? html`<td class="rank">${v.rank ?? ""}</td><td class="score">${v.score ?? ""}</td>` : ""}
-      <td class="title">${v.title}</td><td>${v.company}</td>
-      <td><a href="${v.link}" rel="noopener noreferrer" target="_blank">Ver vacante</a></td>
+      <td class="title"><a href="${v.link}" rel="noopener noreferrer" target="_blank">${v.title}<span class="visually-hidden"> (se abre en otra pestaña)</span></a></td>
+      <td>${v.company}</td>
       <td>${v.modality}</td><td>${v.location}</td><td>${v.salary ?? "Sueldo no publicado"}</td>
       <td class="num">${v.publishedOn}</td><td>${v.topic}</td><td>${v.english}</td>
       <td>${v.portals.map((p) => PORTAL_NAMES[p]).join(" / ")}</td>
