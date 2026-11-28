@@ -1,8 +1,17 @@
 // Proveedor Gemini por `generateContent` con `fetch` (research R10): el CV como dato en línea (no se sube a
 // Files) y salida JSON con esquema. La llave va en la cabecera `x-goog-api-key`, nunca en la URL.
 import type { HttpClient, HttpResponse } from "../../domain/ports.js";
-import type { RankingError, RankingProvider } from "../../domain/ranking-provider.js";
-import { asArray, asRecord, base64, PORTABLE_RANKING_SCHEMA, parseJson, toOutcome } from "./common.js";
+import type { ProviderErrorDetail, RankingError, RankingProvider } from "../../domain/ranking-provider.js";
+import {
+  asArray,
+  asRecord,
+  base64,
+  httpErrorDetail,
+  networkErrorDetail,
+  PORTABLE_RANKING_SCHEMA,
+  parseJson,
+  toOutcome,
+} from "./common.js";
 
 const BASE = "https://generativelanguage.googleapis.com/v1beta";
 const BLOCKED = new Set(["SAFETY", "BLOCKLIST", "PROHIBITED_CONTENT", "SPII", "IMAGE_SAFETY", "RECITATION"]);
@@ -13,12 +22,15 @@ function mapError(res: HttpResponse): RankingError {
   const reasons = asArray(error.details).map((d) => d.reason);
   if (reasons.includes("API_KEY_INVALID") || error.status === "UNAUTHENTICATED") return "invalid_key";
   if (res.status === 429 || error.status === "RESOURCE_EXHAUSTED") return "no_credit";
+  if (res.status === 404 || error.status === "NOT_FOUND") return "model_unavailable";
   return "unavailable";
 }
 
 export function createGeminiProvider(deps: {
   readonly http: HttpClient;
   readonly model: string;
+  /** Recibe el detalle técnico cuando la llamada falla, para dejarlo en el registro. */
+  readonly report?: (detail: ProviderErrorDetail) => void;
 }): RankingProvider {
   return {
     id: "gemini",
@@ -59,10 +71,14 @@ export function createGeminiProvider(deps: {
             },
           }),
         });
-      } catch {
+      } catch (error) {
+        deps.report?.(networkErrorDetail("gemini", error));
         return { ok: false, error: "unavailable" };
       }
-      if (res.status !== 200) return { ok: false, error: mapError(res) };
+      if (res.status !== 200) {
+        deps.report?.(httpErrorDetail("gemini", res));
+        return { ok: false, error: mapError(res) };
+      }
 
       const data = parseJson(res.body);
       if (asRecord(data.promptFeedback).blockReason !== undefined) return { ok: false, error: "refused" };

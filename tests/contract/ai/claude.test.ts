@@ -135,6 +135,7 @@ describe("proveedor Claude", () => {
         "no_credit",
       ],
       [() => new Anthropic.BadRequestError(400, {}, "400 campo no permitido", headers()), "unavailable"],
+      [() => new Anthropic.NotFoundError(404, {}, "404 model: claude-x", headers()), "model_unavailable"],
       [() => new Anthropic.RateLimitError(429, {}, "slow", headers()), "unavailable"],
       [() => new Anthropic.InternalServerError(529, {}, "overloaded", headers()), "unavailable"],
       [() => new Anthropic.APIConnectionError({ message: "offline" }), "unavailable"],

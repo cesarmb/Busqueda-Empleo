@@ -76,6 +76,7 @@ describe("proveedor ChatGPT (OpenAI)", () => {
       [429, fixture("ai/openai/error-insufficient-quota.json"), "no_credit"],
       [429, '{"error":{"code":"rate_limit_exceeded","type":"requests"}}', "unavailable"],
       [500, '{"error":{"code":"server_error"}}', "unavailable"],
+      [404, '{"error":{"code":"model_not_found","type":"invalid_request_error"}}', "model_unavailable"],
     ];
     for (const [status, body, expected] of cases) {
       const http = new FakeHttpClient().on(URL_RESPONSES, response(status, body));
@@ -85,6 +86,23 @@ describe("proveedor ChatGPT (OpenAI)", () => {
       throw new Error("sin red");
     });
     assert.deepEqual(await rank(offline), { ok: false, error: "unavailable" });
+  });
+
+  it("deja en el registro el detalle técnico de un error, sin la llave", async () => {
+    const reports: Record<string, unknown>[] = [];
+    const http = new FakeHttpClient().onPrefix(
+      "https://api.openai.com/",
+      response(400, JSON.stringify({ error: { type: "invalid_request_error", message: "Invalid schema" } })),
+    );
+    const provider = createOpenAiProvider({
+      http,
+      model: "modelo-config",
+      report: (d) => reports.push({ ...d }),
+    });
+    await provider.rank("sk-secreta-123", REQUEST, new AbortController().signal);
+    assert.deepEqual(reports, [
+      { provider: "openai", status: 400, type: "invalid_request_error", message: "Invalid schema" },
+    ]);
   });
 
   it("valida la llave con GET /v1/models", async () => {

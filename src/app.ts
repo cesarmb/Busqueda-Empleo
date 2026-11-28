@@ -23,7 +23,7 @@ import type { PortalAdapter } from "./adapters/portals/types.js";
 import type { Config } from "./config.js";
 import { eraseUser } from "./domain/erase-user.js";
 import type { Clock, HttpClient, IdGenerator, RandomSource } from "./domain/ports.js";
-import type { AiProvider, RankingProvider } from "./domain/ranking-provider.js";
+import type { AiProvider, ProviderErrorDetail, RankingProvider } from "./domain/ranking-provider.js";
 import { exportToSheets } from "./export/sheets-export.js";
 import { createSearchQueue, type SearchQueue } from "./jobs/queue.js";
 import { type RankDeps, rankingProviderFor, rankSearch } from "./jobs/rank-search.js";
@@ -148,6 +148,9 @@ export function createApp(deps: AppDeps): App {
   const cvs = createCvsRepo(db, clock, cipher);
   const consents = createConsentsRepo(db, clock, ids);
   const connections = createConnectionsRepo(db, clock, ids, cipher);
+  // El detalle técnico de cada error de un proveedor de IA queda en el registro, nunca la llave.
+  const reportProviderError = (detail: ProviderErrorDetail) =>
+    logger.warn("ranking.provider_error", { ...detail });
   const rankDeps: RankDeps = {
     clock,
     searches,
@@ -158,12 +161,15 @@ export function createApp(deps: AppDeps): App {
     providers:
       deps.aiProviders ??
       new Map<AiProvider, RankingProvider>([
+        ["anthropic", createClaudeProvider(undefined, reportProviderError)],
         [
-          "anthropic",
-          createClaudeProvider(undefined, (detail) => logger.warn("ranking.provider_error", { ...detail })),
+          "openai",
+          createOpenAiProvider({ http, model: config.openaiRankingModel, report: reportProviderError }),
         ],
-        ["openai", createOpenAiProvider({ http, model: config.openaiRankingModel })],
-        ["gemini", createGeminiProvider({ http, model: config.geminiRankingModel })],
+        [
+          "gemini",
+          createGeminiProvider({ http, model: config.geminiRankingModel, report: reportProviderError }),
+        ],
       ]),
   };
   registerCvRoutes(router, { cvs, consents, audit });

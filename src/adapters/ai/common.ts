@@ -1,6 +1,7 @@
+import type { HttpResponse } from "../../domain/ports.js";
 import type { RankableVacancy } from "../../domain/ranking.js";
 import { RANKING_SCHEMA } from "../../domain/ranking.js";
-import type { RankingOutcome } from "../../domain/ranking-provider.js";
+import type { AiProvider, ProviderErrorDetail, RankingOutcome } from "../../domain/ranking-provider.js";
 import { validateRankingOutput } from "../../validation/ranking-output.js";
 
 /**
@@ -49,4 +50,19 @@ export function toOutcome(text: string, vacancies: readonly RankableVacancy[]): 
 
 export function base64(bytes: Uint8Array): string {
   return Buffer.from(bytes).toString("base64");
+}
+
+/** Detalle de una respuesta HTTP de error de ChatGPT o Gemini para el registro: estado, tipo y mensaje. */
+export function httpErrorDetail(provider: AiProvider, res: HttpResponse): ProviderErrorDetail {
+  const error = asRecord(parseJson(res.body).error);
+  const type = [error.status, error.type, error.code].find((v) => typeof v === "string") as
+    | string
+    | undefined;
+  const message = typeof error.message === "string" ? error.message : res.body.slice(0, 300);
+  return { provider, status: res.status, ...(type === undefined ? {} : { type }), message };
+}
+
+/** Detalle de un fallo de red (sin respuesta) para el registro. */
+export function networkErrorDetail(provider: AiProvider, error: unknown): ProviderErrorDetail {
+  return { provider, message: error instanceof Error ? error.message : String(error) };
 }

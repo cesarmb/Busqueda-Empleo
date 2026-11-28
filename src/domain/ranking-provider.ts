@@ -18,7 +18,14 @@ export interface RankingRequest {
   readonly vacancies: readonly RankableVacancy[];
 }
 
-export type RankingError = "invalid_key" | "no_credit" | "refused" | "unavailable" | "invalid_output";
+export type RankingError =
+  | "invalid_key"
+  | "no_credit"
+  | "refused"
+  | "unavailable"
+  | "invalid_output"
+  /** El proveedor ya no ofrece el modelo configurado en el sitio (404): lo arregla el administrador. */
+  | "model_unavailable";
 
 export type RankingOutcome =
   | { readonly ok: true; readonly rankings: readonly Ranking[] }
@@ -28,6 +35,14 @@ export type RankingOutcome =
       /** Con `invalid_output` por vacantes faltantes: las que sí llegaron bien. */
       readonly partial?: readonly Ranking[];
     };
+
+/** Detalle técnico de un error del proveedor, para el registro (nunca lleva la llave). */
+export interface ProviderErrorDetail {
+  readonly provider: AiProvider;
+  readonly status?: number;
+  readonly type?: string;
+  readonly message: string;
+}
 
 export interface RankingProvider {
   readonly id: AiProvider;
@@ -52,6 +67,8 @@ export function rankingErrorMessage(provider: AiProvider, error: RankingError): 
       return `${name} se negó a calcular el ranking de esta búsqueda.`;
     case "unavailable":
       return `${name} no respondió. Intenta recalcular el ranking en unos minutos.`;
+    case "model_unavailable":
+      return `${name} ya no ofrece el modelo que usa el sitio. Avisa al administrador para que lo actualice.`;
     case "invalid_output":
       return `${name} devolvió un ranking incompleto o inválido. Intenta recalcularlo.`;
   }

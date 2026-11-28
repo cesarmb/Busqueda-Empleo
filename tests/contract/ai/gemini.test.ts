@@ -67,6 +67,12 @@ describe("proveedor Gemini (Google)", () => {
       [429, fixture("ai/gemini/error-quota.json"), "no_credit"],
       [503, '{"error":{"code":503,"status":"UNAVAILABLE"}}', "unavailable"],
       [400, '{"error":{"code":400,"status":"INVALID_ARGUMENT","message":"otra cosa"}}', "unavailable"],
+      // Visto en uso real: Google retiró el modelo configurado (gemini-2.5-pro) para cuentas nuevas.
+      [
+        404,
+        '{"error":{"code":404,"status":"NOT_FOUND","message":"This model is no longer available"}}',
+        "model_unavailable",
+      ],
     ];
     for (const [status, body, expected] of cases) {
       const http = new FakeHttpClient().on(URL_GENERATE, response(status, body));
@@ -80,6 +86,40 @@ describe("proveedor Gemini (Google)", () => {
     });
     const http = new FakeHttpClient().on(URL_GENERATE, response(200, body));
     assert.deepEqual(await rank(http), { ok: false, error: "invalid_output" });
+  });
+
+  it("deja en el registro el detalle técnico de un error (estado, tipo y mensaje), sin la llave", async () => {
+    const reports: Record<string, unknown>[] = [];
+    const http = new FakeHttpClient().onPrefix(
+      "https://generativelanguage.googleapis.com/",
+      response(
+        404,
+        JSON.stringify({
+          error: { code: 404, message: "models/modelo-config is not found", status: "NOT_FOUND" },
+        }),
+      ),
+    );
+    const provider = createGeminiProvider({
+      http,
+      model: "modelo-config",
+      report: (d) => reports.push({ ...d }),
+    });
+    const outcome = await provider.rank("AIzaSecreta123", REQUEST, new AbortController().signal);
+    assert.deepEqual(outcome, { ok: false, error: "model_unavailable" });
+    assert.deepEqual(reports, [
+      { provider: "gemini", status: 404, type: "NOT_FOUND", message: "models/modelo-config is not found" },
+    ]);
+    const offline = new FakeHttpClient().onPrefix("https://generativelanguage.googleapis.com/", () => {
+      throw new Error("tiempo agotado");
+    });
+    const offlineReports: Record<string, unknown>[] = [];
+    await createGeminiProvider({
+      http: offline,
+      model: "m",
+      report: (d) => offlineReports.push({ ...d }),
+    }).rank("AIzaSecreta123", REQUEST, new AbortController().signal);
+    assert.match(String(offlineReports[0]?.message), /tiempo agotado/);
+    assert.doesNotMatch(JSON.stringify([...reports, ...offlineReports]), /AIzaSecreta123/);
   });
 
   it("valida la llave listando modelos", async () => {
