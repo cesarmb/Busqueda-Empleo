@@ -10,12 +10,23 @@ import {
   type Ranking,
   toBatches,
 } from "../domain/ranking.js";
-import { type AiProvider, type RankingProvider, rankingErrorMessage } from "../domain/ranking-provider.js";
+import {
+  type AiProvider,
+  type RankingOutcome,
+  type RankingProvider,
+  rankingErrorMessage,
+} from "../domain/ranking-provider.js";
 import { aiTool, type ConnectionsRepo } from "../storage/repositories/connections.js";
 import type { ConsentsRepo } from "../storage/repositories/consents.js";
 import type { CvsRepo } from "../storage/repositories/cvs.js";
 import type { RankingStatus, SearchesRepo } from "../storage/repositories/searches.js";
 import type { VacanciesRepo } from "../storage/repositories/vacancies.js";
+
+/**
+ * Si el proveedor responde pero deja fuera vacantes del lote (le pasó a Claude con lotes de 50 descripciones),
+ * se conservan las que llegaron y se piden otra vez solo las faltantes, hasta este número de veces.
+ */
+const MISSING_RETRIES = 2;
 
 export interface RankDeps {
   readonly searches: SearchesRepo;
@@ -68,11 +79,9 @@ export async function rankSearch(deps: RankDeps, jobId: string, signal: AbortSig
     description: v.description,
   }));
 
-  const rankings: Ranking[] = [];
-  for (const batch of toBatches(rankable, BATCH_SIZE)) {
-    let outcome: Awaited<ReturnType<RankingProvider["rank"]>>;
+  const ask = async (batch: readonly RankableVacancy[]): Promise<RankingOutcome> => {
     try {
-      outcome = await provider.rank(
+      return await provider.rank(
         key.apiKey,
         {
           cvPdf: cv.data,
@@ -82,14 +91,34 @@ export async function rankSearch(deps: RankDeps, jobId: string, signal: AbortSig
         signal,
       );
     } catch {
-      outcome = { ok: false, error: "unavailable" };
+      return { ok: false, error: "unavailable" };
     }
-    if (!outcome.ok) {
-      if (outcome.error === "invalid_key") deps.connections.markExpired(job.userId, aiTool(providerId));
-      deps.searches.setRanking(job.id, "failed", providerId, rankingErrorMessage(providerId, outcome.error));
-      return "failed";
+  };
+
+  const rankings: Ranking[] = [];
+  for (const batch of toBatches(rankable, BATCH_SIZE)) {
+    let pending: readonly RankableVacancy[] = batch;
+    for (let attempt = 0; pending.length > 0; attempt += 1) {
+      const outcome = await ask(pending);
+      if (outcome.ok) {
+        rankings.push(...outcome.rankings);
+        break;
+      }
+      const partial = outcome.partial ?? [];
+      if (outcome.error !== "invalid_output" || partial.length === 0 || attempt >= MISSING_RETRIES) {
+        if (outcome.error === "invalid_key") deps.connections.markExpired(job.userId, aiTool(providerId));
+        deps.searches.setRanking(
+          job.id,
+          "failed",
+          providerId,
+          rankingErrorMessage(providerId, outcome.error),
+        );
+        return "failed";
+      }
+      rankings.push(...partial);
+      const done = new Set(partial.map((r) => r.vacancyId));
+      pending = pending.filter((v) => !done.has(v.id));
     }
-    rankings.push(...outcome.rankings);
   }
 
   const dates = new Map(stored.map((v) => [v.id, v]));

@@ -22,7 +22,12 @@ export type RankingError = "invalid_key" | "no_credit" | "refused" | "unavailabl
 
 export type RankingOutcome =
   | { readonly ok: true; readonly rankings: readonly Ranking[] }
-  | { readonly ok: false; readonly error: RankingError };
+  | {
+      readonly ok: false;
+      readonly error: RankingError;
+      /** Con `invalid_output` por vacantes faltantes: las que sí llegaron bien. */
+      readonly partial?: readonly Ranking[];
+    };
 
 export interface RankingProvider {
   readonly id: AiProvider;

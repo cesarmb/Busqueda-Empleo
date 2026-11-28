@@ -3,7 +3,12 @@ import type { RankableVacancy, Ranking } from "../domain/ranking.js";
 
 export type RankingValidation =
   | { readonly ok: true; readonly rankings: Ranking[] }
-  | { readonly ok: false; readonly reason: string };
+  | {
+      readonly ok: false;
+      readonly reason: string;
+      /** Si solo faltan vacantes: las que sí llegaron bien, para pedir únicamente las faltantes. */
+      readonly partial?: Ranking[];
+    };
 
 /** Cierre del "Por qué" según contracts/export-formats.md. */
 const SOURCE_NOTE = {
@@ -49,6 +54,12 @@ export function validateRankingOutput(text: string, batch: readonly RankableVaca
     const reason = why.trim().replace(/[.\s]+$/, "");
     rankings.push({ vacancyId, score, source, why: `${reason}. ${SOURCE_NOTE[source]}` });
   }
-  if (seen.size !== batch.length) return fail("Faltan vacantes en el ranking");
+  if (seen.size !== batch.length) {
+    return {
+      ok: false,
+      reason: `Faltan vacantes en el ranking (${batch.length - seen.size} de ${batch.length})`,
+      ...(rankings.length === 0 ? {} : { partial: rankings }),
+    };
+  }
   return { ok: true, rankings };
 }

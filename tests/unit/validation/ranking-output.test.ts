@@ -68,6 +68,16 @@ describe("validación de la salida del ranking", () => {
     assert.equal(validateRankingOutput(output({ ...ok, vacancyId: "v1" }), BATCH).ok, false);
   });
 
+  it("si faltan vacantes, devuelve las que sí llegaron para pedir solo las faltantes", () => {
+    const result = validateRankingOutput(
+      output({ vacancyId: "v1", score: 50, why: "x", source: "card" }),
+      BATCH,
+    );
+    assert.equal(result.ok, false);
+    assert.match(result.ok ? "" : result.reason, /Faltan vacantes/);
+    assert.deepEqual(result.ok ? [] : (result.partial ?? []).map((r) => r.vacancyId), ["v1"]);
+  });
+
   it("rechaza puntajes fuera de 0-100 o no enteros", () => {
     const base = { why: "x", source: "card", vacancyId: "v2" };
     for (const score of [-1, 101, 50.5, "80"]) {

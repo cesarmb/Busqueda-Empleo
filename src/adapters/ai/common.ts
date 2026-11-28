@@ -39,7 +39,12 @@ export function asArray(value: unknown): Record<string, unknown>[] {
 
 export function toOutcome(text: string, vacancies: readonly RankableVacancy[]): RankingOutcome {
   const validation = validateRankingOutput(text, vacancies);
-  return validation.ok ? { ok: true, rankings: validation.rankings } : { ok: false, error: "invalid_output" };
+  if (validation.ok) return { ok: true, rankings: validation.rankings };
+  return {
+    ok: false,
+    error: "invalid_output",
+    ...(validation.partial === undefined ? {} : { partial: validation.partial }),
+  };
 }
 
 export function base64(bytes: Uint8Array): string {

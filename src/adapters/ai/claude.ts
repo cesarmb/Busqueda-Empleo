@@ -133,7 +133,11 @@ export function createClaudeProvider(
       const validation = validateRankingOutput(text, request.vacancies);
       if (!validation.ok) {
         report({ provider: "anthropic", message: `salida inválida: ${validation.reason}` });
-        return { ok: false, error: "invalid_output" };
+        return {
+          ok: false,
+          error: "invalid_output",
+          ...(validation.partial === undefined ? {} : { partial: validation.partial }),
+        };
       }
       return { ok: true, rankings: validation.rankings };
     },

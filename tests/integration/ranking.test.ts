@@ -32,7 +32,7 @@ const FILTERS: SearchFilters = {
 const PDF = new Uint8Array(Buffer.from("%PDF-1.7 cv"));
 
 /** Proveedor falso: puntaje = número del título; registra cada llamada. */
-function fakeProvider(outcomes: (RankingOutcome | "score")[] = ["score"]) {
+function fakeProvider(outcomes: (RankingOutcome | "score" | "drop-last-two")[] = ["score"]) {
   const calls: { apiKey: string; request: RankingRequest }[] = [];
   const provider: RankingProvider = {
     id: "anthropic",
@@ -40,16 +40,17 @@ function fakeProvider(outcomes: (RankingOutcome | "score")[] = ["score"]) {
     async rank(apiKey, request) {
       calls.push({ apiKey, request });
       const next = outcomes.length > 1 ? outcomes.shift() : outcomes[0];
+      const scored = request.vacancies.map((v) => ({
+        vacancyId: v.id,
+        score: Number(v.title.replace(/\D/g, "")) % 101,
+        why: `Razón ${v.title}`,
+        source: v.description === null ? ("card" as const) : ("description" as const),
+      }));
+      // Como hizo Claude en el sitio real: responde, pero deja fuera algunas vacantes del lote.
+      if (next === "drop-last-two")
+        return { ok: false, error: "invalid_output", partial: scored.slice(0, -2) };
       if (next !== "score" && next !== undefined) return next;
-      return {
-        ok: true,
-        rankings: request.vacancies.map((v) => ({
-          vacancyId: v.id,
-          score: Number(v.title.replace(/\D/g, "")) % 101,
-          why: `Razón ${v.title}`,
-          source: v.description === null ? ("card" as const) : ("description" as const),
-        })),
-      };
+      return { ok: true, rankings: scored };
     },
   };
   return { provider, calls };
@@ -202,6 +203,42 @@ describe("ranking de punta a punta", () => {
       calls.map((c) => c.request.vacancies.length),
       [50, 50, 20],
     );
+  });
+
+  it("si el proveedor deja fuera vacantes, pide otra vez solo las que faltan y completa el ranking", async () => {
+    const { provider, calls } = fakeProvider(["drop-last-two", "score"]);
+    const w = world(
+      provider,
+      Array.from({ length: 10 }, (_, i) => `Java ${i}`),
+    );
+    ready(w);
+    const job = w.create();
+    await w.run(job.id);
+    assert.deepEqual(
+      calls.map((c) => c.request.vacancies.length),
+      [10, 2],
+      "el segundo pedido lleva solo las 2 que faltaron",
+    );
+    assert.equal(w.searches.get(job.id)?.rankingStatus, "done");
+    const ranks = w.vacancies.all(job.id).map((v) => v.rank);
+    assert.ok(
+      ranks.every((r) => r !== null),
+      "todas quedan con ranking",
+    );
+    assert.deepEqual(
+      [...ranks].sort((a, b) => (a ?? 0) - (b ?? 0)),
+      Array.from({ length: 10 }, (_, i) => i + 1),
+    );
+  });
+
+  it("si sigue faltando algo tras los reintentos, el ranking queda fallido", async () => {
+    const { provider, calls } = fakeProvider(["drop-last-two"]);
+    const w = world(provider);
+    ready(w);
+    const job = w.create();
+    await w.run(job.id);
+    assert.equal(w.searches.get(job.id)?.rankingStatus, "failed");
+    assert.ok(calls.length <= 3, `reintentos acotados: ${calls.length} llamadas`);
   });
 
   for (const [name, setup] of [
