@@ -16,6 +16,17 @@ describe("administrar usuarios", () => {
     assert.equal((await anaHttp.get("/admin/users")).status, 403);
   });
 
+  it("cada celda lleva el nombre de su columna para mostrarse como tarjeta en pantallas angostas", async () => {
+    const w = adminSetup();
+    w.users.create({ email: "ana@b.mx", name: "Ana", role: "user" });
+    const body = String((await w.http.get("/admin/users")).body);
+    const tbody = /<tbody>([\s\S]*?)<\/tbody>/.exec(body)?.[1] ?? "";
+    const cells = tbody.match(/<td[^>]*>/g) ?? [];
+    assert.ok(cells.length >= 6);
+    for (const cell of cells) assert.match(cell, /data-label="[^"]+"/, cell);
+    assert.match(tbody, /<td data-label="Acciones" class="actions">/);
+  });
+
   it("da de alta con correo, nombre y rol y empieza con todas las secciones del rol; 409 si el correo existe", async () => {
     const w = adminSetup();
     const res = await w.http.post("/admin/users", { email: " Beto@B.mx ", name: "Beto", role: "user" });

@@ -727,6 +727,54 @@ main:focus {
   .console .state {
     grid-column: 2;
   }
+
+  /* Administrar usuarios: cada persona como tarjeta, para que las acciones no queden fuera de la vista. */
+  .admin-users thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .admin-users,
+  .admin-users tbody,
+  .admin-users tr,
+  .admin-users td {
+    display: block;
+    width: 100%;
+  }
+
+  .admin-users tr {
+    padding: var(--space-4) 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .content .admin-users td {
+    padding: var(--space-2) 0;
+    border: 0;
+  }
+
+  .admin-users td::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: var(--space-1);
+    color: var(--muted);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  /* Las secciones ya llevan su propio título (legend). */
+  .admin-users td[data-label="Secciones"]::before {
+    content: none;
+  }
+
+  .admin-users fieldset label {
+    white-space: normal;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

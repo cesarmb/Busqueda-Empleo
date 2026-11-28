@@ -77,14 +77,17 @@ function statusForms(session: SessionContext, user: User): SafeHtml {
 function userRow(session: SessionContext, row: AdminUserRow): SafeHtml {
   const { user } = row;
   if (user.status === "erased") {
-    return html`<tr><td>${user.name}</td><td>—</td><td>${ROLE_LABELS[user.role]}</td>
-      <td>${STATUS_LABELS.erased}</td><td colspan="2">Sin datos; si vuelve, se le da de alta como cuenta nueva.</td></tr>`;
+    return html`<tr><td data-label="Nombre">${user.name}</td><td data-label="Correo">—</td>
+      <td data-label="Rol">${ROLE_LABELS[user.role]}</td><td data-label="Estado">${STATUS_LABELS.erased}</td>
+      <td data-label="Nota" colspan="2">Sin datos; si vuelve, se le da de alta como cuenta nueva.</td></tr>`;
   }
+  // data-label: en pantallas angostas cada fila se muestra como tarjeta y la celda dice qué campo es.
   return html`<tr>
-    <td>${user.name}</td><td>${user.email}</td><td>${ROLE_LABELS[user.role]}</td>
-    <td>${STATUS_LABELS[user.status]}</td>
-    <td>${sectionsForm(session, row)}</td>
-    <td class="actions">${roleForm(session, user)}${statusForms(session, user)}</td>
+    <td data-label="Nombre">${user.name}</td><td data-label="Correo">${user.email}</td>
+    <td data-label="Rol">${ROLE_LABELS[user.role]}</td>
+    <td data-label="Estado">${STATUS_LABELS[user.status]}</td>
+    <td data-label="Secciones">${sectionsForm(session, row)}</td>
+    <td data-label="Acciones" class="actions">${roleForm(session, user)}${statusForms(session, user)}</td>
   </tr>`;
 }
 
