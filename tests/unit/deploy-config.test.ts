@@ -25,7 +25,12 @@ describe("configuración de Fly.io", () => {
     assert.match(FLY, /PUBLIC_BASE_URL\s*=\s*"https:\/\/busqueda-empleo\.fly\.dev"/);
     assert.match(FLY, /GEMINI_RANKING_MODEL\s*=\s*"[^"]+"/);
     assert.match(FLY, /OPENAI_RANKING_MODEL\s*=\s*"[^"]+"/);
-    for (const secret of ["GOOGLE_CLIENT_SECRET", "DATA_ENCRYPTION_KEY", "SEED_ADMIN_EMAIL", "BACKUP_PASSPHRASE"])
+    for (const secret of [
+      "GOOGLE_CLIENT_SECRET",
+      "DATA_ENCRYPTION_KEY",
+      "SEED_ADMIN_EMAIL",
+      "BACKUP_PASSPHRASE",
+    ])
       assert.doesNotMatch(FLY, new RegExp(`^\\s*${secret}\\s*=`, "m"), secret);
   });
 
