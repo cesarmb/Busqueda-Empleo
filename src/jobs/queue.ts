@@ -60,6 +60,10 @@ export function createSearchQueue(deps: {
 
   return {
     start() {
+      // Un recálculo corre fuera de la cola: si el servidor se detuvo a medias, no hay nada que lo reanude.
+      deps.searches.failInterruptedRankings(
+        "Se interrumpió el cálculo del ranking. Presiona «Recalcular ranking» para intentarlo de nuevo.",
+      );
       for (const job of deps.searches.listByStatus("running")) {
         if (!running.has(job.id) && running.size < MAX_RUNNING) launch(job);
       }

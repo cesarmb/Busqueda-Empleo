@@ -50,6 +50,8 @@ export interface SearchesRepo {
   setStatus(id: string, status: SearchStatus): void;
   setProgress(id: string, progress: readonly PortalProgress[]): void;
   setRanking(id: string, status: RankingStatus, provider: string | null, error: string | null): void;
+  /** Rankings que quedaron "pending" en búsquedas ya terminadas (el servidor se detuvo a medio cálculo). */
+  failInterruptedRankings(error: string): number;
 }
 
 type Row = Record<string, unknown>;
@@ -95,6 +97,10 @@ export function createSearchesRepo(db: Database, clock: Clock, ids: IdGenerator)
   const updateProgress = db.prepare("UPDATE search_jobs SET progress = ? WHERE id = ?");
   const updateRanking = db.prepare(
     "UPDATE search_jobs SET ranking_status = ?, ranking_provider = ?, ranking_error = ? WHERE id = ?",
+  );
+  const failInterrupted = db.prepare(
+    "UPDATE search_jobs SET ranking_status = 'failed', ranking_error = ? " +
+      "WHERE ranking_status = 'pending' AND status NOT IN ('queued', 'running')",
   );
 
   const get = (id: string): SearchJob | undefined => {
@@ -143,6 +149,9 @@ export function createSearchesRepo(db: Database, clock: Clock, ids: IdGenerator)
     },
     setRanking(id, status, provider, error) {
       updateRanking.run(status, provider, error, id);
+    },
+    failInterruptedRankings(error) {
+      return Number(failInterrupted.run(error).changes);
     },
   };
 }

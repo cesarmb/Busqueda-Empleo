@@ -105,6 +105,22 @@ describe("cola de búsquedas", () => {
     assert.ok(pending.has(job.id));
   });
 
+  it("al reiniciar, un ranking que quedó a medias en una búsqueda terminada pasa a fallido para poder recalcularlo", async () => {
+    const a = user(1);
+    const finished = newJob(a);
+    searches.setStatus(finished.id, "done");
+    searches.setRanking(finished.id, "pending", "gemini", null);
+    const resumed = newJob(a);
+    searches.setStatus(resumed.id, "running");
+    searches.setRanking(resumed.id, "pending", "gemini", null);
+    queue().start();
+    await flush();
+    const stuck = searches.get(finished.id);
+    assert.equal(stuck?.rankingStatus, "failed");
+    assert.match(stuck?.rankingError ?? "", /se interrumpió/i);
+    assert.equal(searches.get(resumed.id)?.rankingStatus, "pending", "la que se reanuda calcula su ranking");
+  });
+
   it("cancela una búsqueda en curso o en espera", async () => {
     const q = queue();
     const a = user(1);

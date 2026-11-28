@@ -35,6 +35,12 @@ const MISSING_RETRIES = 2;
  */
 const BUSY_RETRY_DELAYS_MS: readonly number[] = [5_000, 15_000];
 
+/**
+ * Tiempo máximo de una llamada al proveedor. Sin él, una petición que el proveedor deja abierta (visto con
+ * Gemini saturado) espera minutos y el ranking sigue "en proceso". Al vencer, cuenta como "no disponible".
+ */
+const CALL_TIMEOUT_MS = 120_000;
+
 export interface RankDeps {
   readonly searches: SearchesRepo;
   readonly vacancies: VacanciesRepo;
@@ -43,6 +49,8 @@ export interface RankDeps {
   readonly connections: ConnectionsRepo;
   readonly providers: ReadonlyMap<AiProvider, RankingProvider>;
   readonly clock: Clock;
+  /** Solo para pruebas: tiempo máximo de cada llamada al proveedor. */
+  readonly callTimeoutMs?: number;
 }
 
 /**
@@ -86,19 +94,37 @@ export async function rankSearch(deps: RankDeps, jobId: string, signal: AbortSig
     description: v.description,
   }));
 
+  const timeoutMs = deps.callTimeoutMs ?? CALL_TIMEOUT_MS;
   const askOnce = async (batch: readonly RankableVacancy[]): Promise<RankingOutcome> => {
+    const call = new AbortController();
+    const cancel = () => call.abort();
+    signal.addEventListener("abort", cancel, { once: true });
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    // La carrera corta la espera aunque el proveedor no respete la señal; la señal cancela la petición.
+    const timedOut = new Promise<RankingOutcome>((resolve) => {
+      timer = setTimeout(() => {
+        call.abort();
+        resolve({ ok: false, error: "unavailable" });
+      }, timeoutMs);
+    });
     try {
-      return await provider.rank(
-        key.apiKey,
-        {
-          cvPdf: cv.data,
-          instructions: buildRankingInstructions(batch, job.filters.salaryFloor),
-          vacancies: batch,
-        },
-        signal,
-      );
+      return await Promise.race([
+        provider.rank(
+          key.apiKey,
+          {
+            cvPdf: cv.data,
+            instructions: buildRankingInstructions(batch, job.filters.salaryFloor),
+            vacancies: batch,
+          },
+          call.signal,
+        ),
+        timedOut,
+      ]);
     } catch {
       return { ok: false, error: "unavailable" };
+    } finally {
+      clearTimeout(timer);
+      signal.removeEventListener("abort", cancel);
     }
   };
   const ask = async (batch: readonly RankableVacancy[]): Promise<RankingOutcome> => {

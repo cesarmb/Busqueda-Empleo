@@ -302,6 +302,42 @@ describe("ranking de punta a punta", () => {
     assert.deepEqual(w.rankClock.sleeps, [5_000]);
   });
 
+  it("una llamada que el proveedor deja colgada se corta por tiempo y se reintenta", async () => {
+    // Visto con Gemini saturado: la petición quedó abierta minutos sin responder y el ranking seguía "en proceso".
+    const { provider: scorer } = fakeProvider(["score"]);
+    let calls = 0;
+    let hangNext = false;
+    let firstAborted = false;
+    const hanging: RankingProvider = {
+      ...scorer,
+      rank(apiKey, request, signal) {
+        calls += 1;
+        if (!hangNext) return scorer.rank(apiKey, request, signal);
+        hangNext = false;
+        // Ignora la señal a propósito: el corte no debe depender de que el proveedor la respete.
+        signal.addEventListener("abort", () => {
+          firstAborted = true;
+        });
+        return new Promise(() => {});
+      },
+    };
+    const w = world(hanging);
+    ready(w);
+    const job = w.create();
+    await w.run(job.id);
+    calls = 0;
+    hangNext = true;
+    const status = await rankSearch(
+      { ...w.rankDeps, callTimeoutMs: 20 },
+      job.id,
+      new AbortController().signal,
+    );
+    assert.equal(status, "done");
+    assert.equal(calls, 2, "el intento colgado y un reintento");
+    assert.equal(firstAborted, true, "se avisa al proveedor que cancele la petición colgada");
+    assert.deepEqual(w.rankClock.sleeps, [5_000]);
+  });
+
   it("un error del proveedor que persiste tras los reintentos deja el ranking fallido y 'rerank' lo recalcula", async () => {
     const busy = { ok: false, error: "unavailable" } as const;
     const { provider, calls } = fakeProvider([busy, busy, busy, "score"]);
