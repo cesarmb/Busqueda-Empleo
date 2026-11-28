@@ -1,4 +1,4 @@
-import { mexicoDateTime } from "../../domain/dates.js";
+import { mexicoClock, mexicoDateTime } from "../../domain/dates.js";
 import type { SearchFilters } from "../../domain/filters.js";
 import { AI_PROVIDER_NAMES, type AiProvider } from "../../domain/ranking-provider.js";
 import type { SearchStatus } from "../../domain/search-job.js";
@@ -210,14 +210,22 @@ export function tooManyMessage(active: readonly SearchJob[]): SafeHtml {
     ${active.map((j) => html` <a href="/search/${j.id}">${describeFilters(j.filters)}</a>`)}`;
 }
 
+/** Consola de avance: una línea por portal, en el orden en que terminaron, con la hora de México. */
 function progressList(job: SearchJob, shownResults: number): SafeHtml {
-  return html`<ul class="progress" id="search-progress" data-progress-url="/search/${job.id}/progress"
+  const at = (iso: string | undefined) => (iso === undefined ? "" : mexicoClock(new Date(iso)));
+  const lines = [...job.progress].sort((a, b) =>
+    (a.finishedAt ?? "9999").localeCompare(b.finishedAt ?? "9999"),
+  );
+  return html`<ol class="console" id="search-progress" data-progress-url="/search/${job.id}/progress"
   data-shown-results="${shownResults}">
-  ${job.progress.map(
-    (p) => html`<li data-portal="${p.id}"><strong>${PORTAL_NAMES[p.id]}</strong>:
+  <li><span class="time">${at(job.createdAt)}</span> <span class="who">búsqueda</span>
+    <span class="state">inicio · ${job.progress.length} portales</span></li>
+  ${lines.map(
+    (p) => html`<li data-portal="${p.id}"><span class="time">${at(p.finishedAt)}</span>
+      <span class="who">${PORTAL_NAMES[p.id]}</span>
       <span class="state">${portalStateText(p.state, p.count, p.error)}</span></li>`,
   )}
-</ul>`;
+</ol>`;
 }
 
 export function portalStateText(state: string, count: number, error?: string): string {
@@ -236,7 +244,7 @@ export function portalStateText(state: string, count: number, error?: string): s
 function resultsTable(rows: readonly StoredVacancy[], ranked: boolean): SafeHtml {
   return html`<table class="results">
   <thead><tr>
-    ${ranked ? html`<th>Ranking</th><th>Puntaje</th>` : ""}
+    ${ranked ? html`<th class="rank">Ranking</th><th class="score">Puntaje</th>` : ""}
     <th>Puesto</th><th>Empresa</th><th>Link</th><th>Modalidad</th><th>Ubicación</th><th>Sueldo</th>
     <th>Publicada</th><th>Tema</th><th>Idioma</th><th>Portal</th>
     ${ranked ? html`<th>Por qué</th>` : ""}
@@ -244,13 +252,13 @@ function resultsTable(rows: readonly StoredVacancy[], ranked: boolean): SafeHtml
   <tbody>
     ${rows.map(
       (v) => html`<tr class="result">
-      ${ranked ? html`<td>${v.rank ?? ""}</td><td>${v.score ?? ""}</td>` : ""}
-      <td>${v.title}</td><td>${v.company}</td>
+      ${ranked ? html`<td class="rank">${v.rank ?? ""}</td><td class="score">${v.score ?? ""}</td>` : ""}
+      <td class="title">${v.title}</td><td>${v.company}</td>
       <td><a href="${v.link}" rel="noopener noreferrer" target="_blank">Ver vacante</a></td>
       <td>${v.modality}</td><td>${v.location}</td><td>${v.salary ?? "Sueldo no publicado"}</td>
-      <td>${v.publishedOn}</td><td>${v.topic}</td><td>${v.english}</td>
+      <td class="num">${v.publishedOn}</td><td>${v.topic}</td><td>${v.english}</td>
       <td>${v.portals.map((p) => PORTAL_NAMES[p]).join(" / ")}</td>
-      ${ranked ? html`<td>${v.why ?? ""}</td>` : ""}
+      ${ranked ? html`<td class="why">${v.why ?? ""}</td>` : ""}
     </tr>`,
     )}
   </tbody>

@@ -28,6 +28,8 @@ export function startSearchProgress(deps: ProgressDeps): boolean {
       for (const p of view.portals) {
         const target = container.querySelector(`[data-portal="${p.id}"] .state`);
         if (target !== null) target.textContent = p.text;
+        const time = container.querySelector(`[data-portal="${p.id}"] .time`);
+        if (time !== null && p.time !== "") time.textContent = p.time;
       }
       if (view.done) {
         deps.reload();

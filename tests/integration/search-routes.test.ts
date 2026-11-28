@@ -238,6 +238,36 @@ describe("rutas de búsqueda", () => {
     });
   });
 
+  it("el avance es una consola: hora de inicio y hora de México en que terminó cada portal", async () => {
+    const { router, searches, login } = setup();
+    const ana = login("ana@b.mx");
+    const job = searches.create({
+      userId: ana.userId,
+      filters: {
+        topics: ["ia"],
+        windowDays: 30,
+        modalities: ["remote"],
+        location: "CDMX",
+        salaryFloor: null,
+      },
+      portals: ["indeed", "linkedin"],
+      withRanking: false,
+    });
+    searches.setStatus(job.id, "running");
+    searches.setProgress(job.id, [
+      { id: "indeed", state: "ok", count: 27, finishedAt: "2026-11-27T18:00:11.000Z" },
+      { id: "linkedin", state: "running", count: 0 },
+    ]);
+    const body = String(
+      (await router.handle(appRequest("GET", `/search/${job.id}`, { cookie: ana.cookie }))).body,
+    );
+    assert.match(body, /<ol class="console" id="search-progress"/);
+    // El reloj de la prueba creó la búsqueda a las 18:00Z: las 12:00:00 en la Ciudad de México.
+    assert.match(body, /<span class="time">12:00:00<\/span>\s*<span class="who">búsqueda<\/span>/);
+    assert.match(body, /data-portal="indeed"[\s\S]*?<span class="time">12:00:11<\/span>/);
+    assert.match(body, /data-portal="linkedin"[\s\S]*?<span class="time"><\/span>/);
+  });
+
   it("las fechas del historial y de las hojas exportadas van en hora de México, no en UTC", async () => {
     const { router, searches, login } = setup();
     const ana = login("ana@b.mx");

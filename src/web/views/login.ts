@@ -17,6 +17,7 @@ export function loginPage(errorCode: string | null): SafeHtml {
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
   <title>Iniciar sesión · Búsqueda de empleo</title>
+  <link rel="preload" href="/static/fonts/GeneralSans-Variable.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/static/css/app.css">
 </head>
 <body class="login">

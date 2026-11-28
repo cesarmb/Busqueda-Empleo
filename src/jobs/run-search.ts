@@ -182,16 +182,17 @@ async function runPortal(
   timer.abort();
   if (error === TIMEOUT_MESSAGE) stop.abort();
 
+  const finishedAt = deps.clock.now().toISOString();
   if (signal.aborted) {
-    update(id, { state: "failed", count, error: "Búsqueda cancelada" });
+    update(id, { state: "failed", count, error: "Búsqueda cancelada", finishedAt });
     return false;
   }
   if (error === null) {
-    update(id, { state: "ok", count });
+    update(id, { state: "ok", count, finishedAt });
     deps.health.record(id, true, null);
     return true;
   }
-  update(id, { state: "failed", count, error });
+  update(id, { state: "failed", count, error, finishedAt });
   if (!userSideFailure) deps.health.record(id, false, error);
   return false;
 }

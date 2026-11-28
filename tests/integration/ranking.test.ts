@@ -185,7 +185,7 @@ describe("ranking de punta a punta", () => {
     });
     const cookie = cookieFrom(sessions.create(userId).setCookie);
     const body = String((await router.handle(appRequest("GET", `/search/${job.id}`, { cookie }))).body);
-    assert.match(body, /<th>Ranking<\/th><th>Puntaje<\/th>/);
+    assert.match(body, /<th[^>]*>Ranking<\/th><th[^>]*>Puntaje<\/th>/);
     assert.match(body, /<th>Por qué<\/th>/);
     assert.ok(body.indexOf("Java 90") < body.indexOf("Java 50"));
     assert.ok(body.indexOf("Java 50") < body.indexOf("Java 10"));

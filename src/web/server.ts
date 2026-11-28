@@ -21,6 +21,7 @@ const MIME: Readonly<Record<string, string>> = {
   ".svg": "image/svg+xml",
   ".png": "image/png",
   ".ico": "image/x-icon",
+  ".woff2": "font/woff2",
 };
 
 class BodyTooLarge extends Error {}

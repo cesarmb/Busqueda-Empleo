@@ -11,6 +11,8 @@ export interface PortalProgress {
   readonly state: PortalState;
   readonly count: number;
   readonly error?: string;
+  /** Cuándo terminó el portal (ISO), para la consola de avance. */
+  readonly finishedAt?: string;
 }
 
 export type RankingStatus = "none" | "pending" | "done" | "failed";

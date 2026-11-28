@@ -21,10 +21,10 @@ describe("modelo del avance de búsqueda", () => {
     assert.equal(view.statusText, "En curso");
     assert.equal(view.done, false);
     assert.deepEqual(view.portals, [
-      { id: "occ", text: "falló: El portal bloqueó la consulta" },
-      { id: "computrabajo", text: "buscando… 7 encontradas" },
-      { id: "hireline", text: "en espera" },
-      { id: "michael_page", text: "listo, 3 vacantes" },
+      { id: "occ", text: "falló: El portal bloqueó la consulta", time: "" },
+      { id: "computrabajo", text: "buscando… 7 encontradas", time: "" },
+      { id: "hireline", text: "en espera", time: "" },
+      { id: "michael_page", text: "listo, 3 vacantes", time: "" },
     ]);
   });
 
@@ -43,6 +43,21 @@ describe("modelo del avance de búsqueda", () => {
     assert.deepEqual([more.showFirstResults, more.newResults], [false, 18]);
     const none = describeProgress({ status: "running", portals: [], rankingStatus: "none", results: 0 }, 0);
     assert.deepEqual([none.showFirstResults, none.newResults], [false, 0]);
+  });
+
+  it("da la hora de México (HH:MM:SS) en que terminó cada portal; vacía mientras sigue", () => {
+    const view = describeProgress({
+      status: "running",
+      portals: [
+        { id: "indeed", state: "ok", count: 27, finishedAt: "2026-11-28T02:03:20.751Z" },
+        { id: "linkedin", state: "running", count: 0 },
+      ],
+      rankingStatus: "none",
+    });
+    assert.deepEqual(
+      view.portals.map((x) => x.time),
+      ["20:03:20", ""],
+    );
   });
 
   it("ignora respuestas mal formadas sin romperse", () => {

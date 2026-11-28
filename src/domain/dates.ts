@@ -28,6 +28,17 @@ export function mexicoDateTime(at: Date): string {
   return `${get("year")}-${get("month")}-${get("day")} ${get("hour")}:${get("minute")}`;
 }
 
+/** Hora (HH:MM:SS) en hora de México, para la consola de avance. */
+export function mexicoClock(at: Date): string {
+  return new Intl.DateTimeFormat("en-GB", {
+    timeZone: MEXICO_TZ,
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
+  }).format(at);
+}
+
 function shift(today: string, days: number): string {
   return new Date(Date.parse(`${today}T12:00:00Z`) - days * DAY_MS).toISOString().slice(0, 10);
 }

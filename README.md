@@ -57,6 +57,23 @@ Genera la llave de cifrado con:
 node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))"
 ```
 
+## Fuentes
+
+El diseño usa **General Sans** (texto) y **JetBrains Mono** (datos), alojadas en el propio sitio porque la
+política de seguridad no permite cargarlas de fuera. No están en el repositorio: la licencia de General Sans
+(ITF Free Font License) permite alojarla en tu sitio pero no redistribuirla. Sin ellas el sitio funciona con
+la fuente del sistema. Para instalarlas en `public/fonts/`:
+
+1. General Sans: descarga el paquete de [Fontshare](https://www.fontshare.com/fonts/general-sans) y copia
+   `Fonts/WEB/fonts/GeneralSans-Variable.woff2` a `public/fonts/GeneralSans-Variable.woff2`.
+2. JetBrains Mono (OFL 1.1):
+
+   ```powershell
+   Invoke-WebRequest https://cdn.jsdelivr.net/npm/@fontsource-variable/jetbrains-mono@5.3.0/files/jetbrains-mono-latin-wght-normal.woff2 -OutFile public/fonts/JetBrainsMono-Variable-latin.woff2
+   ```
+
+La imagen de Docker las incluye si están en `public/fonts/` al construirla.
+
 ## Desarrollo
 
 ```powershell

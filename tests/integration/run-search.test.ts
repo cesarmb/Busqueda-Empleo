@@ -150,8 +150,10 @@ describe("orquestador de búsqueda", () => {
         id: "computrabajo",
         state: "ok",
         count: 1,
+        finishedAt: clock.now().toISOString(),
       },
     );
+    assert.equal(occ?.finishedAt, clock.now().toISOString(), "la consola muestra cuándo terminó cada portal");
     assert.equal(vacancies.count(job.id), 1);
     assert.deepEqual(
       healthRows().map((r) => [r.portal_id, r.ok]),

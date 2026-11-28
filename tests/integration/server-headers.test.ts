@@ -12,6 +12,7 @@ const CSP = "default-src 'self'; script-src 'self'; style-src 'self'; frame-ance
 async function listen(isProduction: boolean) {
   const publicDir = mkdtempSync(join(tmpdir(), "public-"));
   writeFileSync(join(publicDir, "app.css"), "body{}");
+  writeFileSync(join(publicDir, "fuente.woff2"), "wOF2");
   const router = createRouter({ resolveSession: () => null });
   router.get("/login", "public", () => ({
     status: 200,
@@ -68,6 +69,12 @@ describe("servidor HTTP y cabeceras de seguridad", () => {
     assert.match(css.headers.get("content-type") ?? "", /text\/css/);
     const outside = await fetch(`${dev.base}/static/..%2F..%2Fetc%2Fpasswd`);
     assert.equal(outside.status, 404);
+  });
+
+  it("sirve las fuentes alojadas en el sitio como font/woff2", async () => {
+    const font = await fetch(`${dev.base}/static/fuente.woff2`);
+    assert.equal(font.status, 200);
+    assert.equal(font.headers.get("content-type"), "font/woff2");
   });
 
   it("lee formularios y cookies", async () => {

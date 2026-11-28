@@ -15,7 +15,8 @@ const TERMINAL = new Set(["done", "done_with_failures", "cancelled", "failed"]);
 
 export interface ProgressView {
   readonly statusText: string;
-  readonly portals: readonly { readonly id: string; readonly text: string }[];
+  /** `time`: hora de México (HH:MM:SS) en que terminó el portal; vacía mientras sigue. */
+  readonly portals: readonly { readonly id: string; readonly text: string; readonly time: string }[];
   /** true cuando ya no hay nada que esperar (búsqueda terminada y ranking sin pendientes). */
   readonly done: boolean;
   /** true cuando la página no muestra nada aún y ya hay resultados guardados (SC-002). */
@@ -42,6 +43,20 @@ export function portalText(state: string, count: number, error?: string): string
   }
 }
 
+/** Misma hora que pinta el servidor (`mexicoClock`). */
+export function mexicoClock(iso: unknown): string {
+  if (typeof iso !== "string") return "";
+  const at = new Date(iso);
+  if (Number.isNaN(at.getTime())) return "";
+  return new Intl.DateTimeFormat("en-GB", {
+    timeZone: "America/Mexico_City",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
+  }).format(at);
+}
+
 function record(value: unknown): Record<string, unknown> {
   return typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {};
 }
@@ -61,6 +76,7 @@ export function describeProgress(payload: unknown, shown = 0): ProgressView {
         Number(p.count ?? 0),
         typeof p.error === "string" ? p.error : undefined,
       ),
+      time: mexicoClock(p.finishedAt),
     })),
     done: isTerminal(status) && data.rankingStatus !== "pending",
     showFirstResults: shown === 0 && results > 0,

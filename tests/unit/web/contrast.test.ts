@@ -41,11 +41,20 @@ describe("contraste de colores", () => {
       ["texto secundario sobre tarjeta", muted, surface],
       ["enlaces", accent, surface],
       ["texto de botones", "#ffffff", accent],
-      ["avisos", danger, "#fef3f2"],
+      ["avisos", danger, variable("danger-bg")],
+      ["texto atenuado sobre superficie 2", muted, variable("surface-2")],
+      ["éxito en la consola", variable("success"), surface],
       ["etiqueta de fallas", danger, surface],
     ];
     for (const [name, fg, back] of pairs) {
       assert.ok(contrast(fg, back) >= 4.5, `${name}: ${contrast(fg, back).toFixed(2)}:1`);
+    }
+  });
+
+  it("el borde de los campos de formulario se distingue (≥ 3:1, WCAG 1.4.11)", () => {
+    for (const back of [variable("bg"), variable("surface")]) {
+      const ratio = contrast(variable("field"), back);
+      assert.ok(ratio >= 3, `borde de campo: ${ratio.toFixed(2)}:1`);
     }
   });
 

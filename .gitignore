@@ -15,3 +15,7 @@ Thumbs.db
 
 # Credenciales descargadas de Google Cloud: nunca se versionan.
 client_secret_*.json
+
+# Fuentes alojadas en el sitio: la licencia de General Sans (ITF FFL) permite alojarla pero no
+# redistribuirla, así que no se versionan. Cómo obtenerlas: README, "Fuentes".
+public/fonts/*.woff2

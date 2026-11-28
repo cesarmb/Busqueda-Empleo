@@ -22,12 +22,14 @@ function fakePage(shownResults = "0") {
   const newResultsText = element();
   const occState = element();
   const ctState = element();
+  const occTime = element();
   const status = element();
   const container = element(
     { progressUrl: "/search/s1/progress", shownResults },
     {
       '[data-portal="occ"] .state': occState,
       '[data-portal="computrabajo"] .state': ctState,
+      '[data-portal="occ"] .time': occTime,
     },
   );
   const document: MinimalDocument = {
@@ -42,7 +44,7 @@ function fakePage(shownResults = "0") {
               ? newResultsText
               : null,
   };
-  return { document, occState, ctState, status, newResults, newResultsText };
+  return { document, occState, ctState, occTime, status, newResults, newResultsText };
 }
 
 function scheduler() {
@@ -70,7 +72,13 @@ describe("envoltura del avance de búsqueda", () => {
           json: async () => ({
             status: "running",
             portals: [
-              { id: "occ", state: "failed", count: 0, error: "Bloqueado" },
+              {
+                id: "occ",
+                state: "failed",
+                count: 0,
+                error: "Bloqueado",
+                finishedAt: "2026-11-28T02:03:37.458Z",
+              },
               { id: "computrabajo", state: "running", count: 4 },
             ],
             rankingStatus: "none",
@@ -80,6 +88,7 @@ describe("envoltura del avance de búsqueda", () => {
       setTimeout: timer.setTimeout,
       reload: () => assert.fail("no debe recargar todavía"),
     });
+    const timeAfter = () => page.occTime.textContent;
     assert.equal(started, true);
     assert.deepEqual(
       timer.timers.map((t) => t.ms),
@@ -91,6 +100,7 @@ describe("envoltura del avance de búsqueda", () => {
     assert.equal(page.status.textContent, "En curso");
     assert.equal(page.occState.textContent, "falló: Bloqueado");
     assert.equal(page.ctState.textContent, "buscando… 4 encontradas");
+    assert.equal(timeAfter(), "20:03:37", "la consola muestra la hora de México en que terminó");
     assert.deepEqual(
       timer.timers.map((t) => t.ms),
       [3_000],

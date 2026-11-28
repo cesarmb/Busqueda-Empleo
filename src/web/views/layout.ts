@@ -53,6 +53,7 @@ export function page(
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
   <title>${title} · Búsqueda de empleo</title>
+  <link rel="preload" href="/static/fonts/GeneralSans-Variable.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/static/css/app.css">
   ${(options.scripts ?? []).map((src) => html`<script type="module" src="${src}"></script>`)}
 </head>
