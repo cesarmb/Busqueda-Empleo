@@ -21,6 +21,14 @@ describe("configuración de Fly.io", () => {
     assert.match(FLY, /DATABASE_PATH\s*=\s*"\/data\/job-search\.sqlite"/);
   });
 
+  it("lo que no es secreto va en fly.toml; las llaves y el correo del administrador, en los secretos de Fly", () => {
+    assert.match(FLY, /PUBLIC_BASE_URL\s*=\s*"https:\/\/busqueda-empleo\.fly\.dev"/);
+    assert.match(FLY, /GEMINI_RANKING_MODEL\s*=\s*"[^"]+"/);
+    assert.match(FLY, /OPENAI_RANKING_MODEL\s*=\s*"[^"]+"/);
+    for (const secret of ["GOOGLE_CLIENT_SECRET", "DATA_ENCRYPTION_KEY", "SEED_ADMIN_EMAIL", "BACKUP_PASSPHRASE"])
+      assert.doesNotMatch(FLY, new RegExp(`^\\s*${secret}\\s*=`, "m"), secret);
+  });
+
   it("solo HTTPS y una prueba de salud que llega como HTTPS", () => {
     assert.match(FLY, /internal_port\s*=\s*3000/);
     assert.match(FLY, /force_https\s*=\s*true/);

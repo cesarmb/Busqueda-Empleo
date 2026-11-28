@@ -11,6 +11,11 @@ primary_region = "dfw"
   NODE_ENV = "production"
   PORT = "3000"
   DATABASE_PATH = "/data/job-search.sqlite"
+  PUBLIC_BASE_URL = "https://busqueda-empleo.fly.dev"
+  GEMINI_RANKING_MODEL = "gemini-3.8-flash"
+  OPENAI_RANKING_MODEL = "gpt-5"
+  # GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, DATA_ENCRYPTION_KEY, SEED_ADMIN_EMAIL y BACKUP_PASSPHRASE
+  # van como secretos de Fly: deploy/fly-secrets.ps1 los carga sin mostrarlos.
 
 [mounts]
   source = "portal_data"
