@@ -38,8 +38,10 @@ const BUSY_RETRY_DELAYS_MS: readonly number[] = [5_000, 15_000];
 /**
  * Tiempo máximo de una llamada al proveedor. Sin él, una petición que el proveedor deja abierta (visto con
  * Gemini saturado) espera minutos y el ranking sigue "en proceso". Al vencer, cuenta como "no disponible".
+ * Gemini tarda más de 2 minutos en un lote de 50 (visto en Fly.io), y Node no espera más de 5 minutos a
+ * que empiece la respuesta: por eso 4 min 40 s.
  */
-const CALL_TIMEOUT_MS = 120_000;
+export const CALL_TIMEOUT_MS = 280_000;
 
 export interface RankDeps {
   readonly searches: SearchesRepo;

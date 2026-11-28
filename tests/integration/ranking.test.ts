@@ -4,7 +4,7 @@ import { createCipher } from "../../src/adapters/crypto.js";
 import type { PortalAdapter } from "../../src/adapters/portals/types.js";
 import type { SearchFilters } from "../../src/domain/filters.js";
 import type { RankingOutcome, RankingProvider, RankingRequest } from "../../src/domain/ranking-provider.js";
-import { type RankDeps, rankSearch } from "../../src/jobs/rank-search.js";
+import { CALL_TIMEOUT_MS, type RankDeps, rankSearch } from "../../src/jobs/rank-search.js";
 import { runSearch } from "../../src/jobs/run-search.js";
 import type { Database } from "../../src/storage/db.js";
 import { createConnectionsRepo } from "../../src/storage/repositories/connections.js";
@@ -300,6 +300,12 @@ describe("ranking de punta a punta", () => {
     assert.equal(w.searches.get(job.id)?.rankingStatus, "done", "el segundo intento sale bien");
     assert.equal(calls.length, 2);
     assert.deepEqual(w.rankClock.sleeps, [5_000]);
+  });
+
+  it("el límite por llamada da tiempo a Gemini y queda bajo los 5 minutos que Node espera la respuesta", () => {
+    // Visto en Fly.io: Gemini tardó más de 2 minutos en un lote de 50 y un límite de 2 minutos lo cortaba siempre.
+    assert.ok(CALL_TIMEOUT_MS >= 4 * 60_000, `${CALL_TIMEOUT_MS}`);
+    assert.ok(CALL_TIMEOUT_MS < 5 * 60_000, `${CALL_TIMEOUT_MS}`);
   });
 
   it("una llamada que el proveedor deja colgada se corta por tiempo y se reintenta", async () => {
