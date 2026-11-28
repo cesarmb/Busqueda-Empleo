@@ -6,6 +6,7 @@ import type { ConnectionsRepo, ConnectionTool } from "../../storage/repositories
 import type { OAuthStatesRepo } from "../../storage/repositories/oauth-states.js";
 import { type AppResponse, type AuthedRouteContext, type Router, redirect } from "../router.js";
 import { CONNECT_MESSAGES, connectPage } from "../views/connect.js";
+import { guideFor, guidePage } from "../views/guides.js";
 import { htmlResponse } from "./auth.js";
 
 export interface SheetsAuth {
@@ -38,6 +39,12 @@ export function registerConnectRoutes(
   router.get("/connect", "connect", (ctx) => {
     const code = ctx.req.url.searchParams.get("e");
     return render(ctx, 200, code === null ? undefined : CONNECT_MESSAGES[code]);
+  });
+
+  router.get("/connect/guide/:tool", "connect", (ctx) => {
+    const guide = guideFor(ctx.params.tool ?? "");
+    if (guide === undefined) return htmlResponse(404, "<p>No hay una guía para esa herramienta.</p>");
+    return htmlResponse(200, guidePage(ctx.session, guide));
   });
 
   router.get("/connect/google/start", "connect", (ctx) => {

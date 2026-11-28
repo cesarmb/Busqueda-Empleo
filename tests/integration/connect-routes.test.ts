@@ -175,4 +175,62 @@ describe("Conectar", () => {
     assert.match(body, /Apify[\s\S]*?Caducada/);
     assert.match(body, /Reconectar/);
   });
+
+  it("junto a Conectar/Desconectar hay una guía para cada herramienta con llave; Google Sheets no la necesita", async () => {
+    const body = await setup().page();
+    const count = (text: string) => body.split(text).length - 1;
+    for (const [slug, name] of [
+      ["apify", "Apify"],
+      ["anthropic", "Claude (Anthropic)"],
+      ["openai", "ChatGPT (OpenAI)"],
+      ["gemini", "Gemini (Google)"],
+    ]) {
+      assert.equal(
+        count(
+          `<a class="button secondary" href="/connect/guide/${slug}" target="_blank" rel="noopener">Ver guía<span class="visually-hidden"> de ${name} (se abre en otra pestaña)</span></a>`,
+        ),
+        1,
+        slug,
+      );
+    }
+    assert.equal(count("Ver guía"), 4);
+    assert.equal(count("/connect/guide/google"), 0);
+  });
+
+  it("cada guía explica los pasos con los enlaces oficiales y el costo", async () => {
+    const w = setup();
+    const expected: Record<string, string[]> = {
+      apify: ["https://console.apify.com/settings/integrations", "Create a new token", "US$5"],
+      anthropic: [
+        "https://platform.claude.com/settings/keys",
+        "https://platform.claude.com/settings/billing",
+        "Create key",
+        "Buy credits",
+        "sk-ant-",
+      ],
+      openai: ["https://platform.openai.com/api-keys", "https://platform.openai.com/account/billing", "US$5"],
+      gemini: ["https://aistudio.google.com/api-keys", "Create API key", "Set up billing"],
+    };
+    for (const [slug, texts] of Object.entries(expected)) {
+      const res = await w.router.handle(appRequest("GET", `/connect/guide/${slug}`, w.who));
+      assert.equal(res.status, 200, slug);
+      const body = String(res.body);
+      for (const text of texts) assert.ok(body.includes(text), `${slug}: ${text}`);
+      assert.ok(body.includes('<ol class="guide-steps">'), slug);
+      assert.ok(body.includes('href="/connect"'), `${slug}: vuelve a Conectar`);
+      // Los enlaces externos abren aparte y no mandan la página de origen.
+      const external = body.match(/<a [^>]*href="https:[^"]*"[^>]*>/g) ?? [];
+      assert.ok(external.length >= 2, `${slug}: enlaces oficiales`);
+      for (const link of external)
+        assert.ok(link.includes('target="_blank" rel="noopener noreferrer"'), link);
+    }
+  });
+
+  it("una guía que no existe responde 404", async () => {
+    const w = setup();
+    for (const slug of ["google_sheets", "otra"]) {
+      const res = await w.router.handle(appRequest("GET", `/connect/guide/${slug}`, w.who));
+      assert.equal(res.status, 404, slug);
+    }
+  });
 });

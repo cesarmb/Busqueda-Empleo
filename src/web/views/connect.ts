@@ -54,6 +54,13 @@ function connectControl(
   </form>`;
 }
 
+/** Guía para sacar la llave; Google Sheets no la necesita porque se conecta iniciando sesión con Google. */
+function guideLink(entry: (typeof TOOLS)[number]): SafeHtml {
+  if (entry.tool === "google_sheets") return html``;
+  const slug = entry.tool.replace(/^ai_/, "");
+  return html`<a class="button secondary" href="/connect/guide/${slug}" target="_blank" rel="noopener">Ver guía<span class="visually-hidden"> de ${entry.name} (se abre en otra pestaña)</span></a>`;
+}
+
 function toolCard(
   session: SessionContext,
   entry: (typeof TOOLS)[number],
@@ -63,6 +70,7 @@ function toolCard(
     <div><strong>${entry.name}</strong> <span class="tag ${info?.status === "expired" ? "warn" : ""}">${statusText(info)}</span>
       <p>${entry.purpose}</p></div>
     ${connectControl(session, entry.tool, info)}
+    ${guideLink(entry)}
     ${
       info === undefined
         ? ""

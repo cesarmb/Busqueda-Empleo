@@ -148,6 +148,7 @@ main:focus {
 }
 
 .content button.secondary,
+.button.secondary,
 .export-bar form button {
   color: var(--text);
   background: transparent;
@@ -155,7 +156,9 @@ main:focus {
 }
 
 .content button.secondary:hover,
+.button.secondary:hover,
 .export-bar form button:hover {
+  color: var(--text);
   background: var(--surface-2);
 }
 
@@ -657,6 +660,148 @@ main:focus {
 .portal .alert {
   flex-basis: 100%;
   margin: 0;
+}
+
+/* ---------- Guías de Conectar ---------- */
+
+.guide {
+  max-width: 44rem;
+}
+
+.guide-lead {
+  font-size: var(--text-lg);
+  color: var(--muted);
+}
+
+.guide h2 {
+  margin-top: var(--space-12);
+}
+
+/* Lo que hay que saber antes: regla de acento a la izquierda, sin caja. */
+.guide-cost {
+  padding-left: var(--space-4);
+  border-left: 2px solid var(--accent);
+}
+
+.guide-cost h2 {
+  margin-top: var(--space-8);
+  font-size: var(--text-sm);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+/* Pasos con el número grande en mono, como el puntaje de los resultados. */
+.guide-steps {
+  list-style: none;
+  counter-reset: paso;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--text);
+}
+
+.guide-steps > li {
+  counter-increment: paso;
+  display: grid;
+  grid-template-columns: 3rem minmax(0, 1fr);
+  column-gap: var(--space-4);
+  padding: var(--space-6) 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.guide-steps > li::before {
+  content: counter(paso, decimal-leading-zero);
+  grid-row: span 2;
+  font-family: var(--font-mono);
+  font-size: var(--text-2xl);
+  font-weight: 500;
+  line-height: 1;
+  color: var(--accent);
+}
+
+.guide-steps p {
+  margin: 0;
+}
+
+/* Dibujo de la pantalla: contorno de una ventana con la dirección y el botón a presionar. */
+.screen {
+  margin: var(--space-4) 0 0;
+}
+
+.screen-window {
+  max-width: 30rem;
+  background: var(--surface);
+  border: 1px solid var(--text);
+  border-radius: var(--radius);
+}
+
+.screen-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-2);
+}
+
+.screen-dots {
+  width: 2.25rem;
+  height: 0.5rem;
+  background: radial-gradient(circle, var(--field) 0.25rem, transparent 0.27rem) 0 0 / 0.75rem 0.5rem repeat-x;
+}
+
+.screen-url {
+  flex: 1;
+  padding: var(--space-1) var(--space-2);
+  overflow: hidden;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.screen-body {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-4);
+  padding: var(--space-6) var(--space-4);
+}
+
+.screen-path {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+
+.screen-button {
+  padding: var(--space-2) var(--space-4);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--accent-contrast);
+  background: var(--accent);
+  border-radius: var(--radius);
+  outline: 2px dashed var(--accent);
+  outline-offset: 4px;
+}
+
+.screen figcaption {
+  margin-top: var(--space-2);
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
+
+.guide-troubles dt {
+  margin-top: var(--space-4);
+  font-weight: 600;
+}
+
+.guide-troubles dd {
+  margin: var(--space-1) 0 0;
+  color: var(--muted);
 }
 
 /* ---------- Administrar ---------- */
