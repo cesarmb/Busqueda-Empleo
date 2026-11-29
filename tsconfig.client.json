@@ -5,9 +5,9 @@
     "moduleResolution": "Bundler",
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "types": [],
-    "rootDir": "src/client",
+    "rootDir": "src",
     "outDir": "public/js",
     "sourceMap": false
   },
-  "include": ["src/client/**/*.ts"]
+  "include": ["src/client/**/*.ts", "src/shared/**/*.ts"]
 }

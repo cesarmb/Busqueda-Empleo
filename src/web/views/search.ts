@@ -32,7 +32,7 @@ const STATUS_LABELS: Readonly<Record<SearchStatus, string>> = {
 
 const MODALITY_LABELS = { onsite: "Presencial", hybrid: "Híbrido", remote: "Remoto" } as const;
 
-const PROGRESS_SCRIPT = "/static/js/search-progress.js";
+const PROGRESS_SCRIPT = "/static/js/client/search-progress.js";
 
 export interface FormValues {
   readonly topics: string;

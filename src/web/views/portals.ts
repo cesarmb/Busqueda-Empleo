@@ -60,6 +60,6 @@ export function portalsPage(session: SessionContext, rows: readonly PortalRow[],
       <ul class="portals">${rows.map(portalItem)}</ul>
       <button type="submit">Guardar</button>
     </form>`,
-    { current: "portals", scripts: ["/static/js/portal-toggles.js"] },
+    { current: "portals", scripts: ["/static/js/client/portal-toggles.js"] },
   );
 }

@@ -26,10 +26,10 @@ Monolito de la 001: `src/` y `tests/` en la raíz de `job-search/`. Código comp
 
 **Purpose**: preparar la compilación del código compartido y la cobertura.
 
-- [ ] T001 Escribir una prueba que falle en tests/unit/client/script-paths.test.ts que exija que los scripts del navegador se sirvan desde `/static/js/client/` y que exista la salida `public/js/shared/`
-- [ ] T002 Cambiar tsconfig.client.json a `rootDir: "src"` e `include` de `src/client/**` y `src/shared/**`; actualizar `PROGRESS_SCRIPT` en src/web/views/search.ts y el script de portales en src/web/views/portals.ts a `/static/js/client/…`
-- [ ] T003 [P] Incluir `src/shared/**` en tsconfig.json y tsconfig.test.json, y `build-test/src/shared/**` en la cobertura de `test:coverage` en package.json
-- [ ] T004 [P] Crear las carpetas src/shared/humanizer/, src/domain/studio/markdown/, tests/unit/shared/humanizer/, tests/unit/domain/studio/, tests/acceptance/ y tests/fixtures/humanizer/{es,en}/{human,ai}/
+- [X] T001 Escribir una prueba que falle en tests/unit/client/script-paths.test.ts que exija que los scripts del navegador se sirvan desde `/static/js/client/` y que exista la salida `public/js/shared/`
+- [X] T002 Cambiar tsconfig.client.json a `rootDir: "src"` e `include` de `src/client/**` y `src/shared/**`; actualizar `PROGRESS_SCRIPT` en src/web/views/search.ts y el script de portales en src/web/views/portals.ts a `/static/js/client/…`
+- [X] T003 [P] Incluir `src/shared/**` en tsconfig.json y tsconfig.test.json, y `build-test/src/shared/**` en la cobertura de `test:coverage` en package.json
+- [X] T004 [P] Crear las carpetas src/shared/humanizer/, src/domain/studio/markdown/, tests/unit/shared/humanizer/, tests/unit/domain/studio/, tests/acceptance/ y tests/fixtures/humanizer/{es,en}/{human,ai}/
 
 ---
 
