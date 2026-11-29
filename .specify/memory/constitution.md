@@ -1,22 +1,3 @@
-<!--
-Sync Impact Report
-- Version change: (plantilla sin versión) → 1.0.0
-- Principios definidos (antes eran marcadores de plantilla):
-  - [PRINCIPLE_1_NAME] → I. TDD obligatorio (NO NEGOCIABLE)
-  - [PRINCIPLE_2_NAME] → II. TypeScript estricto
-  - [PRINCIPLE_3_NAME] → III. Cero frameworks pesados
-  - [PRINCIPLE_4_NAME] → IV. Código limpio
-  - [PRINCIPLE_5_NAME] → V. Simplicidad primero
-- Secciones agregadas: Restricciones técnicas; Flujo de desarrollo y puertas de calidad
-- Secciones eliminadas: ninguna
-- Plantillas dependientes (no modificadas por este comando; leen la constitución al usarse):
-  - .specify/templates/plan-template.md — su "Constitution Check" debe verificar los principios I–V
-  - .specify/templates/tasks-template.md — las tareas de prueba van antes de las de implementación
-  - .specify/templates/spec-template.md — sin cambios requeridos
-- TODOs diferidos: ninguno
-- Nota: este informe es material temporal de revisión; elimínalo antes de confirmar el archivo.
--->
-
 # Job Search Constitution
 
 ## Core Principles
@@ -98,6 +79,14 @@ sostenibles.
 - Secretos y credenciales MUST venir de variables de entorno o del gestor del sistema; nunca en el
   código ni en el repositorio.
 - Las dependencias se fijan a versiones exactas con archivo de bloqueo versionado.
+- Contenido y código de terceros (fórmulas, reglas, listas de palabras, scripts, textos) solo se
+  reutilizan si su licencia es compatible con el proyecto y MUST llevar atribución a su autor y
+  licencia junto al material reutilizado. Si no tiene licencia, no se copia: se reescribe con
+  criterios propios.
+- Toda acción visible para terceros (publicar, comentar, reaccionar, enviar un mensaje) o que
+  genere un costo (saldo de un proveedor de IA, créditos de Apify u otro servicio de pago) MUST
+  requerir la aprobación explícita del usuario para esa acción concreta, y MUST tener una prueba
+  que demuestre que sin esa aprobación la acción no ocurre.
 
 ## Flujo de desarrollo y puertas de calidad
 
@@ -108,6 +97,9 @@ sostenibles.
   sin advertencias, suite de pruebas completa en verde y cobertura mínima cumplida.
 - La revisión de cada cambio MUST confirmar que hubo una prueba en rojo antes del código, que no
   se agregaron dependencias sin justificar y que no se introdujo `any`.
+- Si el cambio reutiliza material de terceros, la revisión MUST confirmar su licencia y su
+  atribución; si agrega una acción hacia afuera o con costo, MUST confirmar la prueba de que sin
+  aprobación no ocurre.
 - Los commits son pequeños y cada uno deja el proyecto compilando y con pruebas en verde.
 
 ## Governance
@@ -122,4 +114,4 @@ sostenibles.
   después; cualquier excepción se registra con su justificación en la tabla de complejidad.
 - El cumplimiento se revisa en cada revisión de código y al cerrar cada funcionalidad.
 
-**Version**: 1.0.0 | **Ratified**: 2026-11-26 | **Last Amended**: 2026-11-26
+**Version**: 1.1.0 | **Ratified**: 2026-11-26 | **Last Amended**: 2026-11-29
