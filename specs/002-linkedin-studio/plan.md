@@ -30,7 +30,8 @@ por `fetch`); el resto es nativo (`node:http`, `node:crypto`, `node:sqlite`, `no
 verificación de datos inventados y el Markdown de ida y vuelta; pruebas de integración de rutas con servidor real,
 `StudioWriter` falso que cuenta llamadas y base en memoria; una prueba de aceptación con el corpus de 20 textos
 (SC-002); pruebas de DOM con documento falso para las mejoras del navegador. Cobertura ≥ 90 % en `src/domain` y
-`src/shared`.
+`src/shared`. La velocidad (SC-001) se mide fuera de la suite con `npm run bench`; la suite no usa el reloj real
+(principio I).
 
 **Target Platform**: el mismo despliegue (Fly.io, una máquina de 512 MB con volumen); navegadores de escritorio y
 móviles actuales.
@@ -62,7 +63,7 @@ Constitución **1.1.0**.
 | V. Simplicidad primero | Solo las fases 1 a 3. `StudioWriter` tiene tres implementaciones reales; sin arrastrar y soltar, sin tiempo real del servidor. | Pasa |
 | Restricciones técnicas | Node LTS, ES modules, `node:test`, cobertura ≥ 90 %, secretos en variables de entorno, versiones exactas. | Pasa |
 | Terceros (1.1.0) | 20 fórmulas de `linkedin-marketing` (MIT) adaptadas con atribución y su licencia citada; detector, léxicos, fórmula F21 y ejemplos escritos con criterio propio; nada del paquete `li-*` (sin licencia). | Pasa |
-| Acciones con costo o hacia afuera (1.1.0) | Solo `POST /linkedin/entrevista` y `POST /linkedin/borradores/:id/generar` gastan saldo; cada una tiene prueba de que no llama sin la acción ni sin consentimiento. No hay acción de publicar. | Pasa |
+| Acciones con costo o hacia afuera (1.1.0) | Solo `POST /linkedin/interview` y `POST /linkedin/drafts/:id/generate` gastan saldo; cada una tiene prueba de que no llama sin la acción ni sin consentimiento. No hay acción de publicar. | Pasa |
 
 **Re-check post-diseño (Fase 1)**: data-model, contratos y quickstart no agregan dependencias ni procesos. Hay dos
 cambios de estructura, sin violaciones:

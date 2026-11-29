@@ -54,6 +54,8 @@ resaltados; limpiar lo mecánico, corregir hasta llegar a 70 o más y copiar el 
    marcado "aprobado con excepción" con su nota y su motivo; sin motivo, no se aprueba.
 7. **Given** un borrador con 70 o más y ningún indicador debajo de 55, **When** lo aprueba, **Then** queda aprobado y
    puede copiarlo con un clic, sin que el sitio lo publique en ningún lado.
+8. **Given** un borrador aprobado, **When** la persona edita su texto, **Then** vuelve a Calidad, pierde la aprobación
+   y debe aprobarse otra vez.
 
 ---
 

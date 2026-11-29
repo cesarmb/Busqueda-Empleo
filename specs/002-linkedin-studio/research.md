@@ -99,7 +99,7 @@ puntos "NEEDS CLARIFICATION": las dudas de producto se resolvieron en `/speckit-
 ## R9. Interfaz
 
 - **Decisión**: una ruta `GET /linkedin` que entrega la pantalla completa renderizada en el servidor (las 5 fases, la
-  fase activa por `?fase=` y el tablero), con formularios que funcionan sin JavaScript. Mejoras en el navegador, con el
+  fase activa por `?phase=` y el tablero), con formularios que funcionan sin JavaScript. Mejoras en el navegador, con el
   patrón ya probado de módulos `src/client/*-model.ts` (puro) + envoltura con DOM inyectado:
   - **Calificación en vivo**: `textarea` con una capa de resaltado detrás (mismo tipo de letra y medidas) que pinta las
     marcas; se recalcula al escribir con un retraso de 150 ms.
