@@ -1,10 +1,14 @@
 // Estudio de LinkedIn (002): la pantalla y el consentimiento propio del estudio (FR-001 a FR-003, FR-015a, FR-015b).
 // Cada historia agrega aquí sus rutas. Ninguna ruta publica nada; solo las marcadas en el contrato llaman a la IA.
+
+import { mexicoToday } from "../../domain/dates.js";
 import type { Clock } from "../../domain/ports.js";
 import type { AiProvider } from "../../domain/ranking-provider.js";
+import { syncPlanCards } from "../../domain/studio/board.js";
 import { formulaById } from "../../domain/studio/hook-formulas.js";
+import { exportPlanMd, importPlanMd } from "../../domain/studio/markdown/plan-md.js";
 import { studioErrorMessage } from "../../domain/studio/messages.js";
-import type { Draft, DraftPatch, StudioLanguage } from "../../domain/studio/types.js";
+import type { Draft, DraftPatch, StudioLanguage, WeekPlan } from "../../domain/studio/types.js";
 import { findUnsupported } from "../../domain/studio/unsupported-facts.js";
 import { isWeekStart, weekOf } from "../../domain/studio/week.js";
 import { MAX_STORIES, type StudioWriter } from "../../domain/studio/writer-port.js";
@@ -25,9 +29,12 @@ import {
   parseReason,
   parseText,
 } from "../../validation/studio-forms.js";
+import { parsePlanForm } from "../../validation/studio-plan.js";
+import { parseMultipart } from "../multipart.js";
 import type { AppResponse, AuthedRouteContext, Router } from "../router.js";
 import { STUDIO_PHASES, type StudioPhase, studioPage } from "../views/linkedin.js";
 import { createPhase } from "../views/linkedin-create.js";
+import { strategyPhase } from "../views/linkedin-plan.js";
 import { QUALITY_SCRIPT, qualityPhase } from "../views/linkedin-quality.js";
 import { STUDIO_CONSENT_TEXTS } from "../views/studio-consent-texts.js";
 import { htmlResponse } from "./auth.js";
@@ -44,6 +51,9 @@ export interface StudioDeps {
   /** La IA del estudio por proveedor (los mismos adaptadores del ranking). */
   readonly writers: ReadonlyMap<AiProvider, StudioWriter>;
 }
+
+/** Un plan.md cabe de sobra en 100 KB. */
+const MAX_PLAN_BYTES = 100 * 1024;
 
 const notFound = (): AppResponse => htmlResponse(404, "<p>No encontramos ese borrador.</p>");
 
@@ -117,7 +127,7 @@ export function registerLinkedinRoutes(router: Router, deps: StudioDeps): void {
         ? qualityPhase(ctx.session, draft)
         : phase === "create"
           ? createPhase(ctx.session, draft, { canGenerate: provider !== null && consented })
-          : undefined;
+          : strategyPhase(ctx.session, week, deps.weeks.get(userId, week));
     return htmlResponse(
       status,
       studioPage({
@@ -126,10 +136,11 @@ export function registerLinkedinRoutes(router: Router, deps: StudioDeps): void {
         week,
         plan: deps.weeks.get(userId, week),
         drafts: deps.drafts.listForWeek(userId, week),
+        today: mexicoToday(deps.clock.now()),
         provider,
-        consented: provider !== null && deps.consents.active(userId, provider, "studio") !== undefined,
+        consented,
         ...(message === undefined ? {} : { message }),
-        ...(phaseContent === undefined ? {} : { phaseContent }),
+        phaseContent,
         ...(phase === "quality" ? { scripts: [QUALITY_SCRIPT] } : {}),
       }),
     );
@@ -287,6 +298,8 @@ export function registerLinkedinRoutes(router: Router, deps: StudioDeps): void {
     deps.drafts.update(draft.userId, draft.id, {
       ...(formulaRaw === null ? {} : { formulaId: formula?.id ?? null }),
       ...(language === undefined ? {} : { language }),
+      // Escribir sobre una tarjeta del plan la pasa a Borrador.
+      ...(draft.status === "plan" && text.trim() !== "" ? { status: "draft" as const } : {}),
       content: { ...draft.content, idea: idea.value, text, chosenHook },
     });
     return deps.drafts.get(draft.userId, draft.id) ?? draft;
@@ -434,5 +447,66 @@ export function registerLinkedinRoutes(router: Router, deps: StudioDeps): void {
     const { patch } = scored(created.content.text, created.language);
     deps.drafts.update(created.userId, created.id, { ...patch, status: "quality" });
     return openDraft({ ...created, status: "quality" });
+  });
+  // ---------- Fase 1: Estrategia, plan semanal (historia 3). Nada de esto llama a la IA ni publica. ----------
+
+  /** Guarda el plan de la semana y crea, actualiza o quita las tarjetas que salen de él (FR-012). */
+  const savePlan = (userId: string, week: string, plan: WeekPlan): void => {
+    deps.weeks.save(userId, week, plan);
+    const sync = syncPlanCards(plan, deps.drafts.listForWeek(userId, week), week);
+    for (const input of sync.create) deps.drafts.create(userId, input);
+    for (const { id, patch } of sync.update) deps.drafts.update(userId, id, patch);
+    for (const id of sync.remove) deps.drafts.remove(userId, id);
+  };
+
+  router.post("/linkedin/plan", "linkedin", (ctx) => {
+    const week = ctx.req.form.get("week") ?? "";
+    if (!isWeekStart(week)) return render(ctx, 422, "La semana debe empezar en lunes.");
+    const plan = parsePlanForm(ctx.req.form);
+    if (!plan.ok) return render(ctx, 422, plan.message);
+    savePlan(ctx.session.user.id, week, plan.value);
+    return { status: 303, headers: { location: `/linkedin?phase=strategy&week=${week}` }, body: "" };
+  });
+
+  router.get("/linkedin/plan.md", "linkedin", (ctx) => {
+    const week = ctx.req.url.searchParams.get("week") ?? "";
+    const plan = isWeekStart(week) ? deps.weeks.get(ctx.session.user.id, week) : undefined;
+    if (plan === undefined) return htmlResponse(404, "<p>Esa semana todavía no tiene plan.</p>");
+    return {
+      status: 200,
+      headers: {
+        "content-type": "text/markdown; charset=utf-8",
+        "content-disposition": `attachment; filename="plan-${week}.md"`,
+        "cache-control": "no-store",
+      },
+      body: exportPlanMd(week, plan),
+    };
+  });
+
+  router.post("/linkedin/plan/import", "linkedin", (ctx) => {
+    const form = parseMultipart(ctx.req.rawBody, ctx.req.headers.get("content-type") ?? "");
+    const week = form?.fields.get("week") ?? ctx.req.form.get("week") ?? "";
+    if (!isWeekStart(week)) return render(ctx, 422, "La semana debe empezar en lunes.");
+    const file = form?.files.get("file");
+    if (file === undefined || file.data.byteLength === 0)
+      return render(ctx, 422, "Elige un archivo plan.md.");
+    if (file.data.byteLength > MAX_PLAN_BYTES)
+      return render(ctx, 413, "El plan.md no puede pasar de 100 KB.");
+    const imported = importPlanMd(new TextDecoder().decode(file.data));
+    savePlan(ctx.session.user.id, week, imported.plan);
+    const posts = imported.plan.days.filter((d) => d.mode === "post").length;
+    const skipped = imported.ignored.length;
+    const ignored =
+      skipped === 0
+        ? ""
+        : ` No reconocimos ${skipped === 1 ? "1 línea" : `${skipped} líneas`}: ${imported.ignored.slice(0, 3).join(" · ")}${skipped > 3 ? " …" : ""}`;
+    const url = new URL(ctx.req.url);
+    url.searchParams.set("phase", "strategy");
+    url.searchParams.set("week", week);
+    return render(
+      { ...ctx, req: { ...ctx.req, url } },
+      200,
+      `Plan importado: ${posts} ${posts === 1 ? "día" : "días"} con post y ${imported.plan.accounts.length} cuentas.${ignored}`,
+    );
   });
 }

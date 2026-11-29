@@ -1,11 +1,13 @@
 // Pantalla del estudio de LinkedIn (002, FR-002 a FR-004): las 5 fases como pasos, la fase activa y el tablero de
 // la semana. Comunidad y Métricas llegan en otra entrega.
 import { AI_PROVIDER_NAMES, type AiProvider } from "../../domain/ranking-provider.js";
-import type { Draft, DraftStatus, WeekPlan } from "../../domain/studio/types.js";
+import { BOARD_COLUMNS, isOverdue } from "../../domain/studio/board.js";
+import type { Draft, WeekPlan } from "../../domain/studio/types.js";
 import { shiftWeek, weekEnd } from "../../domain/studio/week.js";
 import type { SessionContext } from "../router.js";
 import { html, type SafeHtml } from "./html.js";
 import { page } from "./layout.js";
+import { DAY_LABELS } from "./linkedin-plan.js";
 import { STUDIO_CONSENT_TEXTS } from "./studio-consent-texts.js";
 
 export type StudioPhase = "strategy" | "create" | "quality";
@@ -18,15 +20,6 @@ const PHASE_NAMES: Readonly<Record<StudioPhase, string>> = {
   quality: "Calidad",
 };
 
-const COLUMNS: readonly { readonly status: DraftStatus; readonly name: string }[] = [
-  { status: "plan", name: "Plan" },
-  { status: "draft", name: "Borrador" },
-  { status: "quality", name: "Calidad" },
-  { status: "approved", name: "Aprobado" },
-  { status: "published", name: "Publicado" },
-  { status: "measured", name: "Medido" },
-];
-
 export interface StudioPageInput {
   readonly session: SessionContext;
   readonly phase: StudioPhase;
@@ -36,6 +29,8 @@ export interface StudioPageInput {
   /** Proveedor de IA preferido en Conectar; null si no hay. */
   readonly provider: AiProvider | null;
   readonly consented: boolean;
+  /** Hoy en hora de México (AAAA-MM-DD), para marcar las tarjetas atrasadas. */
+  readonly today: string;
   /** Contenido de la fase activa (cada historia aporta el suyo). */
   readonly phaseContent?: SafeHtml;
   readonly message?: string;
@@ -95,11 +90,14 @@ export function studioConsent(input: StudioPageInput): SafeHtml {
 function card(draft: Draft, input: StudioPageInput): SafeHtml {
   const title = draft.content.idea.trim() || draft.content.text.trim().slice(0, 60) || "Borrador sin título";
   const phase: StudioPhase = draft.status === "plan" || draft.status === "draft" ? "create" : "quality";
-  return html`<li class="card"><a href="/linkedin?phase=${phase}&week=${input.week}&draft=${draft.id}">
+  const late = isOverdue(draft, input.today);
+  const day = draft.dayIndex === null ? "" : `${(DAY_LABELS[draft.dayIndex] ?? "").slice(0, 3)} · `;
+  const formula = draft.formulaId === null ? "" : `${draft.formulaId} · `;
+  return html`<li class="card${late ? " late" : ""}"><a href="/linkedin?phase=${phase}&week=${input.week}&draft=${draft.id}">
     <span class="card-title">${title}</span>
-    <span class="card-meta">${draft.language.toUpperCase()}${draft.scoreTotal === null ? "" : ` · ${draft.scoreTotal}`}${
+    <span class="card-meta">${day}${formula}${draft.language.toUpperCase()}${draft.scoreTotal === null ? "" : ` · ${draft.scoreTotal}`}${
       draft.exceptionReason === null ? "" : " · con excepción"
-    }</span></a></li>`;
+    }</span>${late ? html`<span class="card-late">atrasada</span>` : ""}</a></li>`;
 }
 
 function board(input: StudioPageInput): SafeHtml {
@@ -110,7 +108,7 @@ function board(input: StudioPageInput): SafeHtml {
       <a href="/linkedin?phase=${input.phase}&week=${shiftWeek(input.week, 1)}">Siguiente →</a>
     </div>
     <div class="board-columns">
-      ${COLUMNS.map(
+      ${BOARD_COLUMNS.map(
         (c) => html`<div class="column" data-column="${c.status}">
         <h3>${c.name}</h3>
         <ul>${input.drafts.filter((d) => d.status === c.status).map((d) => card(d, input))}</ul>

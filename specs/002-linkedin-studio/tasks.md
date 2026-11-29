@@ -154,19 +154,19 @@ exportar `plan.md`.
 
 ### Pruebas (primero, en rojo)
 
-- [ ] T063 [P] [US3] Pruebas en tests/unit/domain/studio/board.test.ts: columnas y transiciones de data-model.md, atraso de tarjetas cuyo día ya pasó, y alta, cambio o baja de tarjetas al cambiar un día del plan
-- [ ] T064 [P] [US3] Pruebas en tests/unit/domain/studio/markdown/plan-md.test.ts: exportar y volver a importar conserva el 100 % de los campos (SC-005); un archivo con líneas desconocidas importa lo reconocido y lista lo ignorado
-- [ ] T065 [P] [US3] Pruebas en tests/unit/validation/studio-plan.test.ts: día `post` con pilar, fórmula F1–F21, hora `HH:MM` e idioma; 10 cuentas en 5, 3 y 2; enlaces solo https
-- [ ] T066 [US3] Pruebas en tests/integration/studio-plan.test.ts: guardar el plan crea una tarjeta por día con post; abrir una tarjeta lleva a Creación con fórmula e idioma; marcar Publicado y Medido a mano; importar y exportar `plan.md`; cambiar de semana
+- [X] T063 [P] [US3] Pruebas en tests/unit/domain/studio/board.test.ts: columnas y transiciones de data-model.md, atraso de tarjetas cuyo día ya pasó, y alta, cambio o baja de tarjetas al cambiar un día del plan
+- [X] T064 [P] [US3] Pruebas en tests/unit/domain/studio/markdown/plan-md.test.ts: exportar y volver a importar conserva el 100 % de los campos (SC-005); un archivo con líneas desconocidas importa lo reconocido y lista lo ignorado
+- [X] T065 [P] [US3] Pruebas en tests/unit/validation/studio-plan.test.ts: día `post` con pilar, fórmula F1–F21, hora `HH:MM` e idioma; 10 cuentas en 5, 3 y 2; enlaces solo https
+- [X] T066 [US3] Pruebas en tests/integration/studio-plan.test.ts: guardar el plan crea una tarjeta por día con post; abrir una tarjeta lleva a Creación con fórmula e idioma; marcar Publicado y Medido a mano; importar y exportar `plan.md`; cambiar de semana
 
 ### Implementación
 
-- [ ] T067 [P] [US3] Crear src/domain/studio/board.ts
-- [ ] T068 [P] [US3] Crear src/domain/studio/markdown/plan-md.ts
-- [ ] T069 [US3] Crear src/validation/studio-plan.ts
-- [ ] T070 [US3] Agregar a src/web/handlers/linkedin.ts las rutas `plan`, `plan/import` y `plan.md`
-- [ ] T071 [US3] Crear la vista del plan semanal en src/web/views/linkedin-plan.ts (7 días, 10 cuentas en 3 grupos) y completar el tablero de src/web/views/linkedin.ts con tarjetas, atrasos y excepciones
-- [ ] T072 [US3] Estilos del plan y del tablero en public/css/app.css para escritorio y 375 px
+- [X] T067 [P] [US3] Crear src/domain/studio/board.ts
+- [X] T068 [P] [US3] Crear src/domain/studio/markdown/plan-md.ts
+- [X] T069 [US3] Crear src/validation/studio-plan.ts
+- [X] T070 [US3] Agregar a src/web/handlers/linkedin.ts las rutas `plan`, `plan/import` y `plan.md`
+- [X] T071 [US3] Crear la vista del plan semanal en src/web/views/linkedin-plan.ts (7 días, 10 cuentas en 3 grupos) y completar el tablero de src/web/views/linkedin.ts con tarjetas, atrasos y excepciones
+- [X] T072 [US3] Estilos del plan y del tablero en public/css/app.css para escritorio y 375 px
 
 **Checkpoint**: US1, US2 y US3 funcionan y el tablero conecta las fases.
 
