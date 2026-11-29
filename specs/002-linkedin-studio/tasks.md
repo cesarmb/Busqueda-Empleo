@@ -80,16 +80,16 @@ limpiar lo mecánico; aprobar (directo o con excepción) y copiar.
 
 ### Pruebas (primero, en rojo)
 
-- [ ] T026 [P] [US1] Pruebas en tests/unit/shared/humanizer/checks.test.ts para Burstiness (frases de largo parejo contra variado), Specificity (números, fechas, nombres propios, siglas), Fingerprint (raya larga, raya media como separador, invisibles U+200B–U+200D, U+2060, U+FEFF, U+00AD; « » no cuenta en español) y Voice (primera persona, preguntas, contracciones solo en inglés)
-- [ ] T027 [P] [US1] Pruebas en tests/unit/shared/humanizer/slop.test.ts: el léxico de español detecta "en el mundo actual", "sin lugar a dudas", "cabe destacar"; el de inglés, "delve", "game-changer", "in today's fast-paced world"; cada marca trae inicio, fin, motivo y sugerencia
-- [ ] T028 [P] [US1] Pruebas en tests/unit/shared/humanizer/language.test.ts: detecta español, inglés y mixto (gana el de más palabras) con textos cortos y largos
-- [ ] T029 [P] [US1] Pruebas en tests/unit/shared/humanizer/clean.test.ts: "Limpiar lo mecánico" quita invisibles, cambia rayas largas por puntuación normal y no cambia ninguna palabra (FR-024)
-- [ ] T030 [P] [US1] Pruebas en tests/unit/shared/humanizer/score.test.ts: total ponderado (Slop 30, Specificity 20, Voice 20, Burstiness 15, Fingerprint 15); aprobable con total ≥ 70 y ningún indicador < 55; lista de faltantes; menos de 3 frases → "texto muy corto"; más de 3,000 caracteres → no aprobable con cuántos sobran
-- [ ] T031 [P] [US1] Prueba de aceptación en tests/acceptance/humanizer-corpus.test.ts con los 20 textos de tests/fixtures/humanizer/: al menos 8 de 10 generados quedan bajo 70 y al menos 8 de 10 humanos en 70 o más (SC-002)
-- [ ] T032 [P] [US1] Prueba determinista en tests/unit/shared/humanizer/linear.test.ts: el número de pasos de cada calificador crece de forma lineal con el largo del texto (contador de pasos inyectado, sin reloj real; principio I)
-- [ ] T033 [P] [US1] Script `npm run bench` en scripts/bench-humanizer.ts que mide en tiempo real la calificación de 3,000 caracteres y falla si pasa de 50 ms (holgura para SC-001); no forma parte de `npm test`
-- [ ] T034 [P] [US1] Pruebas en tests/unit/client/humanizer-live-model.test.ts y humanizer-live-dom.test.ts: segmentos del resaltado a partir de las marcas, retraso de 150 ms, cambio manual de idioma y pintado de nota, barras, faltantes y estado del botón Aprobar
-- [ ] T035 [US1] Pruebas en tests/integration/studio-quality.test.ts: `POST /linkedin/score` devuelve el JSON del contrato sin llamar a la IA; `POST /linkedin/drafts` con `text` y `destination=quality` crea el borrador en Calidad ya calificado y `POST /linkedin/score` no guarda nada; `approve` recalcula en el servidor y responde 422 con los faltantes si no cumple (FR-025); `approve-exception` exige motivo de 5 a 200 caracteres y marca la tarjeta (FR-025a); `clean` guarda el texto limpio; editar un aprobado lo regresa a Calidad; nada se publica (FR-026)
+- [X] T026 [P] [US1] Pruebas en tests/unit/shared/humanizer/checks.test.ts para Burstiness (frases de largo parejo contra variado), Specificity (números, fechas, nombres propios, siglas), Fingerprint (raya larga, raya media como separador, invisibles U+200B–U+200D, U+2060, U+FEFF, U+00AD; « » no cuenta en español) y Voice (primera persona, preguntas, contracciones solo en inglés)
+- [X] T027 [P] [US1] Pruebas en tests/unit/shared/humanizer/slop.test.ts: el léxico de español detecta "en el mundo actual", "sin lugar a dudas", "cabe destacar"; el de inglés, "delve", "game-changer", "in today's fast-paced world"; cada marca trae inicio, fin, motivo y sugerencia
+- [X] T028 [P] [US1] Pruebas en tests/unit/shared/humanizer/language.test.ts: detecta español, inglés y mixto (gana el de más palabras) con textos cortos y largos
+- [X] T029 [P] [US1] Pruebas en tests/unit/shared/humanizer/clean.test.ts: "Limpiar lo mecánico" quita invisibles, cambia rayas largas por puntuación normal y no cambia ninguna palabra (FR-024)
+- [X] T030 [P] [US1] Pruebas en tests/unit/shared/humanizer/score.test.ts: total ponderado (Slop 30, Specificity 20, Voice 20, Burstiness 15, Fingerprint 15); aprobable con total ≥ 70 y ningún indicador < 55; lista de faltantes; menos de 3 frases → "texto muy corto"; más de 3,000 caracteres → no aprobable con cuántos sobran
+- [X] T031 [P] [US1] Prueba de aceptación en tests/acceptance/humanizer-corpus.test.ts con los 20 textos de tests/fixtures/humanizer/: al menos 8 de 10 generados quedan bajo 70 y al menos 8 de 10 humanos en 70 o más (SC-002)
+- [X] T032 [P] [US1] Prueba determinista en tests/unit/shared/humanizer/linear.test.ts: el número de pasos de cada calificador crece de forma lineal con el largo del texto (contador de pasos inyectado, sin reloj real; principio I)
+- [X] T033 [P] [US1] Script `npm run bench` en scripts/bench-humanizer.ts que mide en tiempo real la calificación de 3,000 caracteres y falla si pasa de 50 ms (holgura para SC-001); no forma parte de `npm test`
+- [X] T034 [P] [US1] Pruebas en tests/unit/client/humanizer-live-model.test.ts y humanizer-live-dom.test.ts: segmentos del resaltado a partir de las marcas, retraso de 150 ms, cambio manual de idioma y pintado de nota, barras, faltantes y estado del botón Aprobar
+- [X] T035 [US1] Pruebas en tests/integration/studio-quality.test.ts: `POST /linkedin/score` devuelve el JSON del contrato sin llamar a la IA; `POST /linkedin/drafts` con `text` y `destination=quality` crea el borrador en Calidad ya calificado y `POST /linkedin/score` no guarda nada; `approve` recalcula en el servidor y responde 422 con los faltantes si no cumple (FR-025); `approve-exception` exige motivo de 5 a 200 caracteres y marca la tarjeta (FR-025a); `clean` guarda el texto limpio; editar un aprobado lo regresa a Calidad; nada se publica (FR-026)
 
 ### Corpus (necesita textos de la persona usuaria)
 
@@ -97,16 +97,16 @@ limpiar lo mecánico; aprobar (directo o con excepción) y copiar.
 
 ### Implementación
 
-- [ ] T037 [P] [US1] Crear src/shared/humanizer/lexicon-es.ts y lexicon-en.ts con criterio propio (R5)
-- [ ] T038 [P] [US1] Crear src/shared/humanizer/language.ts
-- [ ] T039 [US1] Crear src/shared/humanizer/checks.ts con los 5 calificadores (R4)
-- [ ] T040 [US1] Crear src/shared/humanizer/clean.ts
-- [ ] T041 [US1] Crear src/shared/humanizer/score.ts (total, aprobación, faltantes, límites de largo) y ajustar umbrales con los 16 textos de ajuste hasta que pase T031; al final, confirmar con los 4 de comprobación
-- [ ] T042 [US1] Crear src/validation/studio-forms.ts para texto pegado, motivo de excepción y estado manual
-- [ ] T043 [US1] Agregar a src/web/handlers/linkedin.ts las rutas `score`, `clean`, `approve`, `approve-exception`, `status` y `delete` y `POST /linkedin/drafts` con `destination=quality`
-- [ ] T044 [US1] Crear la vista del Centro de calidad en src/web/views/linkedin-quality.ts: editor con capa de resaltado, nota, 5 barras, idioma con selector, faltantes, Limpiar, Aprobar, Aprobar con excepción y Copiar
-- [ ] T045 [US1] Crear src/client/humanizer-live-model.ts y humanizer-live.ts (calificación y resaltado en vivo con src/shared/humanizer y botón Copiar)
-- [ ] T046 [US1] Estilos del Centro de calidad en public/css/app.css (resaltado, barras, nota, estados del botón) para escritorio y 375 px
+- [X] T037 [P] [US1] Crear src/shared/humanizer/lexicon-es.ts y lexicon-en.ts con criterio propio (R5)
+- [X] T038 [P] [US1] Crear src/shared/humanizer/language.ts
+- [X] T039 [US1] Crear src/shared/humanizer/checks.ts con los 5 calificadores (R4)
+- [X] T040 [US1] Crear src/shared/humanizer/clean.ts
+- [X] T041 [US1] Crear src/shared/humanizer/score.ts (total, aprobación, faltantes, límites de largo) y ajustar umbrales con los 16 textos de ajuste hasta que pase T031; al final, confirmar con los 4 de comprobación
+- [X] T042 [US1] Crear src/validation/studio-forms.ts para texto pegado, motivo de excepción y estado manual
+- [X] T043 [US1] Agregar a src/web/handlers/linkedin.ts las rutas `score`, `clean`, `approve`, `approve-exception`, `status` y `delete` y `POST /linkedin/drafts` con `destination=quality`
+- [X] T044 [US1] Crear la vista del Centro de calidad en src/web/views/linkedin-quality.ts: editor con capa de resaltado, nota, 5 barras, idioma con selector, faltantes, Limpiar, Aprobar, Aprobar con excepción y Copiar
+- [X] T045 [US1] Crear src/client/humanizer-live-model.ts y humanizer-live.ts (calificación y resaltado en vivo con src/shared/humanizer y botón Copiar)
+- [X] T046 [US1] Estilos del Centro de calidad en public/css/app.css (resaltado, barras, nota, estados del botón) para escritorio y 375 px
 
 **Checkpoint**: US1 funciona sola: pegar, calificar, limpiar, aprobar y copiar, sin IA y sin costo.
 

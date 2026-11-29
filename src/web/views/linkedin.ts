@@ -39,6 +39,8 @@ export interface StudioPageInput {
   /** Contenido de la fase activa (cada historia aporta el suyo). */
   readonly phaseContent?: SafeHtml;
   readonly message?: string;
+  /** Scripts del navegador de la fase activa. */
+  readonly scripts?: readonly string[];
 }
 
 function indicators(input: StudioPageInput): Readonly<Record<StudioPhase, string>> {
@@ -133,6 +135,6 @@ export function studioPage(input: StudioPageInput): SafeHtml {
       </section>
     </div>
     ${board(input)}`,
-    { current: "linkedin" },
+    { current: "linkedin", scripts: input.scripts ?? [] },
   );
 }

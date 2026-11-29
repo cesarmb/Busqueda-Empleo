@@ -1109,6 +1109,159 @@ main:focus {
   color: var(--muted);
 }
 
+/* Centro de calidad: el editor con su capa de resaltado detrás, y la nota a un lado. */
+.quality-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 15rem;
+  gap: var(--space-4) var(--space-6);
+  align-items: start;
+}
+
+.quality-form .actions,
+.quality-form .exception {
+  grid-column: 1 / -1;
+}
+
+.editor {
+  position: relative;
+}
+
+.editor-marks,
+.editor textarea {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
+  padding: var(--space-4);
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  line-height: 1.6;
+  letter-spacing: normal;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  border: 1px solid transparent;
+}
+
+.editor-marks {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  color: transparent;
+  pointer-events: none;
+}
+
+.editor-marks mark {
+  color: transparent;
+  background: var(--danger-bg);
+  border-bottom: 2px solid var(--accent);
+}
+
+.editor textarea {
+  position: relative;
+  display: block;
+  min-height: 18rem;
+  resize: vertical;
+  color: var(--text);
+  background: transparent;
+  border-color: var(--field);
+  border-radius: var(--radius);
+}
+
+.editor-language {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin: var(--space-3) 0 0;
+  font-size: var(--text-sm);
+}
+
+.score-panel {
+  padding: var(--space-4);
+  background: var(--surface);
+  border: 1px solid var(--text);
+}
+
+.score-total {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+  margin: 0 0 var(--space-4);
+  text-align: center;
+}
+
+.score-total strong {
+  font-family: var(--font-mono);
+  font-size: var(--text-3xl);
+  font-weight: 500;
+  color: var(--accent);
+}
+
+.score-total .lb {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
+
+.score-bars {
+  list-style: none;
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  font-size: var(--text-xs);
+}
+
+.score-bars meter {
+  display: block;
+  width: 100%;
+  height: 0.5rem;
+}
+
+.missing {
+  margin: var(--space-4) 0 0;
+  padding-left: var(--space-4);
+  font-size: var(--text-xs);
+  color: var(--danger);
+}
+
+.missing:empty {
+  display: none;
+}
+
+.approved {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0 0 var(--space-6);
+  padding: var(--space-3) var(--space-4);
+  border-left: 2px solid var(--success);
+}
+
+.approved p {
+  margin: 0;
+  flex-basis: 100%;
+}
+
+.exception summary {
+  cursor: pointer;
+  font-size: var(--text-sm);
+}
+
+.exception input {
+  display: block;
+  width: 100%;
+  max-width: 30rem;
+  margin: var(--space-2) 0;
+}
+
+.link-danger {
+  color: var(--danger) !important;
+  background: transparent !important;
+  border-color: transparent !important;
+  padding-left: 0 !important;
+}
+
 /* ---------- Administrar ---------- */
 
 .admin-users fieldset label {
@@ -1176,6 +1329,10 @@ main:focus {
 
   .phases .step small {
     display: none;
+  }
+
+  .quality-form {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .app {

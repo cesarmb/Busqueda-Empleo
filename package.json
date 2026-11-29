@@ -16,7 +16,8 @@
     "test:coverage": "tsc -p tsconfig.test.json && node --test --experimental-test-coverage --test-coverage-include=\"build-test/src/domain/**\" --test-coverage-include=\"build-test/src/shared/**\" --test-coverage-lines=90 --test-coverage-branches=90 \"build-test/tests/**/*.test.js\"",
     "build": "tsc -p tsconfig.json && tsc -p tsconfig.client.json",
     "dev": "tsc -p tsconfig.json && tsc -p tsconfig.client.json && node --env-file=.env --watch dist/src/main.js",
-    "start": "node dist/src/main.js"
+    "start": "node dist/src/main.js",
+    "bench": "tsc -p tsconfig.json && node dist/src/tools/bench-humanizer.js"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.14.0",
