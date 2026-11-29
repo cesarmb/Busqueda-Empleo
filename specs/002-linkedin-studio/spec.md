@@ -12,6 +12,15 @@ tablero semanal tipo Kanban abajo. Esta entrega construye las fases 1, 2 y 3: en
 plan semanal; escribir posts con 21 fórmulas de gancho y vista previa; y un humanizador bilingüe que califica el texto
 de 0 a 100 con 5 indicadores calculados sin IA. Modo copiar y pegar: no se publica nada automáticamente."
 
+## Clarifications
+
+### Session 2026-11-29
+
+- Q: ¿El estudio pide su propio consentimiento para enviar voz, historias e ideas a la IA, o amplía el del ranking? → A: Consentimiento aparte para el estudio, por proveedor, con su propia versión y retirable sin afectar al ranking.
+- Q: ¿Quién recibe la sección LinkedIn al publicarla? → A: Solo los administradores existentes la reciben asignada; a los usuarios existentes se les asigna a mano; las cuentas nuevas la reciben por defecto con su rol.
+- Q: ¿Cuánto tiempo se guardan los datos del estudio? → A: Voz e historias hasta que la persona las borre; planes y borradores se borran solos 90 días después de su semana, salvo los borradores aprobados, que se guardan hasta que la persona los borre.
+- Q: ¿Se puede aprobar un borrador por debajo de 70? → A: Sí, como excepción: la persona escribe el motivo en una línea y la tarjeta queda marcada "aprobado con excepción".
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Revisar un borrador con el humanizador (Priority: P1)
@@ -39,9 +48,11 @@ resaltados; limpiar lo mecánico, corregir hasta llegar a 70 o más y copiar el 
 4. **Given** un borrador con caracteres invisibles y rayas largas, **When** la persona elige "Limpiar lo mecánico",
    **Then** desaparecen los caracteres invisibles, las rayas largas se sustituyen por puntuación normal y la nota de
    Fingerprint sube, sin cambiar las palabras.
-5. **Given** un borrador con 64 de puntuación, **When** intenta aprobarlo, **Then** no puede y ve qué le falta: 70 o
-   más en total y ningún indicador por debajo de 55.
-6. **Given** un borrador con 70 o más y ningún indicador debajo de 55, **When** lo aprueba, **Then** queda aprobado y
+5. **Given** un borrador con 64 de puntuación, **When** intenta aprobarlo, **Then** no puede aprobarlo directamente y
+   ve qué le falta: 70 o más en total y ningún indicador por debajo de 55.
+6. **Given** ese mismo borrador, **When** elige "Aprobar con excepción" y escribe el motivo, **Then** queda aprobado y
+   marcado "aprobado con excepción" con su nota y su motivo; sin motivo, no se aprueba.
+7. **Given** un borrador con 70 o más y ningún indicador debajo de 55, **When** lo aprueba, **Then** queda aprobado y
    puede copiarlo con un clic, sin que el sitio lo publique en ningún lado.
 
 ---
@@ -72,8 +83,10 @@ vista previa y enviar el borrador a Calidad.
    "…ver más" en el punto donde LinkedIn lo corta.
 6. **Given** un borrador listo, **When** lo guarda, **Then** pasa a la columna Calidad del tablero y se abre en el
    Centro de calidad.
-7. **Given** que no tiene IA conectada o no aceptó enviarle sus datos, **When** entra a Creación, **Then** ve cómo
-   conectarla en Conectar y puede seguir escribiendo a mano.
+7. **Given** que no tiene IA conectada o no aceptó el consentimiento del estudio, **When** entra a Creación, **Then**
+   ve cómo conectarla o aceptarlo y puede seguir escribiendo a mano.
+8. **Given** que aceptó el consentimiento del ranking pero no el del estudio, **When** presiona "Generar", **Then** se le
+   pide el del estudio y no se envía nada hasta que lo acepte.
 
 ---
 
@@ -136,7 +149,8 @@ ver las historias guardadas; generar un borrador y comprobar que usa una histori
   borrador o la entrevista en curso no se pierden.
 - La IA devuelve algo que no son tres ganchos y un borrador: se avisa y se puede reintentar sin perder la idea.
 - Un `voice.md` o `plan.md` con formato distinto al esperado: se importa lo que se reconoce y se dice qué se ignoró.
-- Una tarjeta cuyo día ya pasó sin aprobar: queda marcada como atrasada, sin moverse sola.
+- Una tarjeta cuyo día ya pasó sin aprobar: queda marcada como atrasada, sin moverse sola, y se borra 90 días después
+  del fin de su semana si nunca se aprueba.
 - La persona pierde el permiso de la sección mientras trabaja: en su siguiente acción ve el aviso de acceso denegado,
   como en las demás secciones.
 
@@ -147,7 +161,10 @@ ver las historias guardadas; generar un borrador y comprobar que usa una histori
 **Sección y navegación**
 
 - **FR-001**: El sitio MUST tener una sección "LinkedIn" en la barra lateral, con su propio permiso de sección, que el
-  administrador asigna en Administrar usuarios igual que las demás.
+  administrador asigna en Administrar usuarios igual que las demás; entra en el máximo de secciones de ambos roles.
+- **FR-001a**: Al publicar la sección, los administradores existentes MUST recibirla ya asignada y los usuarios
+  existentes MUST NOT recibirla hasta que el administrador se la asigne; las cuentas que se den de alta después la
+  reciben por defecto, como las demás secciones de su rol.
 - **FR-002**: La sección MUST mostrar en una sola pantalla las 5 fases del flujo semanal como pasos numerados
   (Estrategia, Creación, Calidad, Comunidad, Métricas), cada una con un indicador de su estado; Comunidad y Métricas
   MUST mostrarse como "Próximamente" en esta entrega.
@@ -177,7 +194,13 @@ ver las historias guardadas; generar un borrador y comprobar que usa una histori
 - **FR-014**: Al presionar "Generar", el sitio MUST hacer una llamada a la IA que la persona conectó para el ranking y
   recibir tres ganchos alternativos y un borrador completo en el idioma elegido, usando su voz y sus historias.
 - **FR-015**: El sitio MUST NOT llamar a la IA sin que la persona lo pida con una acción explícita (generar, siguiente
-  pregunta), y MUST pedir el consentimiento para enviar sus datos a ese proveedor si aún no lo dio.
+  pregunta).
+- **FR-015a**: Antes de la primera llamada del estudio a un proveedor, la persona MUST aceptar un consentimiento propio
+  del estudio para ese proveedor, distinto del consentimiento del ranking, que dice qué se envía (voz, historias, idea y
+  borrador), para qué y quién paga; queda registrado con su versión y fecha.
+- **FR-015b**: La persona MUST poder retirar el consentimiento del estudio sin afectar el del ranking, y viceversa; sin
+  consentimiento vigente del estudio no se envía nada de sus datos a ese proveedor y la escritura a mano sigue
+  disponible.
 - **FR-016**: Los borradores generados MUST NOT inventar números, empresas, cargos ni resultados que no estén en las
   historias o en la idea de la persona.
 - **FR-017**: La persona MUST poder elegir uno de los tres ganchos, editar el borrador a mano y escribir un borrador sin
@@ -199,8 +222,10 @@ ver las historias guardadas; generar un borrador y comprobar que usa una histori
   motivo y una sugerencia.
 - **FR-024**: El botón "Limpiar lo mecánico" MUST quitar caracteres invisibles y sustituir rayas largas y comillas o
   signos tipográficos raros, sin cambiar las palabras del texto.
-- **FR-025**: Un borrador MUST poder aprobarse solo con 70 o más de puntuación total y ningún indicador por debajo de
-  55; si no cumple, el sitio MUST decir qué le falta.
+- **FR-025**: Un borrador MUST aprobarse directamente solo con 70 o más de puntuación total y ningún indicador por
+  debajo de 55; si no cumple, el sitio MUST decir qué le falta.
+- **FR-025a**: Un borrador que no cumple MUST poder aprobarse como excepción solo si la persona escribe el motivo (de 5
+  a 200 caracteres); queda marcado "aprobado con excepción" con su nota y su motivo, visible en la tarjeta.
 - **FR-026**: Un borrador aprobado MUST quedar en la columna Aprobado y poder copiarse con un clic; el sitio MUST NOT
   publicarlo ni enviarlo a ningún servicio en esta entrega.
 
@@ -208,6 +233,9 @@ ver las historias guardadas; generar un borrador y comprobar que usa una histori
 
 - **FR-027**: El perfil de voz, las historias, el plan y los borradores son datos personales: MUST guardarse cifrados,
   verse solo por su dueño y borrarse cuando se elimina definitivamente a la persona.
+- **FR-027a**: El perfil de voz y las historias MUST conservarse hasta que la persona los borre. Los planes y los
+  borradores no aprobados MUST borrarse solos 90 días después del fin de su semana; los borradores aprobados MUST
+  conservarse hasta que la persona los borre. La purga corre con la purga diaria del sitio.
 - **FR-028**: Ni la sección ni sus registros MUST mostrar a otras personas o al administrador el contenido de los
   borradores, las historias o la voz.
 - **FR-029**: Las fórmulas, reglas y listas tomadas de `linkedin-marketing` (licencia MIT) MUST llevar su atribución;
@@ -224,8 +252,9 @@ ver las historias guardadas; generar un borrador y comprobar que usa una histori
   semana y persona.
 - **Día del plan**: publicar o solo interactuar; si publica, tipo de contenido, fórmula, hora e idioma.
 - **Cuenta objetivo**: nombre, enlace opcional y grupo (alcance, colega, cliente o reclutador).
-- **Borrador (tarjeta)**: el texto de un post con su idea, fórmula, gancho elegido, idioma, última calificación y
-  estado (Plan, Borrador, Calidad, Aprobado, Publicado, Medido); puede venir de un día del plan o no.
+- **Borrador (tarjeta)**: el texto de un post con su idea, fórmula, gancho elegido, idioma, última calificación,
+  estado (Plan, Borrador, Calidad, Aprobado, Publicado, Medido) y, si se aprobó con excepción, su motivo; puede venir de
+  un día del plan o no.
 - **Fórmula de gancho**: una de las 21, con nombre, propósito, plantilla, ejemplos en español e inglés y trampa.
 - **Calificación**: la puntuación total y las cinco notas de un texto, con las marcas detectadas y el idioma usado.
 
@@ -248,13 +277,9 @@ ver las historias guardadas; generar un borrador y comprobar que usa una histori
 ## Assumptions
 
 - La IA es la misma que la persona eligió para el ranking en Conectar (Claude, ChatGPT o Gemini), con su llave y su
-  saldo, y el consentimiento por proveedor que ya existe se amplía para cubrir el envío de voz, historias e ideas.
-- La sección es de rol usuario: entra en el máximo de secciones de ambos roles; las personas existentes la reciben ya
-  asignada y el administrador puede quitarla.
+  saldo; el estudio tiene su propio consentimiento por proveedor (FR-015a).
 - La semana va de lunes a domingo en hora de México; el tablero muestra la semana actual y se puede ir a la anterior o
   a la siguiente.
-- Los datos del estudio se conservan hasta que la persona los borra o se elimina su cuenta; no aplica la purga de 30
-  días de las búsquedas.
 - El punto de "…ver más" se toma como el que usa LinkedIn en el feed para un post de texto (unos 210 caracteres o 3
   líneas, lo que llegue primero), y el máximo de un post es 3,000 caracteres.
 - La lista de clichés en español se arma con criterio propio para este proyecto; la de inglés también, inspirada en

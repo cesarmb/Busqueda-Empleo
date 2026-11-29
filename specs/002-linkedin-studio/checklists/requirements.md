@@ -35,7 +35,7 @@
   (requisito de compatibilidad visible para ella), no como detalle de implementación.
 - Los nombres de los indicadores (Burstiness, Specificity, Slop density, Fingerprint, Voice) se conservan en inglés
   porque así los pidió la persona; cada uno lleva su explicación en español en FR-020.
-- Decisiones tomadas por defecto (en Assumptions), candidatas para `/speckit-clarify`: la sección entra en el rol
-  usuario y se asigna a las personas existentes; la semana es de lunes a domingo en hora de México; los datos del
-  estudio no se purgan a los 30 días; el corte de "…ver más" es de unos 210 caracteres o 3 líneas.
+- Aclarado en la sesión 2026-11-29: consentimiento propio del estudio, asignación inicial de la sección, retención y
+  aprobación con excepción. Queda por defecto: la semana es de lunes a domingo en hora de México y el corte de "…ver más"
+  es de unos 210 caracteres o 3 líneas.
 - Validación: 1 iteración, todos los puntos pasan.
