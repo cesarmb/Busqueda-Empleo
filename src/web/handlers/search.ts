@@ -147,6 +147,7 @@ export function registerSearchRoutes(
         page: pageNumber,
         pageSize: PAGE_SIZE,
         total: sorted.length,
+        scored: deps.vacancies.countScored(job.id),
       }),
     );
   });
@@ -162,6 +163,7 @@ export function registerSearchRoutes(
         portals: job.progress,
         rankingStatus: job.rankingStatus,
         results: deps.vacancies.count(job.id),
+        ranking: { scored: deps.vacancies.countScored(job.id), startedAt: job.rankingStartedAt },
       }),
     };
   });

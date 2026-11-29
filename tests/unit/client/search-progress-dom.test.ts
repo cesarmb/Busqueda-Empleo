@@ -201,3 +201,74 @@ describe("envoltura del avance de búsqueda", () => {
     assert.equal(timer.timers.length, 0);
   });
 });
+
+describe("panel del ranking con IA", () => {
+  function rankingPage() {
+    const container = element({ progressUrl: "/search/s1/progress", shownResults: "215" });
+    const count = element();
+    const attributes: Record<string, string> = {};
+    const bar: MinimalElement = {
+      ...element(),
+      setAttribute: (name, value) => {
+        attributes[name] = value;
+      },
+    };
+    const elapsed = element({ startedAt: "2026-11-29T18:00:00.000Z" });
+    const document: MinimalDocument = {
+      querySelector: (selector) =>
+        ({
+          "#search-progress": container,
+          "#ranking-count": count,
+          "#ranking-bar": bar,
+          "#ranking-elapsed": elapsed,
+        })[selector] ?? null,
+    };
+    return { document, count, attributes, elapsed };
+  }
+
+  it("actualiza el contador y la barra con las vacantes ya calificadas", async () => {
+    const page = rankingPage();
+    const timer = scheduler();
+    startSearchProgress({
+      document: page.document,
+      fetch: async () => ({
+        ok: true,
+        json: async () => ({
+          status: "done",
+          portals: [],
+          rankingStatus: "pending",
+          results: 215,
+          ranking: { scored: 100, startedAt: "2026-11-29T18:00:00.000Z" },
+        }),
+      }),
+      setTimeout: timer.setTimeout,
+      reload: () => assert.fail("sigue calculando"),
+      now: () => Date.parse("2026-11-29T18:00:30.000Z"),
+    });
+    const poll = timer.timers.find((t) => t.ms === 0);
+    timer.timers.splice(timer.timers.indexOf(poll as never), 1);
+    poll?.fn();
+    await flush();
+    assert.equal(page.count.textContent, "100 de 215 vacantes calificadas");
+    assert.deepEqual(page.attributes, { max: "215", value: "100" });
+  });
+
+  it("el reloj del panel avanza cada segundo desde que empezó el ranking", () => {
+    const page = rankingPage();
+    const timer = scheduler();
+    let now = Date.parse("2026-11-29T18:02:14.000Z");
+    startSearchProgress({
+      document: page.document,
+      fetch: async () => ({ ok: false, json: async () => ({}) }),
+      setTimeout: timer.setTimeout,
+      reload: () => {},
+      now: () => now,
+    });
+    assert.equal(page.elapsed.textContent, "02:14", "se pinta al arrancar");
+    const tick = timer.timers.find((t) => t.ms === 1_000);
+    assert.ok(tick, "programa el siguiente segundo");
+    now += 1_000;
+    tick?.fn();
+    assert.equal(page.elapsed.textContent, "02:15");
+  });
+});

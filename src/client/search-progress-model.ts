@@ -23,6 +23,25 @@ export interface ProgressView {
   readonly showFirstResults: boolean;
   /** Resultados guardados que la página todavía no muestra. */
   readonly newResults: number;
+  /** Avance del ranking con IA mientras se calcula; null si no se está calculando. */
+  readonly ranking: { readonly scored: number; readonly total: number; readonly text: string } | null;
+}
+
+/** Mismo texto que pinta el servidor en `src/web/views/search.ts`. */
+export function rankingCountText(scored: number, total: number): string {
+  return total === 1 ? `${scored} de 1 vacante calificada` : `${scored} de ${total} vacantes calificadas`;
+}
+
+/** Tiempo desde que empezó el ranking: MM:SS, o H:MM:SS después de una hora. Vacío si no hay inicio. */
+export function elapsedClock(startedAt: unknown, nowMs: number): string {
+  if (typeof startedAt !== "string") return "";
+  const start = Date.parse(startedAt);
+  if (Number.isNaN(start)) return "";
+  const total = Math.max(0, Math.floor((nowMs - start) / 1000));
+  const two = (n: number) => String(n).padStart(2, "0");
+  const hours = Math.floor(total / 3600);
+  const rest = `${two(Math.floor((total % 3600) / 60))}:${two(total % 60)}`;
+  return hours > 0 ? `${hours}:${rest}` : rest;
 }
 
 export function isTerminal(status: string): boolean {
@@ -61,6 +80,13 @@ function record(value: unknown): Record<string, unknown> {
   return typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {};
 }
 
+function rankingView(data: Record<string, unknown>, total: number): ProgressView["ranking"] {
+  if (data.rankingStatus !== "pending") return null;
+  const raw = record(data.ranking).scored;
+  const scored = Number.isInteger(raw) ? Math.min(Number(raw), total) : 0;
+  return { scored, total, text: rankingCountText(scored, total) };
+}
+
 /** Traduce el JSON de `/search/:id/progress` a lo que se muestra; `shown` son los resultados en pantalla. */
 export function describeProgress(payload: unknown, shown = 0): ProgressView {
   const data = record(payload);
@@ -81,5 +107,6 @@ export function describeProgress(payload: unknown, shown = 0): ProgressView {
     done: isTerminal(status) && data.rankingStatus !== "pending",
     showFirstResults: shown === 0 && results > 0,
     newResults: Math.max(0, results - shown),
+    ranking: rankingView(data, results),
   };
 }

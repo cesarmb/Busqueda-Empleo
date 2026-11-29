@@ -28,6 +28,8 @@ export interface SearchJob {
   readonly rankingProvider: string | null;
   readonly rankingStatus: RankingStatus;
   readonly rankingError: string | null;
+  /** Cuándo empezó el último cálculo del ranking (ISO); null si nunca se calculó. */
+  readonly rankingStartedAt: string | null;
   readonly createdAt: string;
   readonly finishedAt: string | null;
 }
@@ -57,7 +59,7 @@ export interface SearchesRepo {
 type Row = Record<string, unknown>;
 
 const COLUMNS =
-  "id, user_id, filters, portals, status, progress, with_ranking, ranking_provider, ranking_status, ranking_error, created_at, finished_at";
+  "id, user_id, filters, portals, status, progress, with_ranking, ranking_provider, ranking_status, ranking_error, ranking_started_at, created_at, finished_at";
 
 const TERMINAL: readonly SearchStatus[] = ["done", "done_with_failures", "cancelled", "failed"];
 
@@ -73,6 +75,7 @@ function toJob(r: Row): SearchJob {
     rankingProvider: r.ranking_provider === null ? null : String(r.ranking_provider),
     rankingStatus: String(r.ranking_status) as RankingStatus,
     rankingError: r.ranking_error === null ? null : String(r.ranking_error),
+    rankingStartedAt: r.ranking_started_at === null ? null : String(r.ranking_started_at),
     createdAt: String(r.created_at),
     finishedAt: r.finished_at === null ? null : String(r.finished_at),
   };
@@ -80,7 +83,7 @@ function toJob(r: Row): SearchJob {
 
 export function createSearchesRepo(db: Database, clock: Clock, ids: IdGenerator): SearchesRepo {
   const insert = db.prepare(
-    `INSERT INTO search_jobs (${COLUMNS}) VALUES (?, ?, ?, ?, 'queued', ?, ?, ?, ?, NULL, ?, NULL)`,
+    `INSERT INTO search_jobs (${COLUMNS}) VALUES (?, ?, ?, ?, 'queued', ?, ?, ?, ?, NULL, NULL, ?, NULL)`,
   );
   const byId = db.prepare(`SELECT ${COLUMNS} FROM search_jobs WHERE id = ?`);
   const byIdForUser = db.prepare(`SELECT ${COLUMNS} FROM search_jobs WHERE id = ? AND user_id = ?`);
@@ -96,7 +99,8 @@ export function createSearchesRepo(db: Database, clock: Clock, ids: IdGenerator)
   const updateStatus = db.prepare("UPDATE search_jobs SET status = ?, finished_at = ? WHERE id = ?");
   const updateProgress = db.prepare("UPDATE search_jobs SET progress = ? WHERE id = ?");
   const updateRanking = db.prepare(
-    "UPDATE search_jobs SET ranking_status = ?, ranking_provider = ?, ranking_error = ? WHERE id = ?",
+    "UPDATE search_jobs SET ranking_status = ?, ranking_provider = ?, ranking_error = ?, " +
+      "ranking_started_at = COALESCE(?, ranking_started_at) WHERE id = ?",
   );
   const failInterrupted = db.prepare(
     "UPDATE search_jobs SET ranking_status = 'failed', ranking_error = ? " +
@@ -148,7 +152,8 @@ export function createSearchesRepo(db: Database, clock: Clock, ids: IdGenerator)
       updateProgress.run(JSON.stringify(progress), id);
     },
     setRanking(id, status, provider, error) {
-      updateRanking.run(status, provider, error, id);
+      // Cada vez que empieza a calcularse se anota la hora; al terminar o fallar se conserva.
+      updateRanking.run(status, provider, error, status === "pending" ? clock.now().toISOString() : null, id);
     },
     failInterruptedRankings(error) {
       return Number(failInterrupted.run(error).changes);

@@ -235,7 +235,57 @@ describe("rutas de búsqueda", () => {
       ],
       rankingStatus: "none",
       results: 0,
+      ranking: { scored: 0, startedAt: null },
     });
+  });
+
+  it("mientras la IA califica, la página muestra el panel con proveedor, barra, contador y reloj", async () => {
+    const { router, searches, vacancies, clock, login } = setup();
+    const ana = login("ana@b.mx");
+    const job = searches.create({
+      userId: ana.userId,
+      filters: {
+        topics: ["java"],
+        windowDays: 30,
+        modalities: ["remote"],
+        location: "CDMX",
+        salaryFloor: null,
+      },
+      portals: ["occ"],
+      withRanking: true,
+      rankingProvider: "gemini",
+    });
+    vacancies.merge(job.id, [vacancy(1), vacancy(2), vacancy(3)]);
+    searches.setStatus(job.id, "running");
+    searches.setStatus(job.id, "done");
+    searches.setRanking(job.id, "pending", "gemini", null);
+    const [first] = vacancies.all(job.id);
+    vacancies.saveScores(job.id, [{ vacancyId: first?.id ?? "", score: 80, why: "Java", source: "card" }]);
+
+    const progress = JSON.parse(
+      String(
+        (await router.handle(appRequest("GET", `/search/${job.id}/progress`, { cookie: ana.cookie }))).body,
+      ),
+    );
+    assert.deepEqual(progress.ranking, { scored: 1, startedAt: clock.now().toISOString() });
+
+    const body = String(
+      (await router.handle(appRequest("GET", `/search/${job.id}`, { cookie: ana.cookie }))).body,
+    );
+    assert.ok(body.includes('<section class="ai-work" id="ranking-progress"'), "panel del ranking");
+    assert.ok(body.includes("Analizando con Gemini"));
+    assert.ok(body.includes('<progress class="ai-bar" id="ranking-bar" value="1" max="3"'));
+    assert.ok(
+      body.includes('<span id="ranking-count" aria-live="polite">1 de 3 vacantes calificadas</span>'),
+    );
+    assert.ok(body.includes(`data-started-at="${clock.now().toISOString()}"`));
+    assert.ok(body.includes("Calculando el ranking con tu CV"));
+
+    searches.setRanking(job.id, "done", "gemini", null);
+    const done = String(
+      (await router.handle(appRequest("GET", `/search/${job.id}`, { cookie: ana.cookie }))).body,
+    );
+    assert.ok(!done.includes("ranking-progress"), "al terminar se quita el panel");
   });
 
   it("el avance es una consola: hora de inicio y hora de México en que terminó cada portal", async () => {

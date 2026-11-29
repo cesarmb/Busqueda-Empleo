@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { describeProgress, isTerminal, POLL_INTERVAL_MS } from "../../../src/client/search-progress-model.js";
+import {
+  describeProgress,
+  elapsedClock,
+  isTerminal,
+  POLL_INTERVAL_MS,
+  rankingCountText,
+} from "../../../src/client/search-progress-model.js";
 
 describe("modelo del avance de búsqueda", () => {
   it("consulta cada 3 s", () => {
@@ -65,5 +71,32 @@ describe("modelo del avance de búsqueda", () => {
     assert.equal(view.statusText, "");
     assert.deepEqual(view.portals, []);
     assert.equal(view.done, false);
+  });
+});
+
+describe("avance del ranking con IA", () => {
+  it("cuenta las vacantes calificadas del total", () => {
+    assert.equal(rankingCountText(50, 215), "50 de 215 vacantes calificadas");
+    assert.equal(rankingCountText(0, 1), "0 de 1 vacante calificada");
+  });
+
+  it("muestra el tiempo transcurrido como MM:SS y con horas si pasa de una", () => {
+    const start = "2026-11-29T18:00:00.000Z";
+    assert.equal(elapsedClock(start, Date.parse("2026-11-29T18:02:14.900Z")), "02:14");
+    assert.equal(elapsedClock(start, Date.parse("2026-11-29T19:05:03.000Z")), "1:05:03");
+    assert.equal(elapsedClock(start, Date.parse("2026-11-29T17:59:00.000Z")), "00:00", "nunca negativo");
+    assert.equal(elapsedClock(null, Date.now()), "");
+  });
+
+  it("traduce el avance del ranking del JSON", () => {
+    const view = describeProgress({
+      status: "done",
+      portals: [],
+      rankingStatus: "pending",
+      results: 215,
+      ranking: { scored: 50, startedAt: "2026-11-29T18:00:00.000Z" },
+    });
+    assert.deepEqual(view.ranking, { scored: 50, total: 215, text: "50 de 215 vacantes calificadas" });
+    assert.equal(describeProgress({ status: "done", portals: [], rankingStatus: "none" }).ranking, null);
   });
 });

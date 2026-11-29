@@ -17,6 +17,8 @@ export interface VacanciesRepo {
   list(searchJobId: string, page: { readonly offset: number; readonly limit: number }): StoredVacancy[];
   all(searchJobId: string): StoredVacancy[];
   count(searchJobId: string): number;
+  /** Vacantes que ya tienen puntaje: el avance del ranking mientras se calcula. */
+  countScored(searchJobId: string): number;
   /** Guarda el puntaje de un lote apenas llega, sin lugar todavía: el avance no se pierde si falla otro lote. */
   saveScores(
     searchJobId: string,
@@ -104,6 +106,9 @@ export function createVacanciesRepo(db: Database, ids: IdGenerator): VacanciesRe
   );
   const allRows = db.prepare(`SELECT ${COLUMNS} FROM vacancies WHERE search_job_id = ? ORDER BY rowid`);
   const countRows = db.prepare("SELECT COUNT(*) AS n FROM vacancies WHERE search_job_id = ?");
+  const countScoredRows = db.prepare(
+    "SELECT COUNT(*) AS n FROM vacancies WHERE search_job_id = ? AND score IS NOT NULL",
+  );
   const clearRanking = db.prepare(
     "UPDATE vacancies SET rank = NULL, score = NULL, why = NULL, score_source = NULL WHERE search_job_id = ?",
   );
@@ -135,6 +140,9 @@ export function createVacanciesRepo(db: Database, ids: IdGenerator): VacanciesRe
     },
     count(searchJobId) {
       return Number(countRows.get(searchJobId)?.n ?? 0);
+    },
+    countScored(searchJobId) {
+      return Number(countScoredRows.get(searchJobId)?.n ?? 0);
     },
     saveScores(searchJobId, rows) {
       transaction(db, () => {

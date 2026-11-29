@@ -6,6 +6,8 @@ export interface MinimalElement {
   readonly dataset: Record<string, string | undefined>;
   hidden: boolean;
   querySelector(selector: string): MinimalElement | null;
+  /** Para la barra de avance (`<progress>`): valor y máximo. */
+  setAttribute?(name: string, value: string): void;
 }
 
 export interface MinimalDocument {

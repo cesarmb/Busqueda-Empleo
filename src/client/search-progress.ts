@@ -1,7 +1,9 @@
 // Envoltura delgada: consulta el avance cada 3 s y pinta lo que calcula el modelo. Recibe el DOM, la red
 // y el temporizador por parámetro para poder probarla sin navegador.
 import type { MinimalDocument } from "./dom.js";
-import { describeProgress, POLL_INTERVAL_MS } from "./search-progress-model.js";
+import { describeProgress, elapsedClock, POLL_INTERVAL_MS } from "./search-progress-model.js";
+
+const CLOCK_INTERVAL_MS = 1_000;
 
 export interface ProgressDeps {
   readonly document: MinimalDocument;
@@ -9,6 +11,8 @@ export interface ProgressDeps {
   readonly setTimeout: (fn: () => void, ms: number) => void;
   /** Recarga la página para mostrar los primeros resultados y la tabla completa al terminar. */
   readonly reload: () => void;
+  /** Hora actual en milisegundos, para el reloj del panel del ranking. */
+  readonly now?: () => number;
 }
 
 /** Arranca el seguimiento; false si la página no tiene contenedor de avance. */
@@ -31,6 +35,13 @@ export function startSearchProgress(deps: ProgressDeps): boolean {
         const time = container.querySelector(`[data-portal="${p.id}"] .time`);
         if (time !== null && p.time !== "") time.textContent = p.time;
       }
+      if (view.ranking !== null) {
+        const count = deps.document.querySelector("#ranking-count");
+        if (count !== null) count.textContent = view.ranking.text;
+        const bar = deps.document.querySelector("#ranking-bar");
+        bar?.setAttribute?.("max", String(view.ranking.total));
+        bar?.setAttribute?.("value", String(view.ranking.scored));
+      }
       if (view.done) {
         deps.reload();
         return;
@@ -52,6 +63,17 @@ export function startSearchProgress(deps: ProgressDeps): boolean {
     }
     deps.setTimeout(() => void tick(), POLL_INTERVAL_MS);
   };
+
+  // Reloj del panel del ranking: cuenta desde que empezó a calcular, cada segundo.
+  const elapsed = deps.document.querySelector("#ranking-elapsed");
+  const now = deps.now ?? (() => Date.now());
+  if (elapsed !== null && elapsed.dataset.startedAt !== undefined) {
+    const paint = (): void => {
+      elapsed.textContent = elapsedClock(elapsed.dataset.startedAt, now());
+      deps.setTimeout(paint, CLOCK_INTERVAL_MS);
+    };
+    paint();
+  }
 
   deps.setTimeout(() => void tick(), 0);
   return true;

@@ -25,7 +25,7 @@ Respuestas HTML para pantallas; JSON (`application/json`) solo donde se indica. 
 | GET | `/search` | search | Filtros, búsquedas en curso, historial de 30 días y CV/consentimiento |
 | POST | `/search` | search | Crea una búsqueda (`filters`); 409 si ya hay 2 en curso (FR-016d); 422 si no hay portales seleccionados (Historia 1, escenario 5) |
 | GET | `/search/:id` | search | Resultados de una búsqueda propia; 404 si es de otro usuario (FR-016e) |
-| GET | `/search/:id/progress` | search | JSON: `{ status, portals: [{ id, state, count, error? }], rankingStatus }` |
+| GET | `/search/:id/progress` | search | JSON: `{ status, portals: [{ id, state, count, error?, finishedAt? }], rankingStatus, results, ranking: { scored, startedAt } }` |
 | POST | `/search/:id/cancel` | search | Cancela si está `queued` o `running` |
 | POST | `/search/:id/rerank` | search | Recalcula el ranking si falló y hay consentimiento vigente |
 | GET | `/search/:id/export.xlsx` | search | Descarga XLSX (FR-018); 409 si no hay resultados |

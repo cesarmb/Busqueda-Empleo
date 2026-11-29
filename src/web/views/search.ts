@@ -211,6 +211,31 @@ export function tooManyMessage(active: readonly SearchJob[]): SafeHtml {
 }
 
 /** Consola de avance: una línea por portal, en el orden en que terminaron, con la hora de México. */
+/** Mismo texto que pinta el navegador (`rankingCountText` en src/client/search-progress-model.ts). */
+export function rankingCountText(scored: number, total: number): string {
+  return total === 1 ? `${scored} de 1 vacante calificada` : `${scored} de ${total} vacantes calificadas`;
+}
+
+/**
+ * Panel mientras la IA califica: punto que late, barra con el avance real (lotes ya guardados), contador y
+ * reloj desde que empezó. El navegador los actualiza; al terminar, la página se recarga como antes.
+ */
+function rankingWorkPanel(job: SearchJob, scored: number, total: number): SafeHtml {
+  const provider = job.rankingProvider;
+  const name =
+    provider !== null && provider in AI_PROVIDER_NAMES ? AI_PROVIDER_NAMES[provider as AiProvider] : "la IA";
+  return html`<section class="ai-work" id="ranking-progress" aria-labelledby="ranking-title">
+    <div class="ai-work-head">
+      <span class="ai-pulse" aria-hidden="true"></span>
+      <h2 id="ranking-title">Analizando con ${name}</h2>
+      <span class="ai-elapsed" id="ranking-elapsed" data-started-at="${job.rankingStartedAt ?? ""}" aria-hidden="true"></span>
+    </div>
+    <div class="ai-track"><progress class="ai-bar" id="ranking-bar" value="${scored}" max="${Math.max(total, 1)}" aria-labelledby="ranking-title"></progress></div>
+    <p class="ai-line"><span>Calculando el ranking con tu CV<span class="ai-dots" aria-hidden="true"></span></span>
+      <span id="ranking-count" aria-live="polite">${rankingCountText(scored, total)}</span></p>
+  </section>`;
+}
+
 function progressList(job: SearchJob, shownResults: number): SafeHtml {
   const at = (iso: string | undefined) => (iso === undefined ? "" : mexicoClock(new Date(iso)));
   const lines = [...job.progress].sort((a, b) =>
@@ -316,6 +341,8 @@ export function searchDetailPage(input: {
   readonly pageSize: number;
   readonly total: number;
   readonly exports?: readonly ExportRecord[];
+  /** Vacantes que ya tienen puntaje, para el panel del ranking mientras se calcula. */
+  readonly scored?: number;
 }): SafeHtml {
   const { job, total } = input;
   const active = job.status === "queued" || job.status === "running";
@@ -343,7 +370,7 @@ export function searchDetailPage(input: {
             (p) => html`<span>${PORTAL_NAMES[p.id]} (${p.error ?? "error desconocido"}) </span>`,
           )}. Se muestran los resultados de los demás portales.</p>`
     }
-    ${job.rankingStatus === "pending" && !active ? html`<p>Calculando el ranking con tu CV…</p>` : ""}
+    ${job.rankingStatus === "pending" && !active ? rankingWorkPanel(job, input.scored ?? 0, total) : ""}
     ${
       job.rankingStatus === "failed"
         ? html`<div class="alert"><p>${job.rankingError ?? "No se pudo calcular el ranking."}</p>
