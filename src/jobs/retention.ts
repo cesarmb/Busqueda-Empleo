@@ -1,9 +1,13 @@
 // Purga diaria (data-model.md, Retención): búsquedas y su contenido, y eventos de salud, a los 30 días;
 // sesiones vencidas y estados de OAuth caducados. La auditoría no se purga (se conserva al menos 1 año).
+// Estudio de LinkedIn (002, FR-027a): planes y borradores no aprobados, 90 días después del fin de su semana.
+import { mexicoToday } from "../domain/dates.js";
+import { addDays } from "../domain/studio/week.js";
 import { type Database, transaction } from "../storage/db.js";
 import { IDLE_TIMEOUT_MS } from "../web/session.js";
 
 export const RETENTION_DAYS = 30;
+export const STUDIO_RETENTION_DAYS = 90;
 const DAY_MS = 86_400_000;
 
 export interface PurgeResult {
@@ -11,6 +15,8 @@ export interface PurgeResult {
   readonly healthEvents: number;
   readonly sessions: number;
   readonly oauthStates: number;
+  readonly studioWeeks: number;
+  readonly studioDrafts: number;
 }
 
 export function purgeExpired(db: Database, now: Date): PurgeResult {
@@ -28,11 +34,19 @@ export function purgeExpired(db: Database, now: Date): PurgeResult {
     const oauthStates = db
       .prepare("DELETE FROM oauth_states WHERE expires_at < ?")
       .run(now.toISOString()).changes;
+    // Una semana se va cuando su domingo (lunes + 6) más 90 días ya pasó: lunes < hoy - 96 días.
+    const studioCutoff = addDays(mexicoToday(now), -(STUDIO_RETENTION_DAYS + 6));
+    const studioDrafts = db
+      .prepare("DELETE FROM studio_drafts WHERE week_start < ? AND approved_at IS NULL")
+      .run(studioCutoff).changes;
+    const studioWeeks = db.prepare("DELETE FROM studio_weeks WHERE week_start < ?").run(studioCutoff).changes;
     return {
       searches: Number(searches),
       healthEvents: Number(healthEvents),
       sessions: Number(sessions),
       oauthStates: Number(oauthStates),
+      studioWeeks: Number(studioWeeks),
+      studioDrafts: Number(studioDrafts),
     };
   });
 }

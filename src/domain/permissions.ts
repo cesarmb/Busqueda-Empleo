@@ -1,6 +1,13 @@
 export type Role = "user" | "admin";
 
-export type Section = "home" | "search" | "portals" | "connect" | "admin_portals" | "admin_users";
+export type Section =
+  | "home"
+  | "search"
+  | "portals"
+  | "connect"
+  | "linkedin"
+  | "admin_portals"
+  | "admin_users";
 
 /** Orden del menú lateral. */
 export const ALL_SECTIONS: readonly Section[] = [
@@ -8,11 +15,12 @@ export const ALL_SECTIONS: readonly Section[] = [
   "search",
   "portals",
   "connect",
+  "linkedin",
   "admin_portals",
   "admin_users",
 ];
 
-const USER_MAX: readonly Section[] = ["home", "search", "portals", "connect"];
+const USER_MAX: readonly Section[] = ["home", "search", "portals", "connect", "linkedin"];
 
 /** FR-032a: el rol fija el máximo de secciones posibles. */
 export function maxSections(role: Role): Section[] {

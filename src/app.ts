@@ -40,6 +40,8 @@ import { createHealthRepo } from "./storage/repositories/health.js";
 import { createOAuthStatesRepo } from "./storage/repositories/oauth-states.js";
 import { createPortalsRepo } from "./storage/repositories/portals.js";
 import { createSearchesRepo } from "./storage/repositories/searches.js";
+import { createStudioDraftsRepo } from "./storage/repositories/studio-drafts.js";
+import { createStudioWeeksRepo } from "./storage/repositories/studio-weeks.js";
 import { createUsersRepo } from "./storage/repositories/users.js";
 import { createVacanciesRepo } from "./storage/repositories/vacancies.js";
 import { seedAdmin } from "./storage/seed.js";
@@ -50,6 +52,7 @@ import { registerConnectRoutes } from "./web/handlers/connect.js";
 import { registerCvRoutes } from "./web/handlers/cv.js";
 import { registerExportRoutes } from "./web/handlers/export.js";
 import { registerHomeRoutes } from "./web/handlers/home.js";
+import { registerLinkedinRoutes } from "./web/handlers/linkedin.js";
 import { registerPortalsRoutes } from "./web/handlers/portals.js";
 import { registerSearchRoutes } from "./web/handlers/search.js";
 import { createRouter, type Router } from "./web/router.js";
@@ -245,6 +248,16 @@ export function createApp(deps: AppDeps): App {
   });
 
   registerPortalsRoutes(router, { portals, health, connections, unavailable: new Map() });
+
+  // Estudio de LinkedIn (002). Voz, historias, planes y borradores van cifrados (FR-027).
+  registerLinkedinRoutes(router, {
+    clock,
+    connections,
+    consents,
+    audit,
+    weeks: createStudioWeeksRepo(db, clock, ids, cipher),
+    drafts: createStudioDraftsRepo(db, clock, ids, cipher),
+  });
   // Administrar portales (FR-030 a FR-030c).
   registerAdminPortalsRoutes(router, { portals, health, audit });
 

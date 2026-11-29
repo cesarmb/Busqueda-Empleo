@@ -42,30 +42,30 @@ purga.
 
 ### Pruebas (primero, en rojo)
 
-- [ ] T005 [P] Prueba en tests/unit/domain/permissions.test.ts: `linkedin` está en `ALL_SECTIONS` y en el máximo de ambos roles, y `defaultSections` la incluye para cuentas nuevas
-- [ ] T006 [P] Prueba en tests/integration/db.test.ts: la migración 005 reconstruye `user_sections` conservando todos los permisos, acepta `'linkedin'`, se la asigna solo a los administradores activos (FR-001a), agrega `purpose` a `cv_consents` con `'ranking'` en los existentes y crea las 4 tablas `studio_*`
-- [ ] T007 [P] Prueba en tests/integration/consents-repo.test.ts: el consentimiento es vigente por `(usuario, proveedor, propósito)`; retirar el del estudio no toca el del ranking y viceversa (FR-015b)
-- [ ] T008 [P] Prueba en tests/integration/studio-repos.test.ts: voces, historias, semanas y borradores se guardan cifrados (la columna no contiene el texto en claro), solo su dueño los lee y la eliminación definitiva los borra (FR-027)
-- [ ] T009 [P] Prueba en tests/integration/retention.test.ts: la purga borra semanas y borradores no aprobados 90 días después del fin de su semana y conserva los aprobados, la voz y las historias (FR-027a)
-- [ ] T010 [P] Prueba en tests/integration/studio-routes.test.ts: `GET /linkedin` responde 200 con las 5 fases (Comunidad y Métricas como "Próximamente") y el tablero de 6 columnas; sin sesión → 302; sin la sección → 403; un id de otra persona → 404
-- [ ] T011 [P] Prueba en tests/integration/route-permissions.test.ts: todas las rutas de contracts/http-routes.md exigen la sección `linkedin` y CSRF en `POST`
-- [ ] T012 [P] Prueba en tests/unit/domain/studio/week.test.ts: lunes de la semana en hora de México para cualquier fecha, fin de semana y semana anterior y siguiente
-- [ ] T013 [P] Prueba en tests/integration/studio-consent.test.ts: aceptar y retirar el consentimiento del estudio no toca el del ranking y viceversa; la pantalla muestra el texto del proveedor preferido con su versión (FR-015a, FR-015b)
+- [X] T005 [P] Prueba en tests/unit/domain/permissions.test.ts: `linkedin` está en `ALL_SECTIONS` y en el máximo de ambos roles, y `defaultSections` la incluye para cuentas nuevas
+- [X] T006 [P] Prueba en tests/integration/db.test.ts: la migración 005 reconstruye `user_sections` conservando todos los permisos, acepta `'linkedin'`, se la asigna solo a los administradores activos (FR-001a), agrega `purpose` a `cv_consents` con `'ranking'` en los existentes y crea las 4 tablas `studio_*`
+- [X] T007 [P] Prueba en tests/integration/consents-repo.test.ts: el consentimiento es vigente por `(usuario, proveedor, propósito)`; retirar el del estudio no toca el del ranking y viceversa (FR-015b)
+- [X] T008 [P] Prueba en tests/integration/studio-repos.test.ts: voces, historias, semanas y borradores se guardan cifrados (la columna no contiene el texto en claro), solo su dueño los lee y la eliminación definitiva los borra (FR-027)
+- [X] T009 [P] Prueba en tests/integration/retention.test.ts: la purga borra semanas y borradores no aprobados 90 días después del fin de su semana y conserva los aprobados, la voz y las historias (FR-027a)
+- [X] T010 [P] Prueba en tests/integration/studio-routes.test.ts: `GET /linkedin` responde 200 con las 5 fases (Comunidad y Métricas como "Próximamente") y el tablero de 6 columnas; sin sesión → 302; sin la sección → 403; un id de otra persona → 404
+- [X] T011 [P] Prueba en tests/integration/route-permissions.test.ts: todas las rutas de contracts/http-routes.md exigen la sección `linkedin` y CSRF en `POST`
+- [X] T012 [P] Prueba en tests/unit/domain/studio/week.test.ts: lunes de la semana en hora de México para cualquier fecha, fin de semana y semana anterior y siguiente
+- [X] T013 [P] Prueba en tests/integration/studio-consent.test.ts: aceptar y retirar el consentimiento del estudio no toca el del ranking y viceversa; la pantalla muestra el texto del proveedor preferido con su versión (FR-015a, FR-015b)
 
 ### Implementación
 
-- [ ] T014 Agregar `linkedin` a `Section`, `ALL_SECTIONS` y el máximo de ambos roles en src/domain/permissions.ts y su etiqueta y ruta en `SECTION_LINKS` de src/web/views/layout.ts
-- [ ] T015 Crear src/storage/migrations/005_linkedin_studio.ts (reconstrucción de `user_sections`, asignación a administradores activos, `purpose` en `cv_consents`, tablas `studio_voices`, `studio_stories`, `studio_weeks`, `studio_drafts` según data-model.md) y registrarla en src/storage/db.ts
-- [ ] T016 Agregar el propósito a `grant`, `revoke` y `active` en src/storage/repositories/consents.ts, con `'ranking'` como valor de los usos existentes en src/web/handlers/cv.ts y src/jobs/rank-search.ts
-- [ ] T017 [P] Crear src/storage/repositories/studio-voices.ts y studio-stories.ts con contenido cifrado por el `Cipher`
-- [ ] T018 [P] Crear src/storage/repositories/studio-weeks.ts y studio-drafts.ts con contenido cifrado y `status`, `week_start`, `score_total`, `scores`, `approved_at` en claro
-- [ ] T019 Agregar las 4 tablas a `PERSONAL_TABLES` en src/storage/repositories/users.ts
-- [ ] T020 Extender `purgeExpired` en src/jobs/retention.ts con la regla de 90 días y sumar `studioWeeks` y `studioDrafts` al resultado
-- [ ] T021 Crear src/web/views/studio-consent-texts.ts con un texto por proveedor y su versión (qué se envía, para qué y quién paga) y las rutas `POST /linkedin/consent` y `POST /linkedin/consent/revoke`
-- [ ] T022 Crear src/domain/studio/week.ts (semana de lunes a domingo en hora de México, con `Clock` inyectado)
-- [ ] T023 Crear src/web/views/linkedin.ts con la estructura de la pantalla: barra de 5 fases con indicadores (Estrategia: "plan listo · N cuentas"; Creación: "N borradores"; Calidad: "huella N"; Comunidad y Métricas: "Próximamente"), zona de la fase activa y tablero de 6 columnas; y src/web/handlers/linkedin.ts con `GET /linkedin` (`?phase=`, `?week=`, `?draft=`)
-- [ ] T024 Conectar repositorios y rutas del estudio en src/app.ts
-- [ ] T025 Agregar en public/css/app.css la base del estudio (rejilla de 2 columnas, pasos de fase, tablero con desplazamiento horizontal propio) con los tokens Retícula y reglas para menos de 720 px
+- [X] T014 Agregar `linkedin` a `Section`, `ALL_SECTIONS` y el máximo de ambos roles en src/domain/permissions.ts y su etiqueta y ruta en `SECTION_LINKS` de src/web/views/layout.ts
+- [X] T015 Crear src/storage/migrations/005_linkedin_studio.ts (reconstrucción de `user_sections`, asignación a administradores activos, `purpose` en `cv_consents`, tablas `studio_voices`, `studio_stories`, `studio_weeks`, `studio_drafts` según data-model.md) y registrarla en src/storage/db.ts
+- [X] T016 Agregar el propósito a `grant`, `revoke` y `active` en src/storage/repositories/consents.ts, con `'ranking'` como valor de los usos existentes en src/web/handlers/cv.ts y src/jobs/rank-search.ts
+- [X] T017 [P] Crear src/storage/repositories/studio-voices.ts y studio-stories.ts con contenido cifrado por el `Cipher`
+- [X] T018 [P] Crear src/storage/repositories/studio-weeks.ts y studio-drafts.ts con contenido cifrado y `status`, `week_start`, `score_total`, `scores`, `approved_at` en claro
+- [X] T019 Agregar las 4 tablas a `PERSONAL_TABLES` en src/storage/repositories/users.ts
+- [X] T020 Extender `purgeExpired` en src/jobs/retention.ts con la regla de 90 días y sumar `studioWeeks` y `studioDrafts` al resultado
+- [X] T021 Crear src/web/views/studio-consent-texts.ts con un texto por proveedor y su versión (qué se envía, para qué y quién paga) y las rutas `POST /linkedin/consent` y `POST /linkedin/consent/revoke`
+- [X] T022 Crear src/domain/studio/week.ts (semana de lunes a domingo en hora de México, con `Clock` inyectado)
+- [X] T023 Crear src/web/views/linkedin.ts con la estructura de la pantalla: barra de 5 fases con indicadores (Estrategia: "plan listo · N cuentas"; Creación: "N borradores"; Calidad: "huella N"; Comunidad y Métricas: "Próximamente"), zona de la fase activa y tablero de 6 columnas; y src/web/handlers/linkedin.ts con `GET /linkedin` (`?phase=`, `?week=`, `?draft=`)
+- [X] T024 Conectar repositorios y rutas del estudio en src/app.ts
+- [X] T025 Agregar en public/css/app.css la base del estudio (rejilla de 2 columnas, pasos de fase, tablero con desplazamiento horizontal propio) con los tokens Retícula y reglas para menos de 720 px
 
 **Checkpoint**: la sección aparece con su permiso, guarda datos cifrados y se purga; las historias pueden empezar.
 

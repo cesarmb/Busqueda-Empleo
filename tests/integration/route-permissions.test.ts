@@ -14,6 +14,8 @@ interface RouteRow {
 }
 
 const CONTRACT = "specs/001-job-search-portal/contracts/http-routes.md";
+/** 002: todas sus rutas son de la sección linkedin; la tabla no tiene columna de sección. */
+const STUDIO_CONTRACT = "specs/002-linkedin-studio/contracts/http-routes.md";
 /** La atiende el servidor antes del enrutador (se prueba en server-headers.test.ts). */
 const SERVED_BY_SERVER = new Set(["/robots.txt"]);
 const PARAMS: Readonly<Record<string, string>> = { id: "no-existe", provider: "anthropic", tool: "apify" };
@@ -25,8 +27,15 @@ function contractRoutes(): RouteRow[] {
     if (m !== null)
       rows.push({ method: m[1] as "GET" | "POST", path: m[2] ?? "", access: m[3] as RouteRow["access"] });
   }
+  for (const line of readFileSync(STUDIO_CONTRACT, "utf8").split("\n")) {
+    const m = /^\| (GET|POST) \| `([^`]+)`/.exec(line);
+    if (m !== null) rows.push({ method: m[1] as "GET" | "POST", path: m[2] ?? "", access: "linkedin" });
+  }
   return rows;
 }
+
+/** Del estudio, las rutas que todavía no existen (se construyen historia por historia). */
+const notBuiltYet = (res: AppResponse) => res.status === 404 && res.body === "No encontrado";
 
 const concrete = (path: string) => path.replace(/:([a-z]+)/g, (_, name: string) => PARAMS[name] ?? "x");
 
@@ -58,7 +67,14 @@ async function setup() {
   // Carla tenía sesión y la dieron de baja.
   const carla = await w.login("carla@b.mx");
   await admin.post(`/admin/users/${ids["carla@b.mx"]}/deactivate`);
-  return { w, carla };
+  // Las rutas del estudio que aún no existen se prueban cuando existan; mientras, quedan como pendientes.
+  const probe = await w.login(ADMIN_EMAIL);
+  const pending = new Set<RouteRow>();
+  for (const r of contractRoutes().filter((x) => x.access === "linkedin")) {
+    if (notBuiltYet(await send(probe, r))) pending.add(r);
+  }
+  const built = (r: RouteRow) => ![...pending].some((p) => p.method === r.method && p.path === r.path);
+  return { w, carla, pending, built };
 }
 
 const send = (
@@ -78,6 +94,7 @@ describe("permisos de todas las rutas del contrato", () => {
       "search",
       "portals",
       "connect",
+      "linkedin",
       "admin_portals",
       "admin_users",
     ]) {
@@ -89,8 +106,8 @@ describe("permisos de todas las rutas del contrato", () => {
   });
 
   it("sin sesión: las públicas responden y las demás llevan al login", async () => {
-    const { w } = await setup();
-    for (const r of routes.filter((x) => !SERVED_BY_SERVER.has(x.path))) {
+    const { w, built } = await setup();
+    for (const r of routes.filter((x) => built(x) && !SERVED_BY_SERVER.has(x.path))) {
       const res = await send(w.anonymous, r);
       if (r.access === "pública") assert.ok(allowed(res), `${r.method} ${r.path} → ${res.status}`);
       else assert.ok(toLogin(res), `${r.method} ${r.path} → ${res.status}`);
@@ -98,9 +115,9 @@ describe("permisos de todas las rutas del contrato", () => {
   });
 
   it("con rol usuario: entra a sus secciones y recibe 403 en las de administración", async () => {
-    const { w } = await setup();
+    const { w, built } = await setup();
     const userMax = maxSections("user");
-    for (const r of routes.filter((x) => x.access !== "pública")) {
+    for (const r of routes.filter((x) => built(x) && x.access !== "pública")) {
       const ana = await w.login("ana@b.mx"); // sesión nueva en cada ruta: /logout la cierra
       const res = await send(ana, r);
       const expected = r.access === "cualquiera" || userMax.includes(r.access as Section);
@@ -110,8 +127,8 @@ describe("permisos de todas las rutas del contrato", () => {
   });
 
   it("con rol usuario sin la sección: 403 en todo salvo Home y cerrar sesión", async () => {
-    const { w } = await setup();
-    for (const r of routes.filter((x) => x.access !== "pública")) {
+    const { w, built } = await setup();
+    for (const r of routes.filter((x) => built(x) && x.access !== "pública")) {
       const beto = await w.login("beto@b.mx");
       const res = await send(beto, r);
       const expected = r.access === "cualquiera" || r.access === "home";
@@ -121,8 +138,8 @@ describe("permisos de todas las rutas del contrato", () => {
   });
 
   it("con rol administrador: entra a todas las rutas", async () => {
-    const { w } = await setup();
-    for (const r of routes.filter((x) => x.access !== "pública")) {
+    const { w, built } = await setup();
+    for (const r of routes.filter((x) => built(x) && x.access !== "pública")) {
       const admin = await w.login(ADMIN_EMAIL);
       const res = await send(admin, r);
       assert.ok(allowed(res), `${r.method} ${r.path} → ${res.status}`);
@@ -130,20 +147,25 @@ describe("permisos de todas las rutas del contrato", () => {
   });
 
   it("con una cuenta dada de baja: toda ruta con sesión lleva al login", async () => {
-    const { carla } = await setup();
-    for (const r of routes.filter((x) => x.access !== "pública")) {
+    const { carla, built } = await setup();
+    for (const r of routes.filter((x) => built(x) && x.access !== "pública")) {
       assert.ok(toLogin(await send(carla, r)), `${r.method} ${r.path}`);
     }
   });
 
   it("todo POST sin el token CSRF de la sesión responde 403", async () => {
-    const { w } = await setup();
+    const { w, built } = await setup();
     const admin = await w.login(ADMIN_EMAIL);
-    for (const r of routes.filter((x) => x.method === "POST" && x.access !== "pública")) {
+    for (const r of routes.filter((x) => built(x) && x.method === "POST" && x.access !== "pública")) {
       const res = await w.app.router.handle(
         appRequest("POST", concrete(r.path), { cookie: admin.cookie, form: { _csrf: "otro" } }),
       );
       assert.equal(res.status, 403, r.path);
     }
+  });
+
+  it("las rutas del estudio que aún no existen quedan registradas como pendientes", async (t) => {
+    const { pending } = await setup();
+    for (const r of pending) t.todo(`${r.method} ${r.path}: se construye en su historia`);
   });
 });

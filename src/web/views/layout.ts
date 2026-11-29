@@ -8,6 +8,7 @@ export const SECTION_LINKS: Readonly<Record<Section, { readonly label: string; r
   search: { label: "Buscar", href: "/search" },
   portals: { label: "Portales", href: "/portals" },
   connect: { label: "Conectar", href: "/connect" },
+  linkedin: { label: "LinkedIn", href: "/linkedin" },
   admin_portals: { label: "Administrar portales", href: "/admin/portals" },
   admin_users: { label: "Administrar usuarios", href: "/admin/users" },
 };

@@ -1,11 +1,16 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { createCipher } from "../../src/adapters/crypto.js";
 import { purgeExpired, RETENTION_DAYS } from "../../src/jobs/retention.js";
 import type { Database } from "../../src/storage/db.js";
 import { createAuditRepo } from "../../src/storage/repositories/audit.js";
 import { createExportsRepo } from "../../src/storage/repositories/exports.js";
 import { createHealthRepo } from "../../src/storage/repositories/health.js";
 import { createSearchesRepo } from "../../src/storage/repositories/searches.js";
+import { createStudioDraftsRepo } from "../../src/storage/repositories/studio-drafts.js";
+import { createStudioStoriesRepo } from "../../src/storage/repositories/studio-stories.js";
+import { createStudioVoicesRepo } from "../../src/storage/repositories/studio-voices.js";
+import { createStudioWeeksRepo } from "../../src/storage/repositories/studio-weeks.js";
 import { createUsersRepo } from "../../src/storage/repositories/users.js";
 import { createVacanciesRepo } from "../../src/storage/repositories/vacancies.js";
 import { createSessionStore } from "../../src/web/session.js";
@@ -72,7 +77,14 @@ describe("purga diaria", () => {
     health.record("occ", true, null);
 
     const result = purgeExpired(db, clock.now());
-    assert.deepEqual(result, { searches: 1, healthEvents: 1, sessions: 0, oauthStates: 0 });
+    assert.deepEqual(result, {
+      searches: 1,
+      healthEvents: 1,
+      sessions: 0,
+      oauthStates: 0,
+      studioWeeks: 0,
+      studioDrafts: 0,
+    });
     assert.equal(count(db, "search_jobs"), 1);
     assert.equal(count(db, "vacancies"), 1);
     assert.equal(count(db, "exports"), 1);
@@ -111,7 +123,65 @@ describe("purga diaria", () => {
       healthEvents: 0,
       sessions: 1,
       oauthStates: 1,
+      studioWeeks: 0,
+      studioDrafts: 0,
     });
     assert.equal(count(db, "sessions"), 1);
+  });
+
+  it("borra planes y borradores no aprobados 90 días después de su semana; conserva aprobados, voz e historias (FR-027a)", () => {
+    const db = freshDb();
+    const clock = new FakeClock("2026-08-03T18:00:00.000Z");
+    const ids = new SequentialIdGenerator();
+    const cipher = createCipher(Buffer.alloc(32, 7), new FakeRandom());
+    const ana = createUsersRepo(db, clock, ids).create({ email: "ana@b.mx", name: "Ana", role: "user" }).id;
+    const weeks = createStudioWeeksRepo(db, clock, ids, cipher);
+    const drafts = createStudioDraftsRepo(db, clock, ids, cipher);
+    createStudioVoicesRepo(db, clock, cipher).save(ana, {
+      whoIAm: "x",
+      audience: "",
+      tone: "",
+      wordsIUse: [],
+      wordsIAvoid: [],
+      topics: [],
+    });
+    createStudioStoriesRepo(db, clock, ids, cipher).create(ana, {
+      topic: "role",
+      question: "q",
+      answer: "a",
+    });
+    const plan = { days: Array.from({ length: 7 }, () => ({ mode: "engage" as const })), accounts: [] };
+    const content = { idea: "", hooks: [], chosenHook: null, text: "t", unsupported: [] };
+    const draft = (weekStart: string, approved: boolean) => {
+      const d = drafts.create(ana, {
+        weekStart,
+        dayIndex: null,
+        status: "quality",
+        language: "es",
+        formulaId: null,
+        content,
+      });
+      if (approved) drafts.update(ana, d.id, { status: "approved", approvedAt: clock.now().toISOString() });
+      return d.id;
+    };
+    // Semana del 3 al 9 de agosto: termina el 9, se borra a partir del 8 de noviembre (9 + 90 días).
+    weeks.save(ana, "2026-08-03", plan);
+    const oldDraft = draft("2026-08-03", false);
+    const oldApproved = draft("2026-08-03", true);
+    // Una semana después: todavía dentro de los 90 días.
+    weeks.save(ana, "2026-08-10", plan);
+    const recentDraft = draft("2026-08-10", false);
+
+    clock.advance(97 * DAY + 6 * 3_600_000);
+    const result = purgeExpired(db, clock.now());
+    assert.equal(result.studioWeeks, 1);
+    assert.equal(result.studioDrafts, 1);
+    assert.equal(drafts.get(ana, oldDraft), undefined);
+    assert.ok(drafts.get(ana, oldApproved), "los aprobados se conservan");
+    assert.ok(drafts.get(ana, recentDraft));
+    assert.equal(weeks.get(ana, "2026-08-03"), undefined);
+    assert.ok(weeks.get(ana, "2026-08-10"));
+    assert.equal(count(db, "studio_voices"), 1);
+    assert.equal(count(db, "studio_stories"), 1);
   });
 });

@@ -8,8 +8,13 @@ import {
 } from "../../../src/domain/permissions.js";
 
 describe("permisos por sección", () => {
-  it("el rol usuario tiene como máximo home, search, portals y connect", () => {
-    assert.deepEqual(maxSections("user"), ["home", "search", "portals", "connect"]);
+  it("el rol usuario tiene como máximo home, search, portals, connect y linkedin", () => {
+    assert.deepEqual(maxSections("user"), ["home", "search", "portals", "connect", "linkedin"]);
+  });
+
+  it("una cuenta nueva recibe la sección LinkedIn con las demás de su rol (002, FR-001a)", () => {
+    assert.ok(adjustSectionsForRole("user").includes("linkedin"));
+    assert.ok(adjustSectionsForRole("admin").includes("linkedin"));
   });
 
   it("el rol administrador agrega admin_portals y admin_users", () => {
@@ -18,6 +23,7 @@ describe("permisos por sección", () => {
       "search",
       "portals",
       "connect",
+      "linkedin",
       "admin_portals",
       "admin_users",
     ]);

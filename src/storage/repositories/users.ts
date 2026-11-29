@@ -40,6 +40,10 @@ const PERSONAL_TABLES = [
   "sessions",
   "oauth_states",
   "user_sections",
+  "studio_voices",
+  "studio_stories",
+  "studio_weeks",
+  "studio_drafts",
 ] as const;
 
 type Row = Record<string, unknown>;

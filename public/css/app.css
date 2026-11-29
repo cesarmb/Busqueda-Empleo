@@ -947,6 +947,168 @@ main:focus {
   color: var(--muted);
 }
 
+/* ---------- Estudio de LinkedIn (002) ---------- */
+
+.studio {
+  display: grid;
+  grid-template-columns: 13rem minmax(0, 1fr);
+  gap: var(--space-8);
+  align-items: start;
+}
+
+.phases ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--text);
+}
+
+.phases .step {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+  padding: var(--space-3) var(--space-2);
+  border-bottom: 1px solid var(--border);
+  text-decoration: none;
+  color: var(--text);
+}
+
+.phases a.step:hover {
+  background: var(--surface-2);
+}
+
+.phases .step[aria-current="step"] {
+  background: var(--surface);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.phases .step small {
+  display: block;
+  margin-top: var(--space-1);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
+
+.phases .step-n {
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  border: 1px solid var(--text);
+  border-radius: 50%;
+}
+
+.phases .step[aria-current="step"] .step-n {
+  color: var(--accent-contrast);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.phases .soon {
+  color: var(--muted);
+}
+
+.phases .soon .step-n {
+  border-color: var(--border);
+}
+
+.phase {
+  min-width: 0;
+}
+
+.phase > h2 {
+  margin-top: 0;
+}
+
+.consent {
+  max-width: 44rem;
+  padding: var(--space-4) var(--space-6);
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.consent-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0 0 var(--space-6);
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+
+.board {
+  margin-top: var(--space-12);
+  border-top: 1px solid var(--text);
+}
+
+.board-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-4);
+}
+
+.board-head h2 {
+  margin-right: auto;
+  font-size: var(--text-base);
+}
+
+/* El tablero se desplaza solo hacia los lados dentro de sí mismo, nunca la página (SC-006). */
+.board-columns {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(11rem, 1fr));
+  gap: var(--space-3);
+  overflow-x: auto;
+  padding-bottom: var(--space-2);
+}
+
+.column h3 {
+  margin: 0 0 var(--space-2);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.column ul {
+  list-style: none;
+  display: grid;
+  gap: var(--space-2);
+  min-height: 3rem;
+  margin: 0;
+  padding: var(--space-2);
+  background: var(--surface-2);
+}
+
+.card a {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--text);
+  text-decoration: none;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.card a:hover {
+  border-color: var(--text);
+}
+
+.card-meta {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
+
 /* ---------- Administrar ---------- */
 
 .admin-users fieldset label {
@@ -994,6 +1156,28 @@ main:focus {
 /* ---------- Pantallas angostas ---------- */
 
 @media (max-width: 720px) {
+  .studio {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+  }
+
+  .phases ol {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+
+  .phases .step {
+    flex-direction: column;
+    align-items: center;
+    padding: var(--space-2) var(--space-1);
+    text-align: center;
+    font-size: var(--text-xs);
+  }
+
+  .phases .step small {
+    display: none;
+  }
+
   .app {
     grid-template-columns: minmax(0, 1fr);
   }

@@ -5,6 +5,7 @@ import { MIGRATION_001 } from "./migrations/001_init.js";
 import { MIGRATION_002 } from "./migrations/002_vacancy_description.js";
 import { MIGRATION_003 } from "./migrations/003_occ_via_apify.js";
 import { MIGRATION_004 } from "./migrations/004_ranking_started_at.js";
+import { MIGRATION_005 } from "./migrations/005_linkedin_studio.js";
 
 export type Database = DatabaseSync;
 
@@ -14,6 +15,7 @@ const MIGRATIONS: readonly (readonly [number, string])[] = [
   [2, MIGRATION_002],
   [3, MIGRATION_003],
   [4, MIGRATION_004],
+  [5, MIGRATION_005],
 ];
 
 export function openDatabase(path: string): Database {
@@ -28,7 +30,8 @@ export function openDatabase(path: string): Database {
   return db;
 }
 
-export function migrate(db: Database): void {
+/** `until`: solo para pruebas, aplica las migraciones hasta esa versión (simula una base anterior). */
+export function migrate(db: Database, options: { readonly until?: number } = {}): void {
   db.exec(
     "CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL)",
   );
@@ -39,7 +42,7 @@ export function migrate(db: Database): void {
       .map((r) => Number(r.version)),
   );
   for (const [version, sql] of MIGRATIONS) {
-    if (applied.has(version)) continue;
+    if (applied.has(version) || version > (options.until ?? Number.POSITIVE_INFINITY)) continue;
     db.exec("BEGIN");
     try {
       db.exec(sql);

@@ -33,7 +33,7 @@ describe("administrar usuarios", () => {
     assert.equal(res.status, 303);
     const beto = w.users.findByEmail("beto@b.mx");
     assert.ok(beto);
-    assert.deepEqual(w.users.sections(beto.id), ["home", "search", "portals", "connect"]);
+    assert.deepEqual(w.users.sections(beto.id), ["home", "search", "portals", "connect", "linkedin"]);
     const again = await w.http.post("/admin/users", { email: "beto@b.mx", name: "Otro", role: "user" });
     assert.equal(again.status, 409);
     assert.match(String(again.body), /Ya existe/);
@@ -80,9 +80,9 @@ describe("administrar usuarios", () => {
     await w.http.post(`/admin/users/${ana.id}/sections`, { sections: ["home"] });
     assert.equal((await w.http.post(`/admin/users/${ana.id}/role`, { role: "admin" })).status, 303);
     assert.equal(w.users.findById(ana.id)?.role, "admin");
-    assert.equal(w.users.sections(ana.id).length, 6);
+    assert.equal(w.users.sections(ana.id).length, 7);
     await w.http.post(`/admin/users/${ana.id}/role`, { role: "user" });
-    assert.deepEqual(w.users.sections(ana.id), ["home", "search", "portals", "connect"]);
+    assert.deepEqual(w.users.sections(ana.id), ["home", "search", "portals", "connect", "linkedin"]);
     assert.equal((await w.http.post(`/admin/users/${ana.id}/role`, { role: "jefe" })).status, 422);
   });
 

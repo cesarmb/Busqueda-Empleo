@@ -44,7 +44,7 @@ describe("sesiones", () => {
     const created = store.create(ana.id);
     const ctx = store.resolve(cookieValue(created.setCookie));
     assert.equal(ctx?.user.email, "ana@example.com");
-    assert.deepEqual(ctx?.sections, ["home", "search", "portals", "connect"]);
+    assert.deepEqual(ctx?.sections, ["home", "search", "portals", "connect", "linkedin"]);
     assert.equal(ctx?.csrfToken, created.csrfToken);
   });
 

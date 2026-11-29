@@ -20,13 +20,13 @@ describe("repositorio de usuarios", () => {
     const u = users.create({ email: "Ana@Example.com", name: "Ana", role: "user" });
     assert.equal(u.email, "ana@example.com");
     assert.equal(u.status, "active");
-    assert.deepEqual(users.sections(u.id), ["home", "search", "portals", "connect"]);
+    assert.deepEqual(users.sections(u.id), ["home", "search", "portals", "connect", "linkedin"]);
   });
 
-  it("un administrador nuevo recibe las seis secciones", () => {
+  it("un administrador nuevo recibe las siete secciones", () => {
     const { users } = setup();
     const u = users.create({ email: "root@example.com", name: "Root", role: "admin" });
-    assert.equal(users.sections(u.id).length, 6);
+    assert.equal(users.sections(u.id).length, 7);
   });
 
   it("rechaza un correo repetido aunque cambien las mayúsculas", () => {

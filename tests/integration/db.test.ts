@@ -93,3 +93,63 @@ describe("migraciones", () => {
     insert.run("c3", "ai_gemini", 0);
   });
 });
+
+describe("migración 005: estudio de LinkedIn", () => {
+  function preStudioDb() {
+    const db = openDatabase(":memory:");
+    migrate(db, { until: 4 });
+    const now = "2026-11-28T00:00:00.000Z";
+    const user = db.prepare(
+      "INSERT INTO users (id, email, name, role, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+    );
+    user.run("a1", "admin@b.mx", "Admin", "admin", "active", now, now);
+    user.run("a2", "baja@b.mx", "Baja", "admin", "deactivated", now, now);
+    user.run("u1", "ana@b.mx", "Ana", "user", "active", now, now);
+    const section = db.prepare("INSERT INTO user_sections (user_id, section) VALUES (?, ?)");
+    for (const s of ["home", "search", "admin_users"]) section.run("a1", s);
+    section.run("a2", "home");
+    for (const s of ["home", "connect"]) section.run("u1", s);
+    db.prepare(
+      "INSERT INTO cv_consents (id, user_id, provider, granted_at, revoked_at, text_version) VALUES ('c1', 'u1', 'gemini', ?, NULL, 'v1')",
+    ).run(now);
+    return db;
+  }
+  const sectionsOf = (db: ReturnType<typeof openDatabase>, id: string) =>
+    db
+      .prepare("SELECT section FROM user_sections WHERE user_id = ? ORDER BY section")
+      .all(id)
+      .map((r) => String(r.section));
+
+  it("conserva los permisos, acepta 'linkedin' y se la da solo a los administradores activos (FR-001a)", () => {
+    const db = preStudioDb();
+    migrate(db);
+    assert.deepEqual(sectionsOf(db, "a1"), ["admin_users", "home", "linkedin", "search"]);
+    assert.deepEqual(sectionsOf(db, "a2"), ["home"], "un administrador dado de baja no la recibe");
+    assert.deepEqual(sectionsOf(db, "u1"), ["connect", "home"], "un usuario existente no la recibe");
+    db.prepare("INSERT INTO user_sections (user_id, section) VALUES ('u1', 'linkedin')").run();
+    assert.throws(() =>
+      db.prepare("INSERT INTO user_sections (user_id, section) VALUES ('u1', 'otra')").run(),
+    );
+  });
+
+  it("los consentimientos existentes quedan con propósito 'ranking' y se acepta 'studio'", () => {
+    const db = preStudioDb();
+    migrate(db);
+    assert.equal(db.prepare("SELECT purpose FROM cv_consents WHERE id = 'c1'").get()?.purpose, "ranking");
+    assert.throws(() =>
+      db
+        .prepare(
+          "INSERT INTO cv_consents (id, user_id, provider, granted_at, text_version, purpose) VALUES ('c2', 'u1', 'gemini', 'x', 'v', 'otro')",
+        )
+        .run(),
+    );
+  });
+
+  it("crea las tablas del estudio", () => {
+    const db = preStudioDb();
+    migrate(db);
+    const names = tableNames(db);
+    for (const t of ["studio_voices", "studio_stories", "studio_weeks", "studio_drafts"])
+      assert.ok(names.includes(t), `falta la tabla ${t}`);
+  });
+});
