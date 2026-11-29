@@ -378,6 +378,61 @@ describe("ranking de punta a punta", () => {
     }
   });
 
+  describe("avance guardado por lote", () => {
+    const busy = { ok: false, error: "unavailable" } as const;
+    const titles = Array.from({ length: 120 }, (_, i) => `Java ${i + 1}`);
+    const scored = (w: ReturnType<typeof world>, jobId: string) =>
+      w.vacancies.all(jobId).filter((v) => v.score !== null);
+
+    it("si un lote falla, los lotes que ya salieron bien quedan guardados y el mensaje lo dice", async () => {
+      // Visto con Gemini en Fly.io: fallaba el tercer lote y se perdían los dos primeros (y la cuota gastada).
+      const { provider } = fakeProvider(["score", busy, busy, busy]);
+      const w = world(provider, titles);
+      ready(w);
+      const job = w.create();
+      await w.run(job.id);
+      const failed = w.searches.get(job.id);
+      assert.equal(failed?.rankingStatus, "failed");
+      assert.equal(scored(w, job.id).length, 50, "el primer lote de 50 se guardó");
+      assert.match(failed?.rankingError ?? "", /50 de 120/);
+      assert.match(failed?.rankingError ?? "", /solo las que faltan/);
+    });
+
+    it("al recalcular un ranking fallido con el mismo proveedor solo pide las vacantes que faltan", async () => {
+      const { provider, calls } = fakeProvider(["score", busy, busy, busy, "score"]);
+      const w = world(provider, titles);
+      ready(w);
+      const job = w.create();
+      await w.run(job.id);
+      const before = calls.length;
+      assert.equal(
+        await rankSearch(w.rankDeps, job.id, new AbortController().signal, { resume: true }),
+        "done",
+      );
+      const sent = calls.slice(before).flatMap((c) => c.request.vacancies.map((v) => v.id));
+      assert.equal(sent.length, 70, "solo las 70 sin puntaje");
+      const all = w.vacancies.all(job.id);
+      assert.ok(all.every((v) => v.score !== null && v.rank !== null));
+      assert.deepEqual(
+        all.map((v) => v.rank).sort((a, b) => (a ?? 0) - (b ?? 0)),
+        Array.from({ length: 120 }, (_, i) => i + 1),
+        "el ranking final cubre las 120 sin repetir lugares",
+      );
+    });
+
+    it("sin reanudar (ranking terminado u otro proveedor) se vuelven a pedir todas", async () => {
+      const { provider, calls } = fakeProvider(["score"]);
+      const w = world(provider, titles);
+      ready(w);
+      const job = w.create();
+      await w.run(job.id);
+      const before = calls.length;
+      assert.equal(await rankSearch(w.rankDeps, job.id, new AbortController().signal), "done");
+      const sent = calls.slice(before).flatMap((c) => c.request.vacancies);
+      assert.equal(sent.length, 120);
+    });
+  });
+
   it("'invalid_key' marca la conexión como caducada y pide reconectarla en Conectar", async () => {
     const { provider } = fakeProvider([{ ok: false, error: "invalid_key" }]);
     const w = world(provider);
@@ -399,6 +454,7 @@ describe("ranking de punta a punta", () => {
     w.searches.setStatus(job.id, "done");
     w.searches.setRanking(job.id, "failed", "anthropic", "falló");
     const reranked: string[] = [];
+    const resumes: boolean[] = [];
     const sessions = createSessionStore({
       db,
       clock,
@@ -416,8 +472,9 @@ describe("ranking de punta a punta", () => {
       queue: { kick: () => {}, cancel: () => true },
       clock,
       rankingFor: (id) => (w.consents.active(id, "anthropic") === undefined ? null : "anthropic"),
-      rerank: async (id) => {
+      rerank: async (id, options) => {
         reranked.push(id);
+        resumes.push(options.resume);
       },
     });
     const s = sessions.create(userId);
@@ -430,10 +487,16 @@ describe("ranking de punta a punta", () => {
     assert.equal(res.status, 303);
     assert.deepEqual(reranked, [job.id]);
     assert.equal(w.searches.get(job.id)?.rankingStatus, "pending");
+    assert.deepEqual(resumes, [true], "falló con el mismo proveedor: reanuda");
+
+    // Si falló con otro proveedor, se recalcula todo para no mezclar puntajes de modelos distintos.
+    w.searches.setRanking(job.id, "failed", "gemini", "falló");
+    await router.handle(req());
+    assert.deepEqual(resumes, [true, false]);
 
     w.searches.setRanking(job.id, "failed", "anthropic", "falló");
     w.consents.revoke(userId, "anthropic");
     assert.equal((await router.handle(req())).status, 409);
-    assert.deepEqual(reranked, [job.id]);
+    assert.deepEqual(reranked, [job.id, job.id]);
   });
 });

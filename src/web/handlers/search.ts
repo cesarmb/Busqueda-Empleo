@@ -44,7 +44,7 @@ export function registerSearchRoutes(
     /** Proveedor con el que se rankearía una búsqueda nueva del usuario; null si falta CV, llave o consentimiento. */
     readonly rankingFor?: (userId: string) => AiProvider | null;
     /** Recalcula el ranking en segundo plano. */
-    readonly rerank?: (jobId: string) => Promise<unknown>;
+    readonly rerank?: (jobId: string, options: { readonly resume: boolean }) => Promise<unknown>;
     /** Estado del CV, del proveedor preferido y del consentimiento para el panel de ranking. */
     readonly rankingPanel?: (userId: string) => RankingPanel;
     /** Exportaciones hechas de una búsqueda, para mostrar los enlaces a las hojas creadas. */
@@ -178,8 +178,10 @@ export function registerSearchRoutes(
         "<p>No se puede recalcular el ranking: revisa que tengas CV, un proveedor de IA conectado en Conectar y tu consentimiento vigente.</p>",
       );
     }
+    // Un ranking que falló con este mismo proveedor se reanuda; si no, se recalcula todo.
+    const resume = job.rankingStatus === "failed" && job.rankingProvider === provider;
     deps.searches.setRanking(job.id, "pending", provider, null);
-    void deps.rerank(job.id).catch(() => {
+    void deps.rerank(job.id, { resume }).catch(() => {
       deps.searches.setRanking(job.id, "failed", provider, "No se pudo recalcular el ranking.");
     });
     return { status: 303, headers: { location: `/search/${job.id}` }, body: "" };

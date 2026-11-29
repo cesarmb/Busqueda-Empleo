@@ -67,7 +67,20 @@ export function rankingProviderFor(deps: RankDeps, userId: string): AiProvider |
   return preferred.provider;
 }
 
-export async function rankSearch(deps: RankDeps, jobId: string, signal: AbortSignal): Promise<RankingStatus> {
+export interface RankOptions {
+  /**
+   * Reanudar un ranking fallido con el mismo proveedor: conserva los puntajes ya guardados y solo pide las
+   * vacantes que faltan. Sin esto se recalcula todo (no se mezclan puntajes de modelos distintos).
+   */
+  readonly resume?: boolean;
+}
+
+export async function rankSearch(
+  deps: RankDeps,
+  jobId: string,
+  signal: AbortSignal,
+  options: RankOptions = {},
+): Promise<RankingStatus> {
   const job = deps.searches.get(jobId);
   if (job === undefined) throw new Error(`No existe la búsqueda ${jobId}`);
 
@@ -82,19 +95,28 @@ export async function rankSearch(deps: RankDeps, jobId: string, signal: AbortSig
   }
   deps.searches.setRanking(job.id, "pending", providerId, null);
 
+  if (options.resume !== true) deps.vacancies.clearRanking(job.id);
   const stored = deps.vacancies.all(job.id);
-  const rankable: RankableVacancy[] = stored.map((v) => ({
-    id: v.id,
-    title: v.title,
-    company: v.company,
-    modality: v.modality,
-    location: v.location,
-    salary: v.salary,
-    publishedOn: v.publishedOn,
-    english: v.english,
-    applicants: v.applicants,
-    description: v.description,
-  }));
+  // Lo que ya tiene puntaje (de un intento anterior con este proveedor) no se vuelve a pedir.
+  const rankings: Ranking[] = stored.flatMap((v) =>
+    v.score === null || v.scoreSource === null
+      ? []
+      : [{ vacancyId: v.id, score: v.score, why: v.why ?? "", source: v.scoreSource }],
+  );
+  const rankable: RankableVacancy[] = stored
+    .filter((v) => v.score === null)
+    .map((v) => ({
+      id: v.id,
+      title: v.title,
+      company: v.company,
+      modality: v.modality,
+      location: v.location,
+      salary: v.salary,
+      publishedOn: v.publishedOn,
+      english: v.english,
+      applicants: v.applicants,
+      description: v.description,
+    }));
 
   const timeoutMs = deps.callTimeoutMs ?? CALL_TIMEOUT_MS;
   const askOnce = async (batch: readonly RankableVacancy[]): Promise<RankingOutcome> => {
@@ -143,27 +165,36 @@ export async function rankSearch(deps: RankDeps, jobId: string, signal: AbortSig
     return outcome;
   };
 
-  const rankings: Ranking[] = [];
+  // Cada respuesta se guarda en cuanto llega: si después falla otro lote, el avance no se pierde.
+  const keep = (received: readonly Ranking[]): void => {
+    rankings.push(...received);
+    deps.vacancies.saveScores(job.id, received);
+  };
   for (const batch of toBatches(rankable, BATCH_SIZE)) {
     let pending: readonly RankableVacancy[] = batch;
     for (let attempt = 0; pending.length > 0; attempt += 1) {
       const outcome = await ask(pending);
       if (outcome.ok) {
-        rankings.push(...outcome.rankings);
+        keep(outcome.rankings);
         break;
       }
       const partial = outcome.partial ?? [];
       if (outcome.error !== "invalid_output" || partial.length === 0 || attempt >= MISSING_RETRIES) {
+        keep(partial);
         if (outcome.error === "invalid_key") deps.connections.markExpired(job.userId, aiTool(providerId));
+        const progress =
+          rankings.length === 0
+            ? ""
+            : ` Se guardó el avance: ${rankings.length} de ${stored.length} vacantes ya tienen puntaje; «Recalcular ranking» pide solo las que faltan.`;
         deps.searches.setRanking(
           job.id,
           "failed",
           providerId,
-          rankingErrorMessage(providerId, outcome.error),
+          `${rankingErrorMessage(providerId, outcome.error)}${progress}`,
         );
         return "failed";
       }
-      rankings.push(...partial);
+      keep(partial);
       const done = new Set(partial.map((r) => r.vacancyId));
       pending = pending.filter((v) => !done.has(v.id));
     }

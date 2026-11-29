@@ -215,7 +215,7 @@ export function createApp(deps: AppDeps): App {
     queue,
     clock,
     rankingFor: (userId) => rankingProviderFor(rankDeps, userId),
-    rerank: (jobId) => rankSearch(rankDeps, jobId, new AbortController().signal),
+    rerank: (jobId, options) => rankSearch(rankDeps, jobId, new AbortController().signal, options),
     exportsFor: (jobId) => exportsRepo.list(jobId),
     apifyConnected: (userId) => connections.secretFor(userId, "apify") !== undefined,
     rankingPanel: (userId) => {

@@ -17,6 +17,18 @@ export interface VacanciesRepo {
   list(searchJobId: string, page: { readonly offset: number; readonly limit: number }): StoredVacancy[];
   all(searchJobId: string): StoredVacancy[];
   count(searchJobId: string): number;
+  /** Guarda el puntaje de un lote apenas llega, sin lugar todavía: el avance no se pierde si falla otro lote. */
+  saveScores(
+    searchJobId: string,
+    rows: readonly {
+      readonly vacancyId: string;
+      readonly score: number;
+      readonly why: string;
+      readonly source: "description" | "card";
+    }[],
+  ): void;
+  /** Borra puntajes y lugares para recalcular el ranking desde cero. */
+  clearRanking(searchJobId: string): void;
   /** Guarda ranking, puntaje, razones y fuente (FR-017, FR-017b). */
   saveRanking(
     searchJobId: string,
@@ -123,6 +135,14 @@ export function createVacanciesRepo(db: Database, ids: IdGenerator): VacanciesRe
     },
     count(searchJobId) {
       return Number(countRows.get(searchJobId)?.n ?? 0);
+    },
+    saveScores(searchJobId, rows) {
+      transaction(db, () => {
+        for (const r of rows) setRanking.run(null, r.score, r.why, r.source, r.vacancyId, searchJobId);
+      });
+    },
+    clearRanking(searchJobId) {
+      clearRanking.run(searchJobId);
     },
     saveRanking(searchJobId, rows) {
       transaction(db, () => {
