@@ -1,8 +1,15 @@
 import type { HttpResponse } from "../../domain/ports.js";
 import type { RankableVacancy } from "../../domain/ranking.js";
 import { RANKING_SCHEMA } from "../../domain/ranking.js";
-import type { AiProvider, ProviderErrorDetail, RankingOutcome } from "../../domain/ranking-provider.js";
+import type {
+  AiProvider,
+  ProviderErrorDetail,
+  RankingError,
+  RankingOutcome,
+} from "../../domain/ranking-provider.js";
+import type { PostDraft, StudioOutcome } from "../../domain/studio/writer-port.js";
 import { validateRankingOutput } from "../../validation/ranking-output.js";
+import { validatePostDraft } from "../../validation/studio-output.js";
 
 /**
  * Esquema sin `minimum`/`maximum`: no todos los modos estrictos de los proveedores aceptan límites numéricos
@@ -65,4 +72,22 @@ export function httpErrorDetail(provider: AiProvider, res: HttpResponse): Provid
 /** Detalle de un fallo de red (sin respuesta) para el registro. */
 export function networkErrorDetail(provider: AiProvider, error: unknown): ProviderErrorDetail {
   return { provider, message: error instanceof Error ? error.message : String(error) };
+}
+
+/** Texto que devolvió el proveedor, o el error ya mapeado. Lo comparten el ranking y el estudio. */
+export type TextOutcome =
+  | { readonly ok: true; readonly text: string }
+  | { readonly ok: false; readonly error: RankingError };
+
+/** Valida el borrador del estudio; si no cumple, deja el motivo en el registro (sin el contenido) y es invalid_output. */
+export function draftOutcome(
+  provider: AiProvider,
+  outcome: TextOutcome,
+  report?: (detail: ProviderErrorDetail) => void,
+): StudioOutcome<PostDraft> {
+  if (!outcome.ok) return outcome;
+  const validation = validatePostDraft(outcome.text);
+  if (validation.ok) return validation;
+  report?.({ provider, message: `salida inválida del estudio: ${validation.reason}` });
+  return { ok: false, error: "invalid_output" };
 }

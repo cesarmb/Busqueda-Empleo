@@ -1,0 +1,56 @@
+// 002, contracts/studio-writer.md: ChatGPT escribe borradores del estudio con salida JSON validada.
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { createOpenAiProvider } from "../../../src/adapters/ai/openai.js";
+import { POST_DRAFT_SCHEMA } from "../../../src/domain/studio/writer-port.js";
+import { FakeHttpClient, response } from "../../helpers/fakes.js";
+import { DRAFT_REQUEST, IDEA, VALID_DRAFT } from "./studio-fixtures.js";
+
+const URL_RESPONSES = "https://api.openai.com/v1/responses";
+const reply = (text: string) =>
+  JSON.stringify({
+    status: "completed",
+    output: [{ type: "message", content: [{ type: "output_text", text }] }],
+  });
+
+function draft(http: FakeHttpClient) {
+  return createOpenAiProvider({ http, model: "modelo-config" }).draftPost(
+    "sk-usuario",
+    DRAFT_REQUEST,
+    new AbortController().signal,
+  );
+}
+
+describe("ChatGPT en el estudio", () => {
+  it("manda las instrucciones, pide el esquema estricto del borrador y no guarda la respuesta", async () => {
+    const http = new FakeHttpClient().on(URL_RESPONSES, response(200, reply(VALID_DRAFT)));
+    const outcome = await draft(http);
+    assert.equal(outcome.ok, true);
+    const body = JSON.parse(http.requests[0]?.body ?? "{}");
+    assert.equal(body.store, false);
+    assert.equal(body.model, "modelo-config");
+    const content = body.input[0].content;
+    assert.equal(content.length, 1, "no manda el CV");
+    assert.ok(String(content[0].text).includes(IDEA));
+    assert.deepEqual(body.text.format, {
+      type: "json_schema",
+      name: "post_draft",
+      schema: POST_DRAFT_SCHEMA,
+      strict: true,
+    });
+  });
+
+  it("una salida inválida es invalid_output y los errores se mapean como en el ranking", async () => {
+    const bad = new FakeHttpClient().on(URL_RESPONSES, response(200, reply("no es json")));
+    assert.deepEqual(await draft(bad), { ok: false, error: "invalid_output" });
+    const cases: [number, string, string][] = [
+      [401, '{"error":{"type":"invalid_request_error"}}', "invalid_key"],
+      [429, '{"error":{"code":"insufficient_quota"}}', "no_credit"],
+      [500, '{"error":{"type":"server_error"}}', "unavailable"],
+    ];
+    for (const [status, body, error] of cases) {
+      const http = new FakeHttpClient().on(URL_RESPONSES, response(status, body));
+      assert.deepEqual(await draft(http), { ok: false, error }, `${status}`);
+    }
+  });
+});

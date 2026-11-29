@@ -42,3 +42,17 @@ export function parseManualStatus(raw: string | null | undefined): Parsed<"publi
     ? { ok: true, value: raw }
     : { ok: false, message: "Solo se puede marcar como Publicado o Medido." };
 }
+
+export const MAX_IDEA_LENGTH = 2000;
+
+/** La idea del post; puede quedar vacía mientras se escribe, pero no pasar del máximo. */
+export function parseIdea(raw: string | null | undefined): Parsed<string> {
+  const idea = (raw ?? "").trim();
+  if (idea.length > MAX_IDEA_LENGTH) {
+    return {
+      ok: false,
+      message: `La idea no puede pasar de ${MAX_IDEA_LENGTH.toLocaleString("en-US")} caracteres.`,
+    };
+  }
+  return { ok: true, value: idea };
+}

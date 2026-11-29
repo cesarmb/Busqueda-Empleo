@@ -121,23 +121,25 @@ y enviarlo a Calidad.
 
 ### Pruebas (primero, en rojo)
 
-- [ ] T047 [P] [US2] Pruebas en tests/unit/domain/studio/hook-formulas.test.ts: hay 21 fórmulas con id F1–F21, nombre, propósito, plantilla, ejemplo en español, ejemplo en inglés y trampa; el archivo lleva la atribución MIT de `linkedin-marketing`
-- [ ] T048 [P] [US2] Pruebas en tests/unit/domain/studio/preview.test.ts: corte de "…ver más" a 3 líneas o 210 caracteres respetando palabras, y conteo contra 3,000
-- [ ] T049 [P] [US2] Pruebas en tests/unit/domain/studio/unsupported-facts.test.ts: marca números, porcentajes, montos y nombres propios del borrador que no están en idea, voz ni historias; no marca los que sí están (FR-016)
-- [ ] T050 [P] [US2] Pruebas en tests/unit/validation/studio-output.test.ts: acepta exactamente 3 ganchos de 1–300 y un cuerpo de 1–2,700; rechaza el resto como `invalid_output`
-- [ ] T051 [P] [US2] Pruebas de contrato en tests/contract/ai/studio-claude.test.ts, studio-openai.test.ts y studio-gemini.test.ts: `draftPost` arma la petición con esquema JSON, idioma, voz e historias y mapea los errores igual que el ranking, sin la llave ni el contenido en el detalle del registro
-- [ ] T052 [US2] Pruebas en tests/integration/studio-create.test.ts: crear borrador suelto o desde tarjeta; `generate` sin consentimiento del estudio → 409 y cero llamadas; con el del ranking pero sin el del estudio → 409 y cero llamadas; con consentimiento → una llamada; ninguna otra ruta llama al `StudioWriter` falso; elegir otro gancho no llama a la IA; `to-quality` mueve la tarjeta; sin IA conectada se puede escribir a mano (FR-014, FR-015, FR-015a, FR-017, FR-019); con un `StudioWriter` falso que devuelve `no_credit`, `unavailable` e `invalid_output`, la idea, la fórmula y el texto quedan iguales, se muestra el mensaje del error y se puede reintentar
+- [X] T047 [P] [US2] Cambio pedido el 2026-11-29: actualizar las pruebas de tests/unit/shared/humanizer/score.test.ts y tests/unit/client/humanizer-live-model.test.ts para que los 5 indicadores se llamen en español (Ritmo, Datos concretos, Frases de relleno, Huella tipográfica y Naturalidad) en la pantalla y en los faltantes
+- [X] T048 [P] [US2] Pruebas en tests/unit/domain/studio/hook-formulas.test.ts: hay 21 fórmulas con id F1–F21, nombre, propósito, plantilla, ejemplo en español, ejemplo en inglés y trampa; el archivo lleva la atribución MIT de `linkedin-marketing`
+- [X] T049 [P] [US2] Pruebas en tests/unit/domain/studio/preview.test.ts: corte de "…ver más" a 3 líneas o 210 caracteres respetando palabras, y conteo contra 3,000
+- [X] T050 [P] [US2] Pruebas en tests/unit/domain/studio/unsupported-facts.test.ts: marca números, porcentajes, montos y nombres propios del borrador que no están en idea, voz ni historias; no marca los que sí están (FR-016)
+- [X] T051 [P] [US2] Pruebas en tests/unit/validation/studio-output.test.ts: acepta exactamente 3 ganchos de 1–300 y un cuerpo de 1–2,700; rechaza el resto como `invalid_output`
+- [X] T052 [P] [US2] Pruebas de contrato en tests/contract/ai/studio-claude.test.ts, studio-openai.test.ts y studio-gemini.test.ts: `draftPost` arma la petición con esquema JSON, idioma, voz e historias y mapea los errores igual que el ranking, sin la llave ni el contenido en el detalle del registro
+- [X] T053 [US2] Pruebas en tests/integration/studio-create.test.ts: crear borrador suelto o desde tarjeta; `generate` sin consentimiento del estudio → 409 y cero llamadas; con el del ranking pero sin el del estudio → 409 y cero llamadas; con consentimiento → una llamada; ninguna otra ruta llama al `StudioWriter` falso; elegir otro gancho no llama a la IA; `to-quality` mueve la tarjeta; sin IA conectada se puede escribir a mano (FR-014, FR-015, FR-015a, FR-017, FR-019); con un `StudioWriter` falso que devuelve `no_credit`, `unavailable` e `invalid_output`, la idea, la fórmula y el texto quedan iguales, se muestra el mensaje del error y se puede reintentar
 
 ### Implementación
 
-- [ ] T053 [P] [US2] Crear src/domain/studio/hook-formulas.ts (F1–F20 adaptadas de `linkedin-marketing` con atribución y F21 propia; ejemplos propios en español e inglés)
-- [ ] T054 [P] [US2] Crear src/domain/studio/preview.ts
-- [ ] T055 [P] [US2] Crear src/domain/studio/unsupported-facts.ts
-- [ ] T056 [US2] Crear el puerto en src/domain/studio/writer-port.ts y su validación en src/validation/studio-output.ts según contracts/studio-writer.md
-- [ ] T057 [US2] Implementar `draftPost` en src/adapters/ai/claude.ts, openai.ts y gemini.ts con helpers compartidos en src/adapters/ai/common.ts (esquema, límite por llamada, reintentos de "no disponible")
-- [ ] T058 [US2] Agregar a src/web/handlers/linkedin.ts las rutas `drafts`, `drafts/:id`, `drafts/:id/generate` y `drafts/:id/to-quality`, guardando los datos sin respaldo en el borrador
-- [ ] T059 [US2] Crear la vista de Creación en src/web/views/linkedin-create.ts: idea, selector de las 21 fórmulas (propósito, ejemplos y trampa), idioma, Generar, los 3 ganchos para elegir, editor y vista previa con "…ver más"; mostrar los datos sin respaldo en el Centro de calidad
-- [ ] T060 [US2] Estilos de Creación en public/css/app.css (tarjetas de fórmulas y ganchos, vista previa tipo post) para escritorio y 375 px
+- [X] T054 [US2] Cambiar los nombres visibles de `PARTS` en src/shared/humanizer/score.ts a Ritmo, Datos concretos, Frases de relleno, Huella tipográfica y Naturalidad (las claves en código no cambian)
+- [X] T055 [P] [US2] Crear src/domain/studio/hook-formulas.ts (F1–F20 adaptadas de `linkedin-marketing` con atribución y F21 propia; ejemplos propios en español e inglés)
+- [X] T056 [P] [US2] Crear src/domain/studio/preview.ts
+- [X] T057 [P] [US2] Crear src/domain/studio/unsupported-facts.ts
+- [X] T058 [US2] Crear el puerto en src/domain/studio/writer-port.ts y su validación en src/validation/studio-output.ts según contracts/studio-writer.md
+- [X] T059 [US2] Implementar `draftPost` en src/adapters/ai/claude.ts, openai.ts y gemini.ts con helpers compartidos en src/adapters/ai/common.ts (esquema, límite por llamada, reintentos de "no disponible")
+- [X] T060 [US2] Agregar a src/web/handlers/linkedin.ts las rutas `drafts`, `drafts/:id`, `drafts/:id/generate` y `drafts/:id/to-quality`, guardando los datos sin respaldo en el borrador
+- [X] T061 [US2] Crear la vista de Creación en src/web/views/linkedin-create.ts: idea, selector de las 21 fórmulas (propósito, ejemplos y trampa), idioma, Generar, los 3 ganchos para elegir, editor y vista previa con "…ver más"; mostrar los datos sin respaldo en el Centro de calidad
+- [X] T062 [US2] Estilos de Creación en public/css/app.css (tarjetas de fórmulas y ganchos, vista previa tipo post) para escritorio y 375 px
 
 **Checkpoint**: US1 y US2 funcionan; la IA solo se llama con "Generar" y consentimiento del estudio.
 
@@ -152,19 +154,19 @@ exportar `plan.md`.
 
 ### Pruebas (primero, en rojo)
 
-- [ ] T061 [P] [US3] Pruebas en tests/unit/domain/studio/board.test.ts: columnas y transiciones de data-model.md, atraso de tarjetas cuyo día ya pasó, y alta, cambio o baja de tarjetas al cambiar un día del plan
-- [ ] T062 [P] [US3] Pruebas en tests/unit/domain/studio/markdown/plan-md.test.ts: exportar y volver a importar conserva el 100 % de los campos (SC-005); un archivo con líneas desconocidas importa lo reconocido y lista lo ignorado
-- [ ] T063 [P] [US3] Pruebas en tests/unit/validation/studio-plan.test.ts: día `post` con pilar, fórmula F1–F21, hora `HH:MM` e idioma; 10 cuentas en 5, 3 y 2; enlaces solo https
-- [ ] T064 [US3] Pruebas en tests/integration/studio-plan.test.ts: guardar el plan crea una tarjeta por día con post; abrir una tarjeta lleva a Creación con fórmula e idioma; marcar Publicado y Medido a mano; importar y exportar `plan.md`; cambiar de semana
+- [ ] T063 [P] [US3] Pruebas en tests/unit/domain/studio/board.test.ts: columnas y transiciones de data-model.md, atraso de tarjetas cuyo día ya pasó, y alta, cambio o baja de tarjetas al cambiar un día del plan
+- [ ] T064 [P] [US3] Pruebas en tests/unit/domain/studio/markdown/plan-md.test.ts: exportar y volver a importar conserva el 100 % de los campos (SC-005); un archivo con líneas desconocidas importa lo reconocido y lista lo ignorado
+- [ ] T065 [P] [US3] Pruebas en tests/unit/validation/studio-plan.test.ts: día `post` con pilar, fórmula F1–F21, hora `HH:MM` e idioma; 10 cuentas en 5, 3 y 2; enlaces solo https
+- [ ] T066 [US3] Pruebas en tests/integration/studio-plan.test.ts: guardar el plan crea una tarjeta por día con post; abrir una tarjeta lleva a Creación con fórmula e idioma; marcar Publicado y Medido a mano; importar y exportar `plan.md`; cambiar de semana
 
 ### Implementación
 
-- [ ] T065 [P] [US3] Crear src/domain/studio/board.ts
-- [ ] T066 [P] [US3] Crear src/domain/studio/markdown/plan-md.ts
-- [ ] T067 [US3] Crear src/validation/studio-plan.ts
-- [ ] T068 [US3] Agregar a src/web/handlers/linkedin.ts las rutas `plan`, `plan/import` y `plan.md`
-- [ ] T069 [US3] Crear la vista del plan semanal en src/web/views/linkedin-plan.ts (7 días, 10 cuentas en 3 grupos) y completar el tablero de src/web/views/linkedin.ts con tarjetas, atrasos y excepciones
-- [ ] T070 [US3] Estilos del plan y del tablero en public/css/app.css para escritorio y 375 px
+- [ ] T067 [P] [US3] Crear src/domain/studio/board.ts
+- [ ] T068 [P] [US3] Crear src/domain/studio/markdown/plan-md.ts
+- [ ] T069 [US3] Crear src/validation/studio-plan.ts
+- [ ] T070 [US3] Agregar a src/web/handlers/linkedin.ts las rutas `plan`, `plan/import` y `plan.md`
+- [ ] T071 [US3] Crear la vista del plan semanal en src/web/views/linkedin-plan.ts (7 días, 10 cuentas en 3 grupos) y completar el tablero de src/web/views/linkedin.ts con tarjetas, atrasos y excepciones
+- [ ] T072 [US3] Estilos del plan y del tablero en public/css/app.css para escritorio y 375 px
 
 **Checkpoint**: US1, US2 y US3 funcionan y el tablero conecta las fases.
 
@@ -179,19 +181,19 @@ borradores usan sin inventar datos.
 
 ### Pruebas (primero, en rojo)
 
-- [ ] T071 [P] [US4] Pruebas en tests/unit/domain/studio/markdown/voice-md.test.ts: ida y vuelta al 100 % (SC-005) y lista de lo ignorado
-- [ ] T072 [P] [US4] Pruebas en tests/unit/validation/studio-voice.test.ts: límites de data-model.md para voz e historias
-- [ ] T073 [P] [US4] Pruebas de contrato de `nextQuestion` en tests/contract/ai/studio-claude.test.ts, studio-openai.test.ts y studio-gemini.test.ts: tema válido, pregunta de 10–500, distinta de las últimas 5
-- [ ] T074 [US4] Pruebas en tests/integration/studio-voice.test.ts: guardar, importar y exportar la voz; `interview` sin consentimiento del estudio → 409 y cero llamadas; con él → una llamada; guardar, editar y borrar historias; `generate` envía la voz y las historias al `StudioWriter` falso; si la IA falla al pedir la siguiente pregunta, la pregunta anterior y la respuesta en curso no se pierden
+- [ ] T073 [P] [US4] Pruebas en tests/unit/domain/studio/markdown/voice-md.test.ts: ida y vuelta al 100 % (SC-005) y lista de lo ignorado
+- [ ] T074 [P] [US4] Pruebas en tests/unit/validation/studio-voice.test.ts: límites de data-model.md para voz e historias
+- [ ] T075 [P] [US4] Pruebas de contrato de `nextQuestion` en tests/contract/ai/studio-claude.test.ts, studio-openai.test.ts y studio-gemini.test.ts: tema válido, pregunta de 10–500, distinta de las últimas 5
+- [ ] T076 [US4] Pruebas en tests/integration/studio-voice.test.ts: guardar, importar y exportar la voz; `interview` sin consentimiento del estudio → 409 y cero llamadas; con él → una llamada; guardar, editar y borrar historias; `generate` envía la voz y las historias al `StudioWriter` falso; si la IA falla al pedir la siguiente pregunta, la pregunta anterior y la respuesta en curso no se pierden
 
 ### Implementación
 
-- [ ] T075 [P] [US4] Crear src/domain/studio/markdown/voice-md.ts
-- [ ] T076 [P] [US4] Crear src/validation/studio-voice.ts
-- [ ] T077 [US4] Implementar `nextQuestion` en src/adapters/ai/claude.ts, openai.ts y gemini.ts
-- [ ] T078 [US4] Agregar a src/web/handlers/linkedin.ts las rutas `voice`, `voice/import`, `voice.md`, `interview`, `stories`, `stories/:id` y `stories/:id/delete`, y pasar voz e historias a `draftPost`
-- [ ] T079 [US4] Crear la vista de Estrategia en src/web/views/linkedin-strategy.ts (voz, entrevista y lista de historias, junto al plan)
-- [ ] T080 [US4] Estilos de voz y entrevista en public/css/app.css para escritorio y 375 px
+- [ ] T077 [P] [US4] Crear src/domain/studio/markdown/voice-md.ts
+- [ ] T078 [P] [US4] Crear src/validation/studio-voice.ts
+- [ ] T079 [US4] Implementar `nextQuestion` en src/adapters/ai/claude.ts, openai.ts y gemini.ts
+- [ ] T080 [US4] Agregar a src/web/handlers/linkedin.ts las rutas `voice`, `voice/import`, `voice.md`, `interview`, `stories`, `stories/:id` y `stories/:id/delete`, y pasar voz e historias a `draftPost`
+- [ ] T081 [US4] Crear la vista de Estrategia en src/web/views/linkedin-strategy.ts (voz, entrevista y lista de historias, junto al plan)
+- [ ] T082 [US4] Estilos de voz y entrevista en public/css/app.css para escritorio y 375 px
 
 **Checkpoint**: las cuatro historias funcionan de forma independiente.
 
@@ -199,12 +201,12 @@ borradores usan sin inventar datos.
 
 ## Phase 7: Polish & Cross-Cutting Concerns
 
-- [ ] T081 [P] Prueba en tests/integration/no-secrets-in-logs.test.ts: generar, entrevistar, calificar y aprobar no dejan voz, historias, ideas, borradores ni llaves en los registros (FR-028)
-- [ ] T082 [P] Prueba en tests/integration/accessibility.test.ts para la pantalla del estudio: un solo h1, etiquetas en todos los campos, foco visible, marcas del resaltado anunciadas y contraste de los nuevos colores
-- [ ] T083 [P] Agregar a README.md la sección del estudio y la atribución de `linkedin-marketing` (MIT, autor y enlace a su licencia)
-- [ ] T084 Revisión visual en el navegador a 1280 px y 375 px de las tres fases y el tablero (SC-006), con corrección de lo que falle
-- [ ] T085 Correr las puertas (`npm run typecheck`, `npm run lint`, `npm test`, `npm run test:coverage`) y el recorrido manual de quickstart.md; correr `npm run bench` (SC-001) y cronometrar de idea a borrador aprobado y copiado (SC-003, menos de 10 min)
-- [ ] T086 Desplegar a Fly.io (`fly deploy --local-only --ha=false`), confirmar la migración 005 en producción y subir los commits a GitHub
+- [ ] T083 [P] Prueba en tests/integration/no-secrets-in-logs.test.ts: generar, entrevistar, calificar y aprobar no dejan voz, historias, ideas, borradores ni llaves en los registros (FR-028)
+- [ ] T084 [P] Prueba en tests/integration/accessibility.test.ts para la pantalla del estudio: un solo h1, etiquetas en todos los campos, foco visible, marcas del resaltado anunciadas y contraste de los nuevos colores
+- [ ] T085 [P] Agregar a README.md la sección del estudio y la atribución de `linkedin-marketing` (MIT, autor y enlace a su licencia)
+- [ ] T086 Revisión visual en el navegador a 1280 px y 375 px de las tres fases y el tablero (SC-006), con corrección de lo que falle
+- [ ] T087 Correr las puertas (`npm run typecheck`, `npm run lint`, `npm test`, `npm run test:coverage`) y el recorrido manual de quickstart.md; correr `npm run bench` (SC-001) y cronometrar de idea a borrador aprobado y copiado (SC-003, menos de 10 min)
+- [ ] T088 Desplegar a Fly.io (`fly deploy --local-only --ha=false`), confirmar la migración 005 en producción y subir los commits a GitHub
 
 ---
 
@@ -232,9 +234,9 @@ borradores usan sin inventar datos.
 - Setup: T003 y T004.
 - Foundational: las pruebas T005–T013 entre sí; T017 y T018.
 - US1: las pruebas T026–T034 entre sí; T037 y T038.
-- US2: T047–T051 entre sí; T053–T055.
-- US3: T061–T063; T065 y T066.
-- US4: T071–T073; T075 y T076.
+- US2: T047 y T048–T052 entre sí; T055–T057.
+- US3: T063–T065; T067 y T068.
+- US4: T073–T075; T077 y T078.
 
 ## Parallel Example: User Story 1
 

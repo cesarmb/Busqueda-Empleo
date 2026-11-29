@@ -33,8 +33,8 @@
 
 - `voice.md` y `plan.md` se nombran como formatos de intercambio que la persona ya usa con las skills de Claude Code
   (requisito de compatibilidad visible para ella), no como detalle de implementación.
-- Los nombres de los indicadores (Burstiness, Specificity, Slop density, Fingerprint, Voice) se conservan en inglés
-  porque así los pidió la persona; cada uno lleva su explicación en español en FR-020.
+- Los indicadores se muestran en español (Ritmo, Datos concretos, Frases de relleno, Huella tipográfica y
+  Naturalidad), por pedido de la persona el 2026-11-29; en el código conservan sus claves en inglés.
 - Aclarado en la sesión 2026-11-29: consentimiento propio del estudio, asignación inicial de la sección, retención y
   aprobación con excepción. Queda por defecto: la semana es de lunes a domingo en hora de México y el corte de "…ver más"
   es de unos 210 caracteres o 3 líneas.

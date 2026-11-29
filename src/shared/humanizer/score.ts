@@ -13,13 +13,13 @@ const MIN_SENTENCES = 3;
 export type PartName = "burstiness" | "specificity" | "slop" | "fingerprint" | "voice";
 export type Parts = Readonly<Record<PartName, number>>;
 
-/** Orden en pantalla y nombre visible de cada indicador. */
+/** Orden en pantalla y nombre visible de cada indicador, en español (el portal es para hispanohablantes). */
 export const PARTS: readonly { readonly key: PartName; readonly name: string }[] = [
-  { key: "burstiness", name: "Burstiness" },
-  { key: "specificity", name: "Specificity" },
-  { key: "slop", name: "Slop density" },
-  { key: "fingerprint", name: "Fingerprint" },
-  { key: "voice", name: "Voice" },
+  { key: "burstiness", name: "Ritmo" },
+  { key: "specificity", name: "Datos concretos" },
+  { key: "slop", name: "Frases de relleno" },
+  { key: "fingerprint", name: "Huella tipográfica" },
+  { key: "voice", name: "Naturalidad" },
 ];
 
 const WEIGHTS: Parts = { slop: 0.3, specificity: 0.2, voice: 0.2, burstiness: 0.15, fingerprint: 0.15 };

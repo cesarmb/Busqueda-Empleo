@@ -4,6 +4,7 @@ import type { Draft } from "../../domain/studio/types.js";
 import { PARTS, type Score, scoreText } from "../../shared/humanizer/score.js";
 import type { SessionContext } from "../router.js";
 import { escapeHtml, html, raw, type SafeHtml } from "./html.js";
+import { unsupportedNotice } from "./linkedin-create.js";
 
 export const QUALITY_SCRIPT = "/static/js/client/humanizer-live.js";
 
@@ -92,6 +93,7 @@ export function qualityPhase(session: SessionContext, draft: Draft | undefined):
   const approved = draft.status === "approved" || draft.status === "published" || draft.status === "measured";
   const action = (path: string) => `/linkedin/drafts/${draft.id}${path}`;
   return html`${approved ? approvedBlock(session, draft) : ""}
+    ${unsupportedNotice(draft)}
     <form method="post" action="${action("")}" class="quality-form">${csrf(session)}
       ${editor(draft.content.text, score, draft.language)}
       ${scorePanel(score)}

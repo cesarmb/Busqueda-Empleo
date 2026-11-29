@@ -30,8 +30,8 @@ describe("puntuación humana", () => {
     assert.equal(low.approvable, false);
     assert.deepEqual(low.missing, [
       "La puntuación total debe ser 70 o más (va en 64).",
-      "Slop density debe ser 55 o más (va en 41).",
-      "Fingerprint debe ser 55 o más (va en 52).",
+      "Frases de relleno debe ser 55 o más (va en 41).",
+      "Huella tipográfica debe ser 55 o más (va en 52).",
     ]);
     assert.equal(
       approval(90, parts({ voice: 54 })).approvable,

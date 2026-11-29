@@ -1,0 +1,41 @@
+// Datos comunes de las pruebas de contrato del estudio (002, contracts/studio-writer.md).
+import { formulaById } from "../../../src/domain/studio/hook-formulas.js";
+import type { DraftRequest } from "../../../src/domain/studio/writer-port.js";
+
+const formula = formulaById("F4");
+if (formula === undefined) throw new Error("Falta la fórmula F4");
+
+export const IDEA = "Dejé de aplicar a ciegas y armé un portal que califica vacantes contra mi CV";
+
+export const DRAFT_REQUEST: DraftRequest = {
+  idea: IDEA,
+  formula,
+  language: "es",
+  voice: {
+    whoIAm: "Desarrollador Java backend",
+    audience: "Reclutadores de tecnología",
+    tone: "Directo",
+    wordsIUse: ["Java"],
+    wordsIAvoid: ["sinergia"],
+    topics: [],
+  },
+  stories: [
+    {
+      id: "s1",
+      topic: "number",
+      question: "¿Qué lograste?",
+      answer: "Bajé el despliegue de 45 a 6 minutos en Acme",
+      createdAt: "",
+      updatedAt: "",
+    },
+  ],
+};
+
+export const VALID_DRAFT = JSON.stringify({
+  hooks: [
+    "Hace 30 días dejé de aplicar a ciegas.",
+    "Tres entrevistas en dos semanas.",
+    "Cero respuestas en octubre.",
+  ],
+  body: "Armé un portal que lee vacantes y las compara con mi CV.",
+});

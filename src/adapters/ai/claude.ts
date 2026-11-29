@@ -1,9 +1,15 @@
 // Proveedor Claude con el SDK oficial (research R10): claude-opus-5-5, esfuerzo medio, salida estructurada,
 // el CV como documento PDF en base64 dentro de la petición y respaldo del servidor ante rechazos.
+// También escribe los borradores del estudio de LinkedIn (002, contracts/studio-writer.md), solo con texto.
 import Anthropic from "@anthropic-ai/sdk";
 import type { ProviderErrorDetail, RankingError, RankingProvider } from "../../domain/ranking-provider.js";
+import {
+  buildDraftInstructions,
+  POST_DRAFT_SCHEMA,
+  type StudioWriter,
+} from "../../domain/studio/writer-port.js";
 import { validateRankingOutput } from "../../validation/ranking-output.js";
-import { PORTABLE_RANKING_SCHEMA } from "./common.js";
+import { draftOutcome, PORTABLE_RANKING_SCHEMA, type TextOutcome } from "./common.js";
 
 export const CLAUDE_MODEL = "claude-opus-5-5";
 const FALLBACK_BETA = "server-side-fallback-2026-07-01";
@@ -61,7 +67,46 @@ export function createClaudeProvider(
   makeClient: (apiKey: string) => ClaudeClient = defaultClient,
   /** Recibe el detalle técnico cuando la llamada falla, para dejarlo en el registro. */
   report: (detail: ProviderErrorDetail) => void = () => {},
-): RankingProvider {
+): RankingProvider & StudioWriter {
+  /** Una llamada con salida JSON según `schema`: devuelve el texto o el error mapeado. */
+  async function ask(
+    apiKey: string,
+    content: Anthropic.Beta.Messages.BetaContentBlockParam[],
+    schema: Record<string, unknown>,
+    signal: AbortSignal,
+  ): Promise<TextOutcome> {
+    let reply: ClaudeReply;
+    try {
+      reply = await makeClient(apiKey).beta.messages.create(
+        {
+          model: CLAUDE_MODEL,
+          max_tokens: MAX_TOKENS,
+          betas: [FALLBACK_BETA],
+          fallbacks: "default",
+          output_config: { effort: "medium", format: { type: "json_schema", schema } },
+          messages: [{ role: "user", content }],
+        },
+        { signal },
+      );
+    } catch (error) {
+      report(detailOf(error));
+      return { ok: false, error: mapError(error) };
+    }
+    if (reply.stop_reason === "refusal") {
+      report({ provider: "anthropic", message: "stop_reason refusal" });
+      return { ok: false, error: "refused" };
+    }
+    if (reply.stop_reason !== "end_turn") {
+      report({ provider: "anthropic", message: `stop_reason ${reply.stop_reason ?? "null"}` });
+      return { ok: false, error: "invalid_output" };
+    }
+    const text = reply.content
+      .filter((b) => b.type === "text")
+      .map((b) => b.text ?? "")
+      .join("");
+    return { ok: true, text };
+  }
+
   return {
     id: "anthropic",
 
@@ -75,55 +120,24 @@ export function createClaudeProvider(
     },
 
     async rank(apiKey, request, signal) {
-      let reply: ClaudeReply;
-      try {
-        reply = await makeClient(apiKey).beta.messages.create(
+      const outcome = await ask(
+        apiKey,
+        [
           {
-            model: CLAUDE_MODEL,
-            max_tokens: MAX_TOKENS,
-            betas: [FALLBACK_BETA],
-            fallbacks: "default",
-            output_config: {
-              effort: "medium",
-              format: { type: "json_schema", schema: PORTABLE_RANKING_SCHEMA },
+            type: "document",
+            source: {
+              type: "base64",
+              media_type: "application/pdf",
+              data: Buffer.from(request.cvPdf).toString("base64"),
             },
-            messages: [
-              {
-                role: "user",
-                content: [
-                  {
-                    type: "document",
-                    source: {
-                      type: "base64",
-                      media_type: "application/pdf",
-                      data: Buffer.from(request.cvPdf).toString("base64"),
-                    },
-                  },
-                  { type: "text", text: request.instructions },
-                ],
-              },
-            ],
           },
-          { signal },
-        );
-      } catch (error) {
-        report(detailOf(error));
-        return { ok: false, error: mapError(error) };
-      }
-
-      if (reply.stop_reason === "refusal") {
-        report({ provider: "anthropic", message: "stop_reason refusal" });
-        return { ok: false, error: "refused" };
-      }
-      if (reply.stop_reason !== "end_turn") {
-        report({ provider: "anthropic", message: `stop_reason ${reply.stop_reason ?? "null"}` });
-        return { ok: false, error: "invalid_output" };
-      }
-      const text = reply.content
-        .filter((b) => b.type === "text")
-        .map((b) => b.text ?? "")
-        .join("");
-      const validation = validateRankingOutput(text, request.vacancies);
+          { type: "text", text: request.instructions },
+        ],
+        PORTABLE_RANKING_SCHEMA,
+        signal,
+      );
+      if (!outcome.ok) return outcome;
+      const validation = validateRankingOutput(outcome.text, request.vacancies);
       if (!validation.ok) {
         report({ provider: "anthropic", message: `salida inválida: ${validation.reason}` });
         return {
@@ -133,6 +147,16 @@ export function createClaudeProvider(
         };
       }
       return { ok: true, rankings: validation.rankings };
+    },
+
+    async draftPost(apiKey, request, signal) {
+      const outcome = await ask(
+        apiKey,
+        [{ type: "text", text: buildDraftInstructions(request) }],
+        POST_DRAFT_SCHEMA as unknown as Record<string, unknown>,
+        signal,
+      );
+      return draftOutcome("anthropic", outcome, report);
     },
   };
 }

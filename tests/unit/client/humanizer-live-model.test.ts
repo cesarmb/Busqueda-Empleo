@@ -30,7 +30,7 @@ describe("modelo del humanizador en vivo", () => {
     assert.equal(view.bars.length, 5);
     assert.deepEqual(
       view.bars.map((b) => b.name),
-      ["Burstiness", "Specificity", "Slop density", "Fingerprint", "Voice"],
+      ["Ritmo", "Datos concretos", "Frases de relleno", "Huella tipográfica", "Naturalidad"],
     );
     for (const bar of view.bars) assert.ok(bar.low === bar.value < 55);
     assert.ok(view.missing.length > 0);

@@ -1,15 +1,23 @@
 // Proveedor Gemini por `generateContent` con `fetch` (research R10): el CV como dato en línea (no se sube a
 // Files) y salida JSON con esquema. La llave va en la cabecera `x-goog-api-key`, nunca en la URL.
+// También escribe los borradores del estudio de LinkedIn (002, contracts/studio-writer.md), solo con texto.
 import type { HttpClient, HttpResponse } from "../../domain/ports.js";
 import type { ProviderErrorDetail, RankingError, RankingProvider } from "../../domain/ranking-provider.js";
+import {
+  buildDraftInstructions,
+  POST_DRAFT_SCHEMA,
+  type StudioWriter,
+} from "../../domain/studio/writer-port.js";
 import {
   asArray,
   asRecord,
   base64,
+  draftOutcome,
   httpErrorDetail,
   networkErrorDetail,
   PORTABLE_RANKING_SCHEMA,
   parseJson,
+  type TextOutcome,
   toOutcome,
 } from "./common.js";
 
@@ -31,7 +39,47 @@ export function createGeminiProvider(deps: {
   readonly model: string;
   /** Recibe el detalle técnico cuando la llamada falla, para dejarlo en el registro. */
   readonly report?: (detail: ProviderErrorDetail) => void;
-}): RankingProvider {
+}): RankingProvider & StudioWriter {
+  /** Una llamada a `generateContent` con salida JSON según `schema`: devuelve el texto o el error mapeado. */
+  async function generate(
+    apiKey: string,
+    parts: readonly Record<string, unknown>[],
+    schema: unknown,
+    signal: AbortSignal,
+  ): Promise<TextOutcome> {
+    let res: HttpResponse;
+    try {
+      res = await deps.http.request({
+        url: `${BASE}/models/${encodeURIComponent(deps.model)}:generateContent`,
+        method: "POST",
+        signal,
+        headers: { "x-goog-api-key": apiKey, "content-type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ role: "user", parts }],
+          generationConfig: { responseMimeType: "application/json", responseJsonSchema: schema },
+        }),
+      });
+    } catch (error) {
+      deps.report?.(networkErrorDetail("gemini", error));
+      return { ok: false, error: "unavailable" };
+    }
+    if (res.status !== 200) {
+      deps.report?.(httpErrorDetail("gemini", res));
+      return { ok: false, error: mapError(res) };
+    }
+    const data = parseJson(res.body);
+    if (asRecord(data.promptFeedback).blockReason !== undefined) return { ok: false, error: "refused" };
+    const candidate = asArray(data.candidates)[0];
+    if (candidate === undefined) return { ok: false, error: "invalid_output" };
+    if (BLOCKED.has(String(candidate.finishReason))) return { ok: false, error: "refused" };
+    if (candidate.finishReason !== "STOP") return { ok: false, error: "invalid_output" };
+    const text = asArray(asRecord(candidate.content).parts)
+      .filter((p) => p.thought !== true)
+      .map((p) => (typeof p.text === "string" ? p.text : ""))
+      .join("");
+    return { ok: true, text };
+  }
+
   return {
     id: "gemini",
 
@@ -48,49 +96,26 @@ export function createGeminiProvider(deps: {
     },
 
     async rank(apiKey, request, signal) {
-      let res: HttpResponse;
-      try {
-        res = await deps.http.request({
-          url: `${BASE}/models/${encodeURIComponent(deps.model)}:generateContent`,
-          method: "POST",
-          signal,
-          headers: { "x-goog-api-key": apiKey, "content-type": "application/json" },
-          body: JSON.stringify({
-            contents: [
-              {
-                role: "user",
-                parts: [
-                  { inlineData: { mimeType: "application/pdf", data: base64(request.cvPdf) } },
-                  { text: request.instructions },
-                ],
-              },
-            ],
-            generationConfig: {
-              responseMimeType: "application/json",
-              responseJsonSchema: PORTABLE_RANKING_SCHEMA,
-            },
-          }),
-        });
-      } catch (error) {
-        deps.report?.(networkErrorDetail("gemini", error));
-        return { ok: false, error: "unavailable" };
-      }
-      if (res.status !== 200) {
-        deps.report?.(httpErrorDetail("gemini", res));
-        return { ok: false, error: mapError(res) };
-      }
+      const outcome = await generate(
+        apiKey,
+        [
+          { inlineData: { mimeType: "application/pdf", data: base64(request.cvPdf) } },
+          { text: request.instructions },
+        ],
+        PORTABLE_RANKING_SCHEMA,
+        signal,
+      );
+      return outcome.ok ? toOutcome(outcome.text, request.vacancies) : outcome;
+    },
 
-      const data = parseJson(res.body);
-      if (asRecord(data.promptFeedback).blockReason !== undefined) return { ok: false, error: "refused" };
-      const candidate = asArray(data.candidates)[0];
-      if (candidate === undefined) return { ok: false, error: "invalid_output" };
-      if (BLOCKED.has(String(candidate.finishReason))) return { ok: false, error: "refused" };
-      if (candidate.finishReason !== "STOP") return { ok: false, error: "invalid_output" };
-      const text = asArray(asRecord(candidate.content).parts)
-        .filter((p) => p.thought !== true)
-        .map((p) => (typeof p.text === "string" ? p.text : ""))
-        .join("");
-      return toOutcome(text, request.vacancies);
+    async draftPost(apiKey, request, signal) {
+      const outcome = await generate(
+        apiKey,
+        [{ text: buildDraftInstructions(request) }],
+        POST_DRAFT_SCHEMA,
+        signal,
+      );
+      return draftOutcome("gemini", outcome, deps.report);
     },
   };
 }

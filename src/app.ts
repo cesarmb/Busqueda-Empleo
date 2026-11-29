@@ -24,6 +24,7 @@ import type { Config } from "./config.js";
 import { eraseUser } from "./domain/erase-user.js";
 import type { Clock, HttpClient, IdGenerator, RandomSource } from "./domain/ports.js";
 import type { AiProvider, ProviderErrorDetail, RankingProvider } from "./domain/ranking-provider.js";
+import type { StudioWriter } from "./domain/studio/writer-port.js";
 import { exportToSheets } from "./export/sheets-export.js";
 import { createSearchQueue, type SearchQueue } from "./jobs/queue.js";
 import { type RankDeps, rankingProviderFor, rankSearch } from "./jobs/rank-search.js";
@@ -41,6 +42,8 @@ import { createOAuthStatesRepo } from "./storage/repositories/oauth-states.js";
 import { createPortalsRepo } from "./storage/repositories/portals.js";
 import { createSearchesRepo } from "./storage/repositories/searches.js";
 import { createStudioDraftsRepo } from "./storage/repositories/studio-drafts.js";
+import { createStudioStoriesRepo } from "./storage/repositories/studio-stories.js";
+import { createStudioVoicesRepo } from "./storage/repositories/studio-voices.js";
 import { createStudioWeeksRepo } from "./storage/repositories/studio-weeks.js";
 import { createUsersRepo } from "./storage/repositories/users.js";
 import { createVacanciesRepo } from "./storage/repositories/vacancies.js";
@@ -257,6 +260,14 @@ export function createApp(deps: AppDeps): App {
     audit,
     weeks: createStudioWeeksRepo(db, clock, ids, cipher),
     drafts: createStudioDraftsRepo(db, clock, ids, cipher),
+    voices: createStudioVoicesRepo(db, clock, cipher),
+    stories: createStudioStoriesRepo(db, clock, ids, cipher),
+    // Los mismos adaptadores del ranking también escriben borradores (contracts/studio-writer.md).
+    writers: new Map(
+      [...rankDeps.providers].filter(
+        (entry): entry is [AiProvider, RankingProvider & StudioWriter] => "draftPost" in entry[1],
+      ),
+    ),
   });
   // Administrar portales (FR-030 a FR-030c).
   registerAdminPortalsRoutes(router, { portals, health, audit });

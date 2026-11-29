@@ -1,15 +1,23 @@
 // Proveedor ChatGPT por la Responses API con `fetch` (research R10): el CV como archivo en línea, salida con
 // esquema JSON estricto y `store: false` para que OpenAI no guarde la respuesta (FR-017e).
+// También escribe los borradores del estudio de LinkedIn (002, contracts/studio-writer.md), solo con texto.
 import type { HttpClient, HttpResponse } from "../../domain/ports.js";
 import type { ProviderErrorDetail, RankingError, RankingProvider } from "../../domain/ranking-provider.js";
+import {
+  buildDraftInstructions,
+  POST_DRAFT_SCHEMA,
+  type StudioWriter,
+} from "../../domain/studio/writer-port.js";
 import {
   asArray,
   asRecord,
   base64,
+  draftOutcome,
   httpErrorDetail,
   networkErrorDetail,
   PORTABLE_RANKING_SCHEMA,
   parseJson,
+  type TextOutcome,
   toOutcome,
 } from "./common.js";
 
@@ -28,7 +36,52 @@ export function createOpenAiProvider(deps: {
   readonly model: string;
   /** Recibe el detalle técnico cuando la llamada falla, para dejarlo en el registro. */
   readonly report?: (detail: ProviderErrorDetail) => void;
-}): RankingProvider {
+}): RankingProvider & StudioWriter {
+  /** Una llamada a `responses` con salida JSON estricta según `schema`: devuelve el texto o el error mapeado. */
+  async function respond(
+    apiKey: string,
+    content: readonly Record<string, unknown>[],
+    schema: { readonly name: string; readonly value: unknown },
+    signal: AbortSignal,
+  ): Promise<TextOutcome> {
+    let res: HttpResponse;
+    try {
+      res = await deps.http.request({
+        url: `${BASE}/responses`,
+        method: "POST",
+        signal,
+        headers: { authorization: `Bearer ${apiKey}`, "content-type": "application/json" },
+        body: JSON.stringify({
+          model: deps.model,
+          store: false,
+          input: [{ role: "user", content }],
+          text: { format: { type: "json_schema", name: schema.name, schema: schema.value, strict: true } },
+        }),
+      });
+    } catch (error) {
+      deps.report?.(networkErrorDetail("openai", error));
+      return { ok: false, error: "unavailable" };
+    }
+    if (res.status !== 200) {
+      deps.report?.(httpErrorDetail("openai", res));
+      return { ok: false, error: mapError(res) };
+    }
+    const data = parseJson(res.body);
+    if (data.status !== "completed") {
+      const reason = asRecord(data.incomplete_details).reason;
+      return { ok: false, error: reason === "content_filter" ? "refused" : "invalid_output" };
+    }
+    const parts = asArray(data.output)
+      .filter((item) => item.type === "message")
+      .flatMap((item) => asArray(item.content));
+    if (parts.some((c) => c.type === "refusal")) return { ok: false, error: "refused" };
+    const text = parts
+      .filter((c) => c.type === "output_text")
+      .map((c) => (typeof c.text === "string" ? c.text : ""))
+      .join("");
+    return { ok: true, text };
+  }
+
   return {
     id: "openai",
 
@@ -45,62 +98,30 @@ export function createOpenAiProvider(deps: {
     },
 
     async rank(apiKey, request, signal) {
-      let res: HttpResponse;
-      try {
-        res = await deps.http.request({
-          url: `${BASE}/responses`,
-          method: "POST",
-          signal,
-          headers: { authorization: `Bearer ${apiKey}`, "content-type": "application/json" },
-          body: JSON.stringify({
-            model: deps.model,
-            store: false,
-            input: [
-              {
-                role: "user",
-                content: [
-                  {
-                    type: "input_file",
-                    filename: "cv.pdf",
-                    file_data: `data:application/pdf;base64,${base64(request.cvPdf)}`,
-                  },
-                  { type: "input_text", text: request.instructions },
-                ],
-              },
-            ],
-            text: {
-              format: {
-                type: "json_schema",
-                name: "rankings",
-                schema: PORTABLE_RANKING_SCHEMA,
-                strict: true,
-              },
-            },
-          }),
-        });
-      } catch (error) {
-        deps.report?.(networkErrorDetail("openai", error));
-        return { ok: false, error: "unavailable" };
-      }
-      if (res.status !== 200) {
-        deps.report?.(httpErrorDetail("openai", res));
-        return { ok: false, error: mapError(res) };
-      }
+      const outcome = await respond(
+        apiKey,
+        [
+          {
+            type: "input_file",
+            filename: "cv.pdf",
+            file_data: `data:application/pdf;base64,${base64(request.cvPdf)}`,
+          },
+          { type: "input_text", text: request.instructions },
+        ],
+        { name: "rankings", value: PORTABLE_RANKING_SCHEMA },
+        signal,
+      );
+      return outcome.ok ? toOutcome(outcome.text, request.vacancies) : outcome;
+    },
 
-      const data = parseJson(res.body);
-      if (data.status !== "completed") {
-        const reason = asRecord(data.incomplete_details).reason;
-        return { ok: false, error: reason === "content_filter" ? "refused" : "invalid_output" };
-      }
-      const content = asArray(data.output)
-        .filter((item) => item.type === "message")
-        .flatMap((item) => asArray(item.content));
-      if (content.some((c) => c.type === "refusal")) return { ok: false, error: "refused" };
-      const text = content
-        .filter((c) => c.type === "output_text")
-        .map((c) => (typeof c.text === "string" ? c.text : ""))
-        .join("");
-      return toOutcome(text, request.vacancies);
+    async draftPost(apiKey, request, signal) {
+      const outcome = await respond(
+        apiKey,
+        [{ type: "input_text", text: buildDraftInstructions(request) }],
+        { name: "post_draft", value: POST_DRAFT_SCHEMA },
+        signal,
+      );
+      return draftOutcome("openai", outcome, deps.report);
     },
   };
 }

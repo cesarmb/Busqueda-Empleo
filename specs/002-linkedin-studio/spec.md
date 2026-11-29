@@ -19,6 +19,7 @@ de 0 a 100 con 5 indicadores calculados sin IA. Modo copiar y pegar: no se publi
 - Q: ¿El estudio pide su propio consentimiento para enviar voz, historias e ideas a la IA, o amplía el del ranking? → A: Consentimiento aparte para el estudio, por proveedor, con su propia versión y retirable sin afectar al ranking.
 - Q: ¿Quién recibe la sección LinkedIn al publicarla? → A: Solo los administradores existentes la reciben asignada; a los usuarios existentes se les asigna a mano; las cuentas nuevas la reciben por defecto con su rol.
 - Q: ¿Cuánto tiempo se guardan los datos del estudio? → A: Voz e historias hasta que la persona las borre; planes y borradores se borran solos 90 días después de su semana, salvo los borradores aprobados, que se guardan hasta que la persona los borre.
+- Cambio pedido el 2026-11-29: los cinco indicadores se muestran en español porque el portal es para personas de habla hispana (Ritmo, Datos concretos, Frases de relleno, Huella tipográfica y Naturalidad).
 - Q: ¿Se puede aprobar un borrador por debajo de 70? → A: Sí, como excepción: la persona escribe el motivo en una línea y la tarjeta queda marcada "aprobado con excepción".
 
 ## User Scenarios & Testing *(mandatory)*
@@ -214,9 +215,9 @@ ver las historias guardadas; generar un borrador y comprobar que usa una histori
 **Fase 3: Calidad**
 
 - **FR-020**: El Centro de calidad MUST calificar cualquier texto pegado o guardado con una puntuación humana de 0 a 100
-  y cinco indicadores de 0 a 100: Burstiness (variación del largo de las frases), Specificity (datos concretos: números,
-  nombres, fechas), Slop density (frases cliché de texto generado), Fingerprint (rayas largas, caracteres invisibles y
-  otras marcas tipográficas) y Voice (naturalidad y primera persona).
+  y cinco indicadores de 0 a 100, con nombre en español: Ritmo (variación del largo de las frases), Datos concretos
+  (números, nombres, fechas), Frases de relleno (frases cliché de texto generado), Huella tipográfica (rayas largas,
+  caracteres invisibles y otras marcas tipográficas) y Naturalidad (primera persona y tono de conversación).
 - **FR-021**: La calificación MUST hacerse sin llamar a una IA, sin costo y al instante mientras la persona escribe.
 - **FR-022**: El sitio MUST detectar si el texto está en español o en inglés, usar la lista de clichés de ese idioma y
   permitir cambiar el idioma a mano.

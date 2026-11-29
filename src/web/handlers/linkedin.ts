@@ -2,18 +2,32 @@
 // Cada historia agrega aquí sus rutas. Ninguna ruta publica nada; solo las marcadas en el contrato llaman a la IA.
 import type { Clock } from "../../domain/ports.js";
 import type { AiProvider } from "../../domain/ranking-provider.js";
+import { formulaById } from "../../domain/studio/hook-formulas.js";
+import { studioErrorMessage } from "../../domain/studio/messages.js";
 import type { Draft, DraftPatch, StudioLanguage } from "../../domain/studio/types.js";
+import { findUnsupported } from "../../domain/studio/unsupported-facts.js";
 import { isWeekStart, weekOf } from "../../domain/studio/week.js";
+import { MAX_STORIES, type StudioWriter } from "../../domain/studio/writer-port.js";
+import { callWithRetries } from "../../jobs/ai-call.js";
 import { cleanMechanical } from "../../shared/humanizer/clean.js";
 import { type Score, scoreText } from "../../shared/humanizer/score.js";
 import type { AuditRepo } from "../../storage/repositories/audit.js";
-import type { ConnectionsRepo } from "../../storage/repositories/connections.js";
+import { aiTool, type ConnectionsRepo } from "../../storage/repositories/connections.js";
 import type { ConsentsRepo } from "../../storage/repositories/consents.js";
 import type { StudioDraftsRepo } from "../../storage/repositories/studio-drafts.js";
+import type { StudioStoriesRepo } from "../../storage/repositories/studio-stories.js";
+import type { StudioVoicesRepo } from "../../storage/repositories/studio-voices.js";
 import type { StudioWeeksRepo } from "../../storage/repositories/studio-weeks.js";
-import { parseLanguage, parseManualStatus, parseReason, parseText } from "../../validation/studio-forms.js";
+import {
+  parseIdea,
+  parseLanguage,
+  parseManualStatus,
+  parseReason,
+  parseText,
+} from "../../validation/studio-forms.js";
 import type { AppResponse, AuthedRouteContext, Router } from "../router.js";
 import { STUDIO_PHASES, type StudioPhase, studioPage } from "../views/linkedin.js";
+import { createPhase } from "../views/linkedin-create.js";
 import { QUALITY_SCRIPT, qualityPhase } from "../views/linkedin-quality.js";
 import { STUDIO_CONSENT_TEXTS } from "../views/studio-consent-texts.js";
 import { htmlResponse } from "./auth.js";
@@ -25,6 +39,10 @@ export interface StudioDeps {
   readonly audit: AuditRepo;
   readonly weeks: StudioWeeksRepo;
   readonly drafts: StudioDraftsRepo;
+  readonly voices: StudioVoicesRepo;
+  readonly stories: StudioStoriesRepo;
+  /** La IA del estudio por proveedor (los mismos adaptadores del ranking). */
+  readonly writers: ReadonlyMap<AiProvider, StudioWriter>;
 }
 
 const notFound = (): AppResponse => htmlResponse(404, "<p>No encontramos ese borrador.</p>");
@@ -93,7 +111,13 @@ export function registerLinkedinRoutes(router: Router, deps: StudioDeps): void {
     const draft = draftId === null ? undefined : deps.drafts.get(userId, draftId);
     if (draftId !== null && draft === undefined) return notFound();
     const provider = providerOf(userId);
-    const phaseContent = phase === "quality" ? qualityPhase(ctx.session, draft) : undefined;
+    const consented = provider !== null && deps.consents.active(userId, provider, "studio") !== undefined;
+    const phaseContent =
+      phase === "quality"
+        ? qualityPhase(ctx.session, draft)
+        : phase === "create"
+          ? createPhase(ctx.session, draft, { canGenerate: provider !== null && consented })
+          : undefined;
     return htmlResponse(
       status,
       studioPage({
@@ -176,13 +200,24 @@ export function registerLinkedinRoutes(router: Router, deps: StudioDeps): void {
       deps.drafts.update(userId, draft.id, patch);
       return openDraft(draft);
     }
+    // Una tarjeta del plan se abre en Creación.
+    const cardId = ctx.req.form.get("card");
+    if (cardId !== null) {
+      const card = deps.drafts.get(userId, cardId);
+      if (card === undefined) return notFound();
+      if (card.status === "plan") deps.drafts.update(userId, card.id, { status: "draft" });
+      return openDraft({ ...card, status: card.status === "plan" ? "draft" : card.status });
+    }
+    const idea = parseIdea(ctx.req.form.get("idea"));
+    if (!idea.ok) return render(ctx, 422, idea.message);
+    const formula = formulaById(ctx.req.form.get("formula") ?? "");
     const draft = deps.drafts.create(userId, {
       weekStart: week,
       dayIndex: null,
       status: "draft",
       language: language ?? "es",
-      formulaId: null,
-      content: { idea: "", hooks: [], chosenHook: null, text: "", unsupported: [] },
+      formulaId: formula?.id ?? null,
+      content: { idea: idea.value, hooks: [], chosenHook: null, text: "", unsupported: [] },
     });
     return openDraft(draft);
   });
@@ -204,7 +239,10 @@ export function registerLinkedinRoutes(router: Router, deps: StudioDeps): void {
   };
 
   /** Rutas sobre un borrador propio; uno ajeno o inexistente responde 404. */
-  const withDraft = (path: string, act: (ctx: AuthedRouteContext, draft: Draft) => AppResponse): void => {
+  const withDraft = (
+    path: string,
+    act: (ctx: AuthedRouteContext, draft: Draft) => AppResponse | Promise<AppResponse>,
+  ): void => {
     router.post(path, "linkedin", (ctx) => {
       const draft = deps.drafts.get(ctx.session.user.id, ctx.params.id ?? "");
       return draft === undefined ? notFound() : act(ctx, draft);
@@ -212,8 +250,54 @@ export function registerLinkedinRoutes(router: Router, deps: StudioDeps): void {
   };
 
   const inQuality = (draft: Draft) => ({ phase: "quality" as const, draft });
+  const inCreate = (draft: Draft) => ({ phase: "create" as const, draft });
+  const inCreation = (draft: Draft) => draft.status === "plan" || draft.status === "draft";
+
+  /**
+   * Guarda lo que venga del formulario de Creación: idea, fórmula, idioma, gancho elegido y texto (que aquí puede
+   * estar vacío). Cambiar de gancho reemplaza la apertura del texto sin llamar a la IA (FR-017).
+   */
+  const saveCreation = (ctx: AuthedRouteContext, draft: Draft): Draft | { readonly error: string } => {
+    const form = ctx.req.form;
+    const idea =
+      form.get("idea") === null
+        ? { ok: true as const, value: draft.content.idea }
+        : parseIdea(form.get("idea"));
+    if (!idea.ok) return { error: idea.message };
+    const formulaRaw = form.get("formula");
+    const formula = formulaRaw === null ? undefined : formulaById(formulaRaw);
+    if (formulaRaw !== null && formulaRaw !== "" && formula === undefined)
+      return { error: "Esa fórmula no existe." };
+    const rawText = form.get("text");
+    if (rawText !== null && rawText.length > 20_000) return { error: "El texto es demasiado largo." };
+    let text = (rawText ?? draft.content.text).replace(/\r\n/g, "\n");
+    let chosenHook = draft.content.chosenHook;
+    const asked = Number.parseInt(form.get("chosenHook") ?? "", 10);
+    const { hooks } = draft.content;
+    if (Number.isInteger(asked) && asked >= 0 && asked < hooks.length && asked !== chosenHook) {
+      const current = chosenHook === null ? undefined : hooks[chosenHook];
+      const next = hooks[asked] ?? "";
+      text =
+        current !== undefined && text.startsWith(current)
+          ? next + text.slice(current.length)
+          : `${next}\n\n${text}`;
+      chosenHook = asked;
+    }
+    const language = parseLanguage(form.get("language"));
+    deps.drafts.update(draft.userId, draft.id, {
+      ...(formulaRaw === null ? {} : { formulaId: formula?.id ?? null }),
+      ...(language === undefined ? {} : { language }),
+      content: { ...draft.content, idea: idea.value, text, chosenHook },
+    });
+    return deps.drafts.get(draft.userId, draft.id) ?? draft;
+  };
 
   withDraft("/linkedin/drafts/:id", (ctx, draft) => {
+    if (inCreation(draft)) {
+      const created = saveCreation(ctx, draft);
+      if ("error" in created) return render(ctx, 422, created.error, inCreate(draft));
+      return openDraft(created);
+    }
     const saved = saveText(ctx, draft);
     if ("error" in saved) return render(ctx, 422, saved.error, inQuality(draft));
     return openDraft(saved);
@@ -275,5 +359,80 @@ export function registerLinkedinRoutes(router: Router, deps: StudioDeps): void {
   withDraft("/linkedin/drafts/:id/delete", (ctx, draft) => {
     deps.drafts.remove(ctx.session.user.id, draft.id);
     return back("quality");
+  });
+  // ---------- Fase 2: Creación (historia 2). Solo "Generar" llama a la IA (💲). ----------
+
+  withDraft("/linkedin/drafts/:id/generate", async (ctx, draft) => {
+    const userId = ctx.session.user.id;
+    const created = saveCreation(ctx, draft);
+    if ("error" in created) return render(ctx, 422, created.error, inCreate(draft));
+    const preferred = deps.connections.preferredAi(userId);
+    const writer = preferred === undefined ? undefined : deps.writers.get(preferred.provider);
+    if (preferred === undefined || writer === undefined) {
+      return render(
+        ctx,
+        409,
+        "Conecta tu llave de Claude, ChatGPT o Gemini en Conectar para usar la IA.",
+        inCreate(created),
+      );
+    }
+    // Sin el consentimiento del estudio no sale nada de tus datos (FR-015a), aunque tengas el del ranking.
+    if (deps.consents.active(userId, preferred.provider, "studio") === undefined) {
+      return render(
+        ctx,
+        409,
+        "Acepta el consentimiento del estudio para que la IA escriba contigo.",
+        inCreate(created),
+      );
+    }
+    const formula = formulaById(created.formulaId ?? "");
+    if (formula === undefined) return render(ctx, 422, "Elige una fórmula de gancho.", inCreate(created));
+    if (created.content.idea.trim() === "")
+      return render(ctx, 422, "Escribe la idea del post.", inCreate(created));
+
+    const voice = deps.voices.get(userId) ?? null;
+    const stories = deps.stories.list(userId).slice(0, MAX_STORIES);
+    const outcome = await callWithRetries(
+      (signal) =>
+        writer.draftPost(
+          preferred.apiKey,
+          { idea: created.content.idea, formula, language: created.language, voice, stories },
+          signal,
+        ),
+      { clock: deps.clock, signal: new AbortController().signal },
+    );
+    if (!outcome.ok) {
+      if (outcome.error === "invalid_key") deps.connections.markExpired(userId, aiTool(preferred.provider));
+      return render(ctx, 503, studioErrorMessage(preferred.provider, outcome.error), inCreate(created));
+    }
+    const [first = ""] = outcome.value.hooks;
+    const text = `${first}\n\n${outcome.value.body}`;
+    const sources = [
+      created.content.idea,
+      ...(voice === null
+        ? []
+        : [voice.whoIAm, voice.audience, voice.tone, ...voice.wordsIUse, ...voice.topics]),
+      ...stories.map((story) => story.answer),
+    ];
+    deps.drafts.update(userId, created.id, {
+      content: {
+        ...created.content,
+        hooks: outcome.value.hooks,
+        chosenHook: 0,
+        text,
+        unsupported: findUnsupported(text, sources),
+      },
+    });
+    return openDraft(created);
+  });
+
+  withDraft("/linkedin/drafts/:id/to-quality", (ctx, draft) => {
+    const created = inCreation(draft) ? saveCreation(ctx, draft) : draft;
+    if ("error" in created) return render(ctx, 422, created.error, inCreate(draft));
+    if (created.content.text.trim() === "")
+      return render(ctx, 422, "Escribe o genera el texto antes de revisarlo.", inCreate(created));
+    const { patch } = scored(created.content.text, created.language);
+    deps.drafts.update(created.userId, created.id, { ...patch, status: "quality" });
+    return openDraft({ ...created, status: "quality" });
   });
 }

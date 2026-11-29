@@ -21,6 +21,7 @@ import type { ConsentsRepo } from "../storage/repositories/consents.js";
 import type { CvsRepo } from "../storage/repositories/cvs.js";
 import type { RankingStatus, SearchesRepo } from "../storage/repositories/searches.js";
 import type { VacanciesRepo } from "../storage/repositories/vacancies.js";
+import { callWithRetries } from "./ai-call.js";
 
 /**
  * Si el proveedor responde pero deja fuera vacantes del lote (le pasó a Claude con lotes de 50 descripciones),
@@ -28,20 +29,7 @@ import type { VacanciesRepo } from "../storage/repositories/vacancies.js";
  */
 const MISSING_RETRIES = 2;
 
-/**
- * Esperas antes de reintentar un lote cuando el proveedor no responde o está saturado (503, límite de
- * velocidad momentáneo, red): visto con Gemini en uso real. Los errores que esperar no arregla (llave,
- * saldo, modelo retirado, rechazo) no se reintentan.
- */
-const BUSY_RETRY_DELAYS_MS: readonly number[] = [5_000, 15_000];
-
-/**
- * Tiempo máximo de una llamada al proveedor. Sin él, una petición que el proveedor deja abierta (visto con
- * Gemini saturado) espera minutos y el ranking sigue "en proceso". Al vencer, cuenta como "no disponible".
- * Gemini tarda más de 2 minutos en un lote de 50 (visto en Fly.io), y Node no espera más de 5 minutos a
- * que empiece la respuesta: por eso 4 min 40 s.
- */
-export const CALL_TIMEOUT_MS = 280_000;
+export { CALL_TIMEOUT_MS } from "./ai-call.js";
 
 export interface RankDeps {
   readonly searches: SearchesRepo;
@@ -118,21 +106,9 @@ export async function rankSearch(
       description: v.description,
     }));
 
-  const timeoutMs = deps.callTimeoutMs ?? CALL_TIMEOUT_MS;
-  const askOnce = async (batch: readonly RankableVacancy[]): Promise<RankingOutcome> => {
-    const call = new AbortController();
-    const cancel = () => call.abort();
-    signal.addEventListener("abort", cancel, { once: true });
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    // La carrera corta la espera aunque el proveedor no respete la señal; la señal cancela la petición.
-    const timedOut = new Promise<RankingOutcome>((resolve) => {
-      timer = setTimeout(() => {
-        call.abort();
-        resolve({ ok: false, error: "unavailable" });
-      }, timeoutMs);
-    });
-    try {
-      return await Promise.race([
+  const ask = (batch: readonly RankableVacancy[]): Promise<RankingOutcome> =>
+    callWithRetries(
+      (callSignal) =>
         provider.rank(
           key.apiKey,
           {
@@ -140,30 +116,14 @@ export async function rankSearch(
             instructions: buildRankingInstructions(batch, job.filters.salaryFloor),
             vacancies: batch,
           },
-          call.signal,
+          callSignal,
         ),
-        timedOut,
-      ]);
-    } catch {
-      return { ok: false, error: "unavailable" };
-    } finally {
-      clearTimeout(timer);
-      signal.removeEventListener("abort", cancel);
-    }
-  };
-  const ask = async (batch: readonly RankableVacancy[]): Promise<RankingOutcome> => {
-    let outcome = await askOnce(batch);
-    for (const delay of BUSY_RETRY_DELAYS_MS) {
-      if (outcome.ok || outcome.error !== "unavailable" || signal.aborted) break;
-      try {
-        await deps.clock.sleep(delay, signal);
-      } catch {
-        break;
-      }
-      outcome = await askOnce(batch);
-    }
-    return outcome;
-  };
+      {
+        clock: deps.clock,
+        signal,
+        ...(deps.callTimeoutMs === undefined ? {} : { timeoutMs: deps.callTimeoutMs }),
+      },
+    );
 
   // Cada respuesta se guarda en cuanto llega: si después falla otro lote, el avance no se pierde.
   const keep = (received: readonly Ranking[]): void => {
