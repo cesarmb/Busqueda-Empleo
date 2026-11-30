@@ -2,7 +2,8 @@
 // la semana. Comunidad y Métricas llegan en otra entrega.
 import { AI_PROVIDER_NAMES, type AiProvider } from "../../domain/ranking-provider.js";
 import { BOARD_COLUMNS, isOverdue } from "../../domain/studio/board.js";
-import type { Draft, WeekPlan } from "../../domain/studio/types.js";
+import { scheduleLabel } from "../../domain/studio/schedule.js";
+import type { Draft, Schedule, WeekPlan } from "../../domain/studio/types.js";
 import { shiftWeek, weekEnd } from "../../domain/studio/week.js";
 import type { SessionContext } from "../router.js";
 import { html, type SafeHtml } from "./html.js";
@@ -34,6 +35,8 @@ export interface StudioPageInput {
   readonly week: string;
   readonly plan: WeekPlan | undefined;
   readonly drafts: readonly Draft[];
+  /** Programación vigente de cada borrador, por id (003). */
+  readonly schedules?: ReadonlyMap<string, Schedule>;
   /** Proveedor de IA preferido en Conectar; null si no hay. */
   readonly provider: AiProvider | null;
   readonly consented: boolean;
@@ -119,11 +122,20 @@ function card(draft: Draft, input: StudioPageInput): SafeHtml {
   const late = isOverdue(draft, input.today);
   const day = draft.dayIndex === null ? "" : `${(DAY_LABELS[draft.dayIndex] ?? "").slice(0, 3)} · `;
   const formula = draft.formulaId === null ? "" : `${draft.formulaId} · `;
+  const schedule = input.schedules?.get(draft.id);
+  const scheduled =
+    schedule !== undefined && (schedule.status === "scheduled" || schedule.status === "unconfirmed")
+      ? html`<span class="card-scheduled">Programado para ${scheduleLabel(schedule.scheduledAt)}</span>`
+      : "";
+  const link =
+    schedule?.status === "published" && schedule.permalink !== null
+      ? html`<a class="card-link" href="${schedule.permalink}" target="_blank" rel="noopener">Ver en LinkedIn<span class="visually-hidden"> (se abre en otra pestaña)</span></a>`
+      : "";
   return html`<li class="card${late ? " late" : ""}"><a href="/linkedin?phase=${phase}&week=${input.week}&draft=${draft.id}">
     <span class="card-title">${title}</span>
     <span class="card-meta">${day}${formula}${draft.language.toUpperCase()}${draft.scoreTotal === null ? "" : ` · ${draft.scoreTotal}`}${
       draft.exceptionReason === null ? "" : " · con excepción"
-    }</span>${late ? html`<span class="card-late">atrasada</span>` : ""}</a></li>`;
+    }</span>${scheduled}${late ? html`<span class="card-late">atrasada</span>` : ""}</a>${link}</li>`;
 }
 
 function board(input: StudioPageInput): SafeHtml {

@@ -4,6 +4,7 @@ import { createPoliteHttpClient, fetchTransport } from "./adapters/http-client.j
 import { nodeRandom, systemClock, uuidIds } from "./adapters/system.js";
 import { createApp } from "./app.js";
 import { loadConfig } from "./config.js";
+import { CONFIRM_EVERY_MS } from "./jobs/confirm-publications.js";
 import { createLogger } from "./logging.js";
 import { migrate, openDatabase } from "./storage/db.js";
 import { createAppServer } from "./web/server.js";
@@ -46,6 +47,17 @@ const purge = () => {
 };
 purge();
 setInterval(purge, DAY_MS).unref();
+
+// Revisión de los posts programados en Publora (003, research R3): cada 15 minutos, solo lectura y sin costo.
+const confirm = () => {
+  app
+    .confirmPublications()
+    .then((result) => {
+      if (result.checked > 0) logger.info("publications.checked", { ...result });
+    })
+    .catch((error: unknown) => logger.error("publications.failed", { error: String(error) }));
+};
+setInterval(confirm, CONFIRM_EVERY_MS).unref();
 
 const publicDir = fileURLToPath(new URL("../../public/", import.meta.url));
 const port = Number(process.env.PORT ?? "3000");

@@ -8,6 +8,7 @@ export type PublishingError =
   | { readonly error: "horizon"; readonly maxDate?: string }
   | { readonly error: "not_editable" }
   | { readonly error: "not_found" }
+  | { readonly error: "too_long" }
   | { readonly error: "rate_limited"; readonly retryAfter?: number }
   | { readonly error: "unavailable" };
 

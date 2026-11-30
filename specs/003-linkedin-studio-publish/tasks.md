@@ -58,7 +58,7 @@ retención, y el lector de Apify con sus costos (lo usan Comunidad, Métricas y 
 - [X] T015 [P] Crear src/storage/repositories/studio-interactions.ts, studio-received.ts, studio-metrics.ts y studio-engagers.ts
 - [X] T016 [P] Crear los puertos src/domain/studio/publishing-port.ts (`PublishingService`) y reader-port.ts (`LinkedInReader`) según contracts/publishing-and-reading.md
 - [X] T017 Ampliar src/jobs/retention.ts con la purga a 30 días de T008
-- [ ] T018 Activar las fases Comunidad y Métricas en src/web/views/linkedin.ts (`STUDIO_PHASES`), por ahora con un aviso de "sin posts publicados", y agregar `publishing` y `reader` a las dependencias del estudio en src/app.ts
+- [X] T018 Activar las fases Comunidad y Métricas en src/web/views/linkedin.ts (`STUDIO_PHASES`), por ahora con un aviso de "sin posts publicados", y agregar `publishing` y `reader` a las dependencias del estudio en src/app.ts
 - [X] T019 [P] Crear src/domain/studio/studio-apify-cost.ts con el precio por resultado de cada actor y su fecha
 - [X] T020 Crear src/adapters/apify-linkedin.ts (`post`, `recentPosts`, `comments`; `engagers` llega en la historia 4) sobre src/adapters/apify.ts, con src/validation/studio-reader.ts
 
@@ -75,10 +75,10 @@ entonces.
 
 ### Pruebas (primero, en rojo)
 
-- [ ] T021 [P] [US1] Pruebas en tests/unit/domain/studio/schedule.test.ts: propuesta desde el día y la hora del plan; sin día, el siguiente día hábil a las 09:00; hora de México a UTC; rechazo a menos de 10 minutos (FR-004, FR-006)
-- [ ] T022 [P] [US1] Pruebas de contrato en tests/contract/publora.test.ts: encabezado `x-publora-key`; `accounts` solo devuelve las de LinkedIn; `schedule` manda `scheduledTime` y nunca `publishNow`, con `Idempotency-Key`; `reschedule` usa `PUT /update-post/{id}`; `cancel` lee el estado y no borra uno publicado; mapeo de 401, 403 (horizonte y límites con sus datos), 404, 429 y 5xx; el detalle del registro sin llave ni texto (research R1–R5)
-- [ ] T023 [P] [US1] Pruebas en tests/unit/validation/studio-publora.test.ts para las respuestas de Publora: forma de `connections[]`, `postGroupId`, estados de `get-post`, `postedId` y `permalink` `https://`
-- [ ] T024 [US1] Pruebas en tests/integration/studio-schedule.test.ts:
+- [X] T021 [P] [US1] Pruebas en tests/unit/domain/studio/schedule.test.ts: propuesta desde el día y la hora del plan; sin día, el siguiente día hábil a las 09:00; hora de México a UTC; rechazo a menos de 10 minutos (FR-004, FR-006)
+- [X] T022 [P] [US1] Pruebas de contrato en tests/contract/publora.test.ts: encabezado `x-publora-key`; `accounts` solo devuelve las de LinkedIn; `schedule` manda `scheduledTime` y nunca `publishNow`, con `Idempotency-Key`; `reschedule` usa `PUT /update-post/{id}`; `cancel` lee el estado y no borra uno publicado; mapeo de 401, 403 (horizonte y límites con sus datos), 404, 429 y 5xx; el detalle del registro sin llave ni texto (research R1–R5)
+- [X] T023 [P] [US1] Pruebas en tests/unit/validation/studio-publora.test.ts para las respuestas de Publora: forma de `connections[]`, `postGroupId`, estados de `get-post`, `postedId` y `permalink` `https://`
+- [X] T024 [US1] Pruebas en tests/integration/studio-schedule.test.ts:
   - Sin `linkedin_publish`, 403 en `/connect/publora` y en programar, y sin el botón.
   - Sin Publora conectado, 409.
   - Elegir la cuenta guarda el `platformId` de una cuenta de la llave y rechaza uno ajeno; la confirmación muestra esa
@@ -91,18 +91,18 @@ entonces.
   - Editar el texto cancela la programación y quita la aprobación.
   - Cada error de Publora da su mensaje en español y deja el borrador aprobado.
   - Confirmar, reprogramar y cancelar quedan en la auditoría sin el texto (FR-001 a FR-009).
-- [ ] T025 [P] [US1] Pruebas en tests/integration/confirm-publications.test.ts con reloj falso: `published` pasa la tarjeta a Publicado con URN, enlace y fecha; `failed` la deja en Aprobado con el motivo; sin respuesta queda `unconfirmed` y se reintenta; después de 7 días deja de revisarse (research R3)
+- [X] T025 [P] [US1] Pruebas en tests/integration/confirm-publications.test.ts con reloj falso: `published` pasa la tarjeta a Publicado con URN, enlace y fecha; `failed` la deja en Aprobado con el motivo; sin respuesta queda `unconfirmed` y se reintenta; después de 7 días deja de revisarse (research R3)
 
 ### Implementación
 
-- [ ] T026 [P] [US1] Crear src/domain/studio/schedule.ts
-- [ ] T027 [P] [US1] Crear src/validation/studio-publora.ts
-- [ ] T028 [US1] Crear src/adapters/publora.ts (`PublishingService`) sobre el `HttpClient`
-- [ ] T029 [US1] Rutas `/connect/publora`, `/connect/publora/account` y `/connect/publora/delete` en src/web/handlers/connect.ts, con su tarjeta en la vista de Conectar
-- [ ] T030 [US1] Rutas `schedule`, `reschedule` y `unschedule` en src/web/handlers/linkedin.ts, y cancelar la programación al editar en `saveText`
-- [ ] T031 [US1] Vista de confirmación en src/web/views/linkedin-schedule.ts (texto exacto, cuenta, fecha y hora, aviso "se publica en LinkedIn" y aviso si otro post sale a la misma hora) y "Programado para …" en la tarjeta del tablero
-- [ ] T032 [US1] Crear src/jobs/confirm-publications.ts y programarlo cada 15 minutos en src/main.ts
-- [ ] T033 [US1] Estilos de la confirmación y del estado Programado en public/css/app.css para escritorio y 375 px
+- [X] T026 [P] [US1] Crear src/domain/studio/schedule.ts
+- [X] T027 [P] [US1] Crear src/validation/studio-publora.ts
+- [X] T028 [US1] Crear src/adapters/publora.ts (`PublishingService`) sobre el `HttpClient`
+- [X] T029 [US1] Rutas `/connect/publora`, `/connect/publora/account` y `/connect/publora/delete` en src/web/handlers/connect.ts, con su tarjeta en la vista de Conectar
+- [X] T030 [US1] Rutas `schedule`, `reschedule` y `unschedule` en src/web/handlers/linkedin.ts, y cancelar la programación al editar en `saveText`
+- [X] T031 [US1] Vista de confirmación en src/web/views/linkedin-schedule.ts (texto exacto, cuenta, fecha y hora, aviso "se publica en LinkedIn" y aviso si otro post sale a la misma hora) y "Programado para …" en la tarjeta del tablero
+- [X] T032 [US1] Crear src/jobs/confirm-publications.ts y programarlo cada 15 minutos en src/main.ts
+- [X] T033 [US1] Estilos de la confirmación y del estado Programado en public/css/app.css para escritorio y 375 px
 
 **Checkpoint**: la historia 1 funciona sola (MVP).
 

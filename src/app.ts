@@ -4,6 +4,7 @@ import { createClaudeProvider } from "./adapters/ai/claude.js";
 import { createGeminiProvider } from "./adapters/ai/gemini.js";
 import { createOpenAiProvider } from "./adapters/ai/openai.js";
 import { createApifyClient } from "./adapters/apify.js";
+import { createApifyLinkedInReader } from "./adapters/apify-linkedin.js";
 import { createCipher } from "./adapters/crypto.js";
 import {
   buildAuthorizationUrl,
@@ -20,12 +21,14 @@ import { linkedinAdapter } from "./adapters/portals/linkedin.js";
 import { michaelPageAdapter } from "./adapters/portals/michael-page.js";
 import { occAdapter } from "./adapters/portals/occ.js";
 import type { PortalAdapter } from "./adapters/portals/types.js";
+import { createPubloraService } from "./adapters/publora.js";
 import type { Config } from "./config.js";
 import { eraseUser } from "./domain/erase-user.js";
 import type { Clock, HttpClient, IdGenerator, RandomSource } from "./domain/ports.js";
 import type { AiProvider, ProviderErrorDetail, RankingProvider } from "./domain/ranking-provider.js";
 import type { StudioWriter } from "./domain/studio/writer-port.js";
 import { exportToSheets } from "./export/sheets-export.js";
+import { type ConfirmResult, confirmPublications } from "./jobs/confirm-publications.js";
 import { createSearchQueue, type SearchQueue } from "./jobs/queue.js";
 import { type RankDeps, rankingProviderFor, rankSearch } from "./jobs/rank-search.js";
 import { type PurgeResult, purgeExpired } from "./jobs/retention.js";
@@ -42,6 +45,8 @@ import { createOAuthStatesRepo } from "./storage/repositories/oauth-states.js";
 import { createPortalsRepo } from "./storage/repositories/portals.js";
 import { createSearchesRepo } from "./storage/repositories/searches.js";
 import { createStudioDraftsRepo } from "./storage/repositories/studio-drafts.js";
+import { createStudioSchedulesRepo } from "./storage/repositories/studio-schedules.js";
+import { createStudioSettingsRepo } from "./storage/repositories/studio-settings.js";
 import { createStudioStoriesRepo } from "./storage/repositories/studio-stories.js";
 import { createStudioVoicesRepo } from "./storage/repositories/studio-voices.js";
 import { createStudioWeeksRepo } from "./storage/repositories/studio-weeks.js";
@@ -86,6 +91,8 @@ export interface App {
   readonly queue: SearchQueue;
   /** Purga diaria (data-model.md, Retención). */
   purge(): PurgeResult;
+  /** Revisión de los posts programados (003, research R3). */
+  confirmPublications(): Promise<ConfirmResult>;
 }
 
 const PORTAL_ADAPTERS: readonly PortalAdapter[] = [
@@ -187,7 +194,19 @@ export function createApp(deps: AppDeps): App {
     clientSecret: config.googleClientSecret,
     redirectUri: new URL("/connect/google/callback", config.publicBaseUrl).toString(),
   });
+  // Publicar en LinkedIn (003): Publora con la llave de cada persona y Apify para leer.
+  const publishing = createPubloraService({
+    http,
+    report: (detail) => logger.warn("publora.error", { ...detail }),
+  });
+  const reader = createApifyLinkedInReader(createApifyClient(http, clock));
+  const studioSettings = createStudioSettingsRepo(db, clock, cipher);
+  const studioSchedules = createStudioSchedulesRepo(db, clock, ids);
+  const studioDrafts = createStudioDraftsRepo(db, clock, ids, cipher);
+
   registerConnectRoutes(router, {
+    publishing,
+    settings: studioSettings,
     connections,
     states,
     random,
@@ -259,7 +278,12 @@ export function createApp(deps: AppDeps): App {
     consents,
     audit,
     weeks: createStudioWeeksRepo(db, clock, ids, cipher),
-    drafts: createStudioDraftsRepo(db, clock, ids, cipher),
+    drafts: studioDrafts,
+    publishing,
+    reader,
+    settings: studioSettings,
+    schedules: studioSchedules,
+    newKey: () => ids.next(),
     voices: createStudioVoicesRepo(db, clock, cipher),
     stories: createStudioStoriesRepo(db, clock, ids, cipher),
     // Los mismos adaptadores del ranking también escriben borradores (contracts/studio-writer.md).
@@ -298,5 +322,17 @@ export function createApp(deps: AppDeps): App {
       ),
   });
 
-  return { router, queue, purge: () => purgeExpired(db, clock.now()) };
+  return {
+    router,
+    queue,
+    purge: () => purgeExpired(db, clock.now()),
+    confirmPublications: () =>
+      confirmPublications({
+        clock,
+        schedules: studioSchedules,
+        drafts: studioDrafts,
+        connections,
+        publishing,
+      }),
+  };
 }

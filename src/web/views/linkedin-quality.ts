@@ -76,7 +76,7 @@ function approvedBlock(session: SessionContext, draft: Draft): SafeHtml {
   return html`<div class="approved" role="status">
     <p><strong>Aprobado${draft.exceptionReason === null ? "" : " con excepción"}.</strong>
       ${draft.exceptionReason === null ? "" : html`Motivo: ${draft.exceptionReason}.`}
-      Cópialo y pégalo en LinkedIn; el sitio no publica nada.</p>
+      Cópialo y pégalo en LinkedIn; el sitio solo publica lo que programes y confirmes.</p>
     <button type="button" id="copy-text" class="secondary">Copiar texto</button>
     ${
       next === null
@@ -88,7 +88,12 @@ function approvedBlock(session: SessionContext, draft: Draft): SafeHtml {
   </div>`;
 }
 
-export function qualityPhase(session: SessionContext, draft: Draft | undefined): SafeHtml {
+/** `publish`: el panel para programar el post aprobado (003), solo con el permiso de publicar. */
+export function qualityPhase(
+  session: SessionContext,
+  draft: Draft | undefined,
+  publish?: SafeHtml,
+): SafeHtml {
   if (draft === undefined) {
     return html`<p>Pega un borrador, escrito por ti o por una IA, y revisa qué tan humano suena. La nota se calcula aquí
       mismo, sin IA y sin costo.</p>
@@ -102,7 +107,7 @@ export function qualityPhase(session: SessionContext, draft: Draft | undefined):
   const score = scoreText(draft.content.text, { language: draft.language });
   const approved = draft.status === "approved" || draft.status === "published" || draft.status === "measured";
   const action = (path: string) => `/linkedin/drafts/${draft.id}${path}`;
-  return html`${approved ? approvedBlock(session, draft) : ""}
+  return html`${approved ? approvedBlock(session, draft) : ""}${publish ?? ""}
     ${unsupportedNotice(draft)}
     <form method="post" action="${action("")}" class="quality-form">${csrf(session)}
       ${editor(draft.content.text, score, draft.language)}

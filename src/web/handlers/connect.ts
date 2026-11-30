@@ -2,8 +2,10 @@
 import { createPkce } from "../../adapters/google/oidc.js";
 import type { RandomSource } from "../../domain/ports.js";
 import { type AiProvider, isAiProvider, type RankingProvider } from "../../domain/ranking-provider.js";
+import type { PublishingAccount, PublishingService } from "../../domain/studio/publishing-port.js";
 import type { ConnectionsRepo, ConnectionTool } from "../../storage/repositories/connections.js";
 import type { OAuthStatesRepo } from "../../storage/repositories/oauth-states.js";
+import type { StudioSettingsRepo } from "../../storage/repositories/studio-settings.js";
 import { type AppResponse, type AuthedRouteContext, type Router, redirect } from "../router.js";
 import { CONNECT_MESSAGES, connectPage } from "../views/connect.js";
 import { guideFor, guidePage } from "../views/guides.js";
@@ -15,7 +17,14 @@ export interface SheetsAuth {
   revoke(token: string): Promise<void>;
 }
 
-const TOOLS: readonly ConnectionTool[] = ["google_sheets", "apify", "ai_anthropic", "ai_openai", "ai_gemini"];
+const TOOLS: readonly ConnectionTool[] = [
+  "google_sheets",
+  "apify",
+  "ai_anthropic",
+  "ai_openai",
+  "ai_gemini",
+  "publora",
+];
 
 function isTool(value: string): value is ConnectionTool {
   return (TOOLS as readonly string[]).includes(value);
@@ -30,10 +39,32 @@ export function registerConnectRoutes(
     readonly sheetsAuth: SheetsAuth;
     readonly apify: { validateToken(token: string): Promise<boolean> };
     readonly aiProviders: ReadonlyMap<AiProvider, RankingProvider>;
+    /** Publicar en LinkedIn (003, FR-001, FR-002). */
+    readonly publishing: PublishingService;
+    readonly settings: StudioSettingsRepo;
   },
 ): void {
-  const render = (ctx: AuthedRouteContext, status: number, message?: string): AppResponse =>
-    htmlResponse(status, connectPage(ctx.session, deps.connections.list(ctx.session.user.id), message));
+  /** Mientras no haya cuenta elegida, se piden las de la llave para elegir (sin costo). */
+  const publoraState = async (ctx: AuthedRouteContext) => {
+    const userId = ctx.session.user.id;
+    if (!ctx.session.sections.includes("linkedin_publish")) return undefined;
+    const chosen = deps.settings.get(userId);
+    const key = deps.connections.secretFor(userId, "publora");
+    let accounts: readonly PublishingAccount[] = [];
+    if (key !== undefined && chosen.publoraPlatformId === null) {
+      const out = await deps.publishing.accounts(key, new AbortController().signal);
+      if (out.ok) accounts = out.value;
+      else if (out.error === "invalid_key") deps.connections.markExpired(userId, "publora");
+    }
+    return { accounts, chosenName: chosen.publoraAccountName };
+  };
+  const render = async (ctx: AuthedRouteContext, status: number, message?: string): Promise<AppResponse> => {
+    const publora = await publoraState(ctx);
+    return htmlResponse(
+      status,
+      connectPage(ctx.session, deps.connections.list(ctx.session.user.id), message, publora),
+    );
+  };
   const back = (): AppResponse => ({ status: 303, headers: { location: "/connect" }, body: "" });
 
   router.get("/connect", "connect", (ctx) => {
@@ -79,6 +110,51 @@ export function registerConnectRoutes(
     return back();
   });
 
+  // Publora: solo con el permiso de publicar. La llave se comprueba listando sus cuentas antes de guardarla.
+  router.post("/connect/publora", "linkedin_publish", async (ctx) => {
+    const userId = ctx.session.user.id;
+    const key = (ctx.req.form.get("key") ?? "").trim();
+    if (key === "") return render(ctx, 422, "Escribe tu llave de Publora.");
+    const out = await deps.publishing.accounts(key, new AbortController().signal);
+    if (!out.ok) {
+      return out.error === "invalid_key"
+        ? render(
+            ctx,
+            422,
+            "Publora no aceptó esa llave. Revísala en tu cuenta de Publora y vuelve a intentarlo.",
+          )
+        : render(ctx, 503, "Publora no respondió. Vuelve a intentarlo en unos minutos.");
+    }
+    if (out.value.length === 0) {
+      return render(
+        ctx,
+        422,
+        "Esa llave no tiene ninguna cuenta de LinkedIn conectada en Publora. Conéctala allá primero.",
+      );
+    }
+    deps.connections.saveSecret(userId, "publora", key);
+    const [only] = out.value;
+    deps.settings.setAccount(
+      userId,
+      out.value.length === 1 && only !== undefined ? only.platformId : null,
+      out.value.length === 1 && only !== undefined ? only.name : null,
+    );
+    return back();
+  });
+
+  router.post("/connect/publora/account", "linkedin_publish", async (ctx) => {
+    const userId = ctx.session.user.id;
+    const key = deps.connections.secretFor(userId, "publora");
+    if (key === undefined) return render(ctx, 409, "Conecta primero tu llave de Publora.");
+    const out = await deps.publishing.accounts(key, new AbortController().signal);
+    if (!out.ok) return render(ctx, 503, "Publora no respondió. Vuelve a intentarlo en unos minutos.");
+    const account = out.value.find((a) => a.platformId === (ctx.req.form.get("platformId") ?? ""));
+    if (account === undefined)
+      return render(ctx, 422, "Elige una de las cuentas de LinkedIn de tu llave de Publora.");
+    deps.settings.setAccount(userId, account.platformId, account.name);
+    return back();
+  });
+
   // Se registra antes de /connect/ai/:provider para que "preferred" no se tome como proveedor.
   router.post("/connect/ai/preferred", "connect", (ctx) => {
     const provider = ctx.req.form.get("provider") ?? "";
@@ -111,6 +187,7 @@ export function registerConnectRoutes(
       if (token !== undefined) await deps.sheetsAuth.revoke(token);
     }
     deps.connections.remove(userId, tool);
+    if (tool === "publora") deps.settings.setAccount(userId, null, null);
     return back();
   });
 }

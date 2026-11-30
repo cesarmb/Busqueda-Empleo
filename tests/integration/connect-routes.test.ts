@@ -1,16 +1,18 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { createCipher } from "../../src/adapters/crypto.js";
+import { createPubloraService } from "../../src/adapters/publora.js";
 import type { RankingProvider } from "../../src/domain/ranking-provider.js";
 import { createConnectionsRepo } from "../../src/storage/repositories/connections.js";
 import { createOAuthStatesRepo } from "../../src/storage/repositories/oauth-states.js";
+import { createStudioSettingsRepo } from "../../src/storage/repositories/studio-settings.js";
 import { createUsersRepo } from "../../src/storage/repositories/users.js";
 import { registerConnectRoutes, type SheetsAuth } from "../../src/web/handlers/connect.js";
 import { createRouter } from "../../src/web/router.js";
 import { createSessionStore, SESSION_COOKIE } from "../../src/web/session.js";
 import { appRequest, cookieFrom } from "../helpers/app.js";
 import { freshDb } from "../helpers/db.js";
-import { FakeClock, FakeRandom, SequentialIdGenerator } from "../helpers/fakes.js";
+import { FakeClock, FakeHttpClient, FakeRandom, SequentialIdGenerator } from "../helpers/fakes.js";
 
 function provider(id: RankingProvider["id"], validKey: string): RankingProvider {
   return {
@@ -54,6 +56,9 @@ function setup() {
     random,
     sheetsAuth,
     apify: { validateToken: async (t) => t === "apify_api_valido1234" },
+    // Publora tiene su propia prueba (studio-schedule.test.ts); aquí no responde.
+    publishing: createPubloraService({ http: new FakeHttpClient() }),
+    settings: createStudioSettingsRepo(db, clock, cipher),
     aiProviders: new Map([
       ["anthropic", provider("anthropic", "sk-ant-valida-1111")],
       ["openai", provider("openai", "sk-valida-2222")],

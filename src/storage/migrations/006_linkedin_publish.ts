@@ -1,7 +1,25 @@
-// 003, segunda entrega del estudio (data-model.md). SQLite no deja cambiar un CHECK: `connections` se reconstruye para
-// aceptar Publora y `user_sections` para aceptar el permiso "Publicar en LinkedIn", que reciben solo los
-// administradores activos (FR-001a). Las tablas nuevas guardan cifrado lo que es contenido (columnas `content`).
+// 003, segunda entrega del estudio (data-model.md). SQLite no deja cambiar un CHECK: se reconstruyen `audit_log` para
+// las acciones de publicar (FR-009), `connections` para aceptar Publora y `user_sections` para el permiso "Publicar en
+// LinkedIn", que reciben solo los administradores activos (FR-001a). Las tablas nuevas guardan cifrado lo que es
+// contenido o dato de terceros (columnas `content`).
 export const MIGRATION_006 = `
+CREATE TABLE audit_log_new (
+  id TEXT PRIMARY KEY,
+  occurred_at TEXT NOT NULL,
+  actor_user_id TEXT,
+  action TEXT NOT NULL CHECK (action IN (
+    'user_created', 'user_deactivated', 'user_reactivated', 'user_erased', 'sections_changed',
+    'role_changed', 'portal_activated', 'portal_deactivated', 'cv_consent_granted', 'cv_consent_revoked',
+    'studio_post_scheduled', 'studio_post_rescheduled', 'studio_post_unscheduled', 'studio_comment_published'
+  )),
+  target TEXT NOT NULL,
+  details TEXT NOT NULL DEFAULT '{}'
+);
+INSERT INTO audit_log_new SELECT id, occurred_at, actor_user_id, action, target, details FROM audit_log;
+DROP TABLE audit_log;
+ALTER TABLE audit_log_new RENAME TO audit_log;
+CREATE INDEX audit_log_time ON audit_log(occurred_at);
+
 CREATE TABLE connections_new (
   id TEXT PRIMARY KEY,
   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,

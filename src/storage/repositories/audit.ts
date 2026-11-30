@@ -12,7 +12,12 @@ export type AuditAction =
   | "portal_activated"
   | "portal_deactivated"
   | "cv_consent_granted"
-  | "cv_consent_revoked";
+  | "cv_consent_revoked"
+  // 003: acciones del estudio visibles para terceros (FR-009).
+  | "studio_post_scheduled"
+  | "studio_post_rescheduled"
+  | "studio_post_unscheduled"
+  | "studio_comment_published";
 
 export interface AuditEntry {
   readonly id: string;

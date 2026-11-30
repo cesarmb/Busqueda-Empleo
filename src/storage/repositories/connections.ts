@@ -4,7 +4,13 @@ import type { Clock, IdGenerator } from "../../domain/ports.js";
 import type { AiProvider } from "../../domain/ranking-provider.js";
 import { type Database, transaction } from "../db.js";
 
-export type ConnectionTool = "google_sheets" | "apify" | "ai_anthropic" | "ai_openai" | "ai_gemini";
+export type ConnectionTool =
+  | "google_sheets"
+  | "apify"
+  | "ai_anthropic"
+  | "ai_openai"
+  | "ai_gemini"
+  | "publora";
 export type ConnectionStatus = "connected" | "expired" | "revoked";
 
 /** Lo que se puede mostrar de una conexión: nunca el secreto, solo sus últimos 4 caracteres. */

@@ -9,6 +9,9 @@ import { formulaById } from "../../domain/studio/hook-formulas.js";
 import { exportPlanMd, importPlanMd } from "../../domain/studio/markdown/plan-md.js";
 import { exportVoiceMd, importVoiceMd } from "../../domain/studio/markdown/voice-md.js";
 import { studioErrorMessage } from "../../domain/studio/messages.js";
+import type { PublishingService } from "../../domain/studio/publishing-port.js";
+import type { LinkedInReader } from "../../domain/studio/reader-port.js";
+import { type LocalDateTime, proposeSchedule, validateScheduleTime } from "../../domain/studio/schedule.js";
 import type { Draft, DraftPatch, StudioLanguage, WeekPlan } from "../../domain/studio/types.js";
 import { findUnsupported } from "../../domain/studio/unsupported-facts.js";
 import { isWeekStart, weekOf } from "../../domain/studio/week.js";
@@ -20,6 +23,8 @@ import type { AuditRepo } from "../../storage/repositories/audit.js";
 import { aiTool, type ConnectionsRepo } from "../../storage/repositories/connections.js";
 import type { ConsentsRepo } from "../../storage/repositories/consents.js";
 import type { StudioDraftsRepo } from "../../storage/repositories/studio-drafts.js";
+import type { StudioSchedulesRepo } from "../../storage/repositories/studio-schedules.js";
+import type { StudioSettingsRepo } from "../../storage/repositories/studio-settings.js";
 import type { StudioStoriesRepo } from "../../storage/repositories/studio-stories.js";
 import type { StudioVoicesRepo } from "../../storage/repositories/studio-voices.js";
 import type { StudioWeeksRepo } from "../../storage/repositories/studio-weeks.js";
@@ -37,6 +42,7 @@ import type { AppResponse, AuthedRouteContext, Router } from "../router.js";
 import { STUDIO_PHASES, type StudioPhase, studioPage, upcomingPhase } from "../views/linkedin.js";
 import { createPhase } from "../views/linkedin-create.js";
 import { QUALITY_SCRIPT, qualityPhase } from "../views/linkedin-quality.js";
+import { publishingMessage, publishPanel } from "../views/linkedin-schedule.js";
 import { type PendingQuestion, strategyView } from "../views/linkedin-strategy.js";
 import { STUDIO_CONSENT_TEXTS } from "../views/studio-consent-texts.js";
 import { htmlResponse } from "./auth.js";
@@ -53,6 +59,13 @@ export interface StudioDeps {
   readonly stories: StudioStoriesRepo;
   /** La IA del estudio por proveedor (los mismos adaptadores del ranking). */
   readonly writers: ReadonlyMap<AiProvider, StudioWriter>;
+  /** 003: publicar con Publora y leer LinkedIn con Apify. */
+  readonly publishing: PublishingService;
+  readonly reader: LinkedInReader;
+  readonly settings: StudioSettingsRepo;
+  readonly schedules: StudioSchedulesRepo;
+  /** Llaves de idempotencia de cada programación (research R5). */
+  readonly newKey: () => string;
 }
 
 /** Un plan.md cabe de sobra en 100 KB. */
@@ -106,12 +119,42 @@ export function registerLinkedinRoutes(router: Router, deps: StudioDeps): void {
   const providerOf = (userId: string): AiProvider | null =>
     deps.connections.preferredAi(userId)?.provider ?? null;
 
+  const canPublish = (ctx: AuthedRouteContext) => ctx.session.sections.includes("linkedin_publish");
+
+  /** Lo que se ve para programar un borrador aprobado: nada sin el permiso (sigue en copiar y pegar). */
+  const publishFor = (ctx: AuthedRouteContext, draft: Draft | undefined, scheduleForm?: LocalDateTime) => {
+    if (draft === undefined || !canPublish(ctx) || !APPROVED.has(draft.status)) return undefined;
+    const userId = ctx.session.user.id;
+    const settings = deps.settings.get(userId);
+    const connected =
+      deps.connections.status(userId, "publora") === "connected" && settings.publoraPlatformId !== null;
+    const wantsConfirm = scheduleForm !== undefined || ctx.req.url.searchParams.get("schedule") === "1";
+    const proposal =
+      scheduleForm ?? proposeSchedule(draft, deps.weeks.get(userId, draft.weekStart), deps.clock.now());
+    const current = deps.schedules.current(userId, draft.id);
+    const proposedUtc = validateScheduleTime(proposal.date, proposal.time, new Date(0));
+    const sameSlot =
+      proposedUtc.ok &&
+      deps.schedules
+        .listForUser(userId)
+        .some(
+          (s) => s.draftId !== draft.id && s.status === "scheduled" && s.scheduledAt === proposedUtc.utcIso,
+        );
+    return publishPanel(ctx.session, draft, {
+      connected,
+      accountName: settings.publoraAccountName,
+      schedule: current,
+      confirm: wantsConfirm && current === undefined ? { ...proposal, sameSlot } : undefined,
+    });
+  };
+
   const render = (
     ctx: AuthedRouteContext,
     status: number,
     message?: string,
     forced?: { readonly phase: StudioPhase; readonly draft: Draft },
     interview?: PendingQuestion,
+    scheduleForm?: LocalDateTime,
   ): AppResponse => {
     const userId = ctx.session.user.id;
     const params = ctx.req.url.searchParams;
@@ -130,7 +173,7 @@ export function registerLinkedinRoutes(router: Router, deps: StudioDeps): void {
       phase === "community" || phase === "metrics"
         ? upcomingPhase(phase)
         : phase === "quality"
-          ? qualityPhase(ctx.session, draft)
+          ? qualityPhase(ctx.session, draft, publishFor(ctx, draft, scheduleForm))
           : phase === "create"
             ? createPhase(ctx.session, draft, { canGenerate: provider !== null && consented })
             : strategyView({
@@ -150,6 +193,12 @@ export function registerLinkedinRoutes(router: Router, deps: StudioDeps): void {
         week,
         plan: deps.weeks.get(userId, week),
         drafts: deps.drafts.listForWeek(userId, week),
+        schedules: new Map(
+          deps.schedules
+            .listForUser(userId)
+            .filter((s) => s.status !== "cancelled" && s.status !== "failed")
+            .map((s) => [s.draftId, s]),
+        ),
         today: mexicoToday(deps.clock.now()),
         provider,
         consented,
@@ -248,12 +297,17 @@ export function registerLinkedinRoutes(router: Router, deps: StudioDeps): void {
   });
 
   /** Guarda el texto y el idioma del formulario (con su nueva nota) antes de cualquier acción de Calidad. */
-  const saveText = (ctx: AuthedRouteContext, draft: Draft): Draft | { readonly error: string } => {
+  const saveText = async (
+    ctx: AuthedRouteContext,
+    draft: Draft,
+  ): Promise<Draft | { readonly error: string }> => {
     const raw = ctx.req.form.get("text");
     const language = parseLanguage(ctx.req.form.get("language"));
     if (raw === null && language === undefined) return draft;
     const text = raw === null ? { ok: true as const, value: draft.content.text } : parseText(raw);
     if (!text.ok) return { error: text.message };
+    const released = await releaseIfEdited(draft, text.value);
+    if (released !== null) return { error: released };
     const { patch } = scored(text.value, language ?? draft.language);
     deps.drafts.update(draft.userId, draft.id, {
       ...patch,
@@ -261,6 +315,35 @@ export function registerLinkedinRoutes(router: Router, deps: StudioDeps): void {
       content: { ...draft.content, text: text.value },
     });
     return deps.drafts.get(draft.userId, draft.id) ?? draft;
+  };
+
+  /**
+   * FR-003: cambiar el texto de un borrador programado cancela su programación (y luego pierde la aprobación). Si ya
+   * salió, no se cancela nada: se avisa y el texto no cambia. Devuelve el mensaje de error, o null.
+   */
+  const releaseIfEdited = async (draft: Draft, text: string): Promise<string | null> => {
+    if (text === draft.content.text) return null;
+    const current = deps.schedules.current(draft.userId, draft.id);
+    if (current === undefined) return null;
+    if (current.status === "published") return "Ese post ya salió en LinkedIn; edítalo allá.";
+    const key = deps.connections.secretFor(draft.userId, "publora");
+    if (key === undefined)
+      return "Tu llave de Publora no está vigente; reconéctala para cancelar la programación.";
+    const out = await deps.publishing.cancel(key, current.postGroupId, new AbortController().signal);
+    if (!out.ok) return publishingMessage(out).text;
+    if (out.value === "already_published") {
+      deps.schedules.update(draft.userId, current.id, { status: "published" });
+      deps.drafts.update(draft.userId, draft.id, { status: "published" });
+      return "Ese post ya salió en LinkedIn; edítalo allá.";
+    }
+    deps.schedules.update(draft.userId, current.id, { status: "cancelled" });
+    deps.audit.record({
+      actorUserId: draft.userId,
+      action: "studio_post_unscheduled",
+      target: draft.id,
+      details: { reason: "edited" },
+    });
+    return null;
   };
 
   /** Rutas sobre un borrador propio; uno ajeno o inexistente responde 404. */
@@ -319,21 +402,23 @@ export function registerLinkedinRoutes(router: Router, deps: StudioDeps): void {
     return deps.drafts.get(draft.userId, draft.id) ?? draft;
   };
 
-  withDraft("/linkedin/drafts/:id", (ctx, draft) => {
+  withDraft("/linkedin/drafts/:id", async (ctx, draft) => {
     if (inCreation(draft)) {
       const created = saveCreation(ctx, draft);
       if ("error" in created) return render(ctx, 422, created.error, inCreate(draft));
       return openDraft(created);
     }
-    const saved = saveText(ctx, draft);
+    const saved = await saveText(ctx, draft);
     if ("error" in saved) return render(ctx, 422, saved.error, inQuality(draft));
     return openDraft(saved);
   });
 
-  withDraft("/linkedin/drafts/:id/clean", (ctx, draft) => {
-    const saved = saveText(ctx, draft);
+  withDraft("/linkedin/drafts/:id/clean", async (ctx, draft) => {
+    const saved = await saveText(ctx, draft);
     if ("error" in saved) return render(ctx, 422, saved.error, inQuality(draft));
     const text = cleanMechanical(saved.content.text);
+    const released = await releaseIfEdited(saved, text);
+    if (released !== null) return render(ctx, 422, released, inQuality(saved));
     const { patch } = scored(text, saved.language);
     deps.drafts.update(saved.userId, saved.id, {
       ...patch,
@@ -343,8 +428,8 @@ export function registerLinkedinRoutes(router: Router, deps: StudioDeps): void {
     return openDraft(saved);
   });
 
-  withDraft("/linkedin/drafts/:id/approve", (ctx, draft) => {
-    const saved = saveText(ctx, draft);
+  withDraft("/linkedin/drafts/:id/approve", async (ctx, draft) => {
+    const saved = await saveText(ctx, draft);
     if ("error" in saved) return render(ctx, 422, saved.error, inQuality(draft));
     const { score, patch } = scored(saved.content.text, saved.language);
     if (!score.approvable) {
@@ -359,8 +444,8 @@ export function registerLinkedinRoutes(router: Router, deps: StudioDeps): void {
     return openDraft({ ...saved, status: "approved" });
   });
 
-  withDraft("/linkedin/drafts/:id/approve-exception", (ctx, draft) => {
-    const saved = saveText(ctx, draft);
+  withDraft("/linkedin/drafts/:id/approve-exception", async (ctx, draft) => {
+    const saved = await saveText(ctx, draft);
     if ("error" in saved) return render(ctx, 422, saved.error, inQuality(draft));
     const reason = parseReason(ctx.req.form.get("reason"));
     if (!reason.ok) return render(ctx, 422, reason.message, inQuality(saved));
@@ -462,6 +547,156 @@ export function registerLinkedinRoutes(router: Router, deps: StudioDeps): void {
     deps.drafts.update(created.userId, created.id, { ...patch, status: "quality" });
     return openDraft({ ...created, status: "quality" });
   });
+  // ---------- 003, historia 1: programar con Publora. Publican algo visible: permiso y confirm=yes (📣). ----------
+
+  /** La llave y la cuenta de Publora, o la respuesta 409 que lleva a Conectar. */
+  const publoraOf = (ctx: AuthedRouteContext, draft: Draft) => {
+    const userId = ctx.session.user.id;
+    const key = deps.connections.secretFor(userId, "publora");
+    const platformId = deps.settings.get(userId).publoraPlatformId;
+    if (key === undefined || platformId === null) {
+      return {
+        response: render(
+          ctx,
+          409,
+          "Conecta tu llave de Publora y elige tu cuenta de LinkedIn en Conectar para programar.",
+          inQuality(draft),
+        ),
+      };
+    }
+    return { key, platformId };
+  };
+
+  /** Traduce un error de Publora; una llave rechazada queda vencida en Conectar. */
+  const publoraFailed = (
+    ctx: AuthedRouteContext,
+    draft: Draft,
+    failure: Parameters<typeof publishingMessage>[0],
+  ) => {
+    if (failure.error === "invalid_key") deps.connections.markExpired(ctx.session.user.id, "publora");
+    const { status, text } = publishingMessage(failure);
+    return render(ctx, status, text, inQuality(draft));
+  };
+
+  const confirmed = (ctx: AuthedRouteContext) => ctx.req.form.get("confirm") === "yes";
+  const scheduleFormOf = (ctx: AuthedRouteContext): LocalDateTime => ({
+    date: (ctx.req.form.get("date") ?? "").trim(),
+    time: (ctx.req.form.get("time") ?? "").trim(),
+  });
+
+  const withPublish = (
+    path: string,
+    act: (ctx: AuthedRouteContext, draft: Draft) => AppResponse | Promise<AppResponse>,
+  ): void => {
+    router.post(path, "linkedin_publish", (ctx) => {
+      const draft = deps.drafts.get(ctx.session.user.id, ctx.params.id ?? "");
+      return draft === undefined ? notFound() : act(ctx, draft);
+    });
+  };
+
+  withPublish("/linkedin/drafts/:id/schedule", async (ctx, draft) => {
+    const form = scheduleFormOf(ctx);
+    if (draft.status !== "approved")
+      return render(ctx, 422, "Primero aprueba el borrador; solo se programa lo aprobado.", inQuality(draft));
+    if (deps.schedules.current(draft.userId, draft.id) !== undefined)
+      return render(ctx, 422, "Este borrador ya está programado.", inQuality(draft));
+    if (!confirmed(ctx))
+      return render(
+        ctx,
+        422,
+        "Revisa el texto, la cuenta y la hora, y confirma para programarlo.",
+        inQuality(draft),
+        undefined,
+        form,
+      );
+    const when = validateScheduleTime(form.date, form.time, deps.clock.now());
+    if (!when.ok) return render(ctx, 422, when.message, inQuality(draft), undefined, form);
+    const publora = publoraOf(ctx, draft);
+    if ("response" in publora) return publora.response;
+    const idempotencyKey = deps.newKey();
+    const out = await deps.publishing.schedule(
+      publora.key,
+      {
+        platformId: publora.platformId,
+        content: draft.content.text,
+        scheduledAtUtc: when.utcIso,
+        idempotencyKey,
+      },
+      new AbortController().signal,
+    );
+    if (!out.ok) return publoraFailed(ctx, draft, out);
+    deps.schedules.create(draft.userId, {
+      draftId: draft.id,
+      postGroupId: out.value.postGroupId,
+      scheduledAt: when.utcIso,
+      idempotencyKey,
+    });
+    deps.audit.record({
+      actorUserId: draft.userId,
+      action: "studio_post_scheduled",
+      target: draft.id,
+      details: { scheduledAt: when.utcIso, platformId: publora.platformId },
+    });
+    return openDraft(draft);
+  });
+
+  withPublish("/linkedin/drafts/:id/reschedule", async (ctx, draft) => {
+    const current = deps.schedules.current(draft.userId, draft.id);
+    if (current?.status !== "scheduled")
+      return render(ctx, 422, "Solo se mueve un post que sigue programado.", inQuality(draft));
+    if (!confirmed(ctx)) return render(ctx, 422, "Confirma la nueva fecha y hora.", inQuality(draft));
+    const form = scheduleFormOf(ctx);
+    const when = validateScheduleTime(form.date, form.time, deps.clock.now());
+    if (!when.ok) return render(ctx, 422, when.message, inQuality(draft));
+    const publora = publoraOf(ctx, draft);
+    if ("response" in publora) return publora.response;
+    const out = await deps.publishing.reschedule(
+      publora.key,
+      current.postGroupId,
+      when.utcIso,
+      new AbortController().signal,
+    );
+    if (!out.ok) return publoraFailed(ctx, draft, out);
+    deps.schedules.update(draft.userId, current.id, { scheduledAt: when.utcIso });
+    deps.audit.record({
+      actorUserId: draft.userId,
+      action: "studio_post_rescheduled",
+      target: draft.id,
+      details: { scheduledAt: when.utcIso },
+    });
+    return openDraft(draft);
+  });
+
+  withPublish("/linkedin/drafts/:id/unschedule", async (ctx, draft) => {
+    const current = deps.schedules.current(draft.userId, draft.id);
+    if (current === undefined || current.status === "published")
+      return render(ctx, 422, "Este borrador no tiene una programación que cancelar.", inQuality(draft));
+    if (!confirmed(ctx))
+      return render(ctx, 422, "Confirma que quieres cancelar la programación.", inQuality(draft));
+    const publora = publoraOf(ctx, draft);
+    if ("response" in publora) return publora.response;
+    const out = await deps.publishing.cancel(publora.key, current.postGroupId, new AbortController().signal);
+    if (!out.ok) return publoraFailed(ctx, draft, out);
+    if (out.value === "already_published") {
+      deps.schedules.update(draft.userId, current.id, { status: "published" });
+      deps.drafts.update(draft.userId, draft.id, { status: "published" });
+      return render(
+        ctx,
+        409,
+        "Ese post ya salió en LinkedIn; para quitarlo, bórralo allá.",
+        inQuality(draft),
+      );
+    }
+    deps.schedules.update(draft.userId, current.id, { status: "cancelled" });
+    deps.audit.record({
+      actorUserId: draft.userId,
+      action: "studio_post_unscheduled",
+      target: draft.id,
+      details: {},
+    });
+    return openDraft(draft);
+  });
+
   // ---------- Fase 1: Estrategia, plan semanal (historia 3). Nada de esto llama a la IA ni publica. ----------
 
   /** Guarda el plan de la semana y crea, actualiza o quita las tarjetas que salen de él (FR-012). */

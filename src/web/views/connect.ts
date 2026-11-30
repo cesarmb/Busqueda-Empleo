@@ -1,4 +1,5 @@
 import { AI_PROVIDER_NAMES, type AiProvider } from "../../domain/ranking-provider.js";
+import type { PublishingAccount } from "../../domain/studio/publishing-port.js";
 import type { ConnectionInfo, ConnectionTool } from "../../storage/repositories/connections.js";
 import type { SessionContext } from "../router.js";
 import { html, type SafeHtml } from "./html.js";
@@ -44,26 +45,31 @@ function connectControl(
       : html`<a class="button" href="/connect/google/start">${label}</a>`;
   }
   if (info?.status === "connected") return html``;
-  const action = tool === "apify" ? "/connect/apify" : `/connect/ai/${tool.replace(/^ai_/, "")}`;
+  const action =
+    tool === "apify"
+      ? "/connect/apify"
+      : tool === "publora"
+        ? "/connect/publora"
+        : `/connect/ai/${tool.replace(/^ai_/, "")}`;
   const field = tool === "apify" ? "token" : "key";
   return html`<form method="post" action="${action}" class="inline">
     ${csrf(session)}
-    <label>${tool === "apify" ? "Token de API" : "Llave de API"}
+    <label>${tool === "apify" ? "Token de API" : tool === "publora" ? "Llave de API de Publora" : "Llave de API"}
       <input type="password" name="${field}" autocomplete="off" required></label>
     <button type="submit">${label}</button>
   </form>`;
 }
 
 /** Guía para sacar la llave; Google Sheets no la necesita porque se conecta iniciando sesión con Google. */
-function guideLink(entry: (typeof TOOLS)[number]): SafeHtml {
-  if (entry.tool === "google_sheets") return html``;
+function guideLink(entry: { readonly tool: ConnectionTool; readonly name: string }): SafeHtml {
+  if (entry.tool === "google_sheets" || entry.tool === "publora") return html``;
   const slug = entry.tool.replace(/^ai_/, "");
   return html`<a class="button secondary" href="/connect/guide/${slug}" target="_blank" rel="noopener">Ver guía<span class="visually-hidden"> de ${entry.name} (se abre en otra pestaña)</span></a>`;
 }
 
 function toolCard(
   session: SessionContext,
-  entry: (typeof TOOLS)[number],
+  entry: { readonly tool: ConnectionTool; readonly name: string; readonly purpose: string },
   info: ConnectionInfo | undefined,
 ): SafeHtml {
   return html`<li class="tool">
@@ -78,6 +84,40 @@ function toolCard(
           ${csrf(session)}<button type="submit" class="secondary">Desconectar</button></form>`
     }
   </li>`;
+}
+
+export interface PubloraPanel {
+  /** Las cuentas de LinkedIn de la llave, mientras no haya una elegida. */
+  readonly accounts: readonly PublishingAccount[];
+  readonly chosenName: string | null;
+}
+
+const PUBLORA_ENTRY = {
+  tool: "publora" as const,
+  name: "Publora",
+  purpose: "Programar tus posts aprobados y publicar comentarios en LinkedIn (permiso Publicar en LinkedIn).",
+};
+
+/** La cuenta de LinkedIn que usa el estudio, o la lista para elegirla (FR-002). */
+function publoraAccount(
+  session: SessionContext,
+  panel: PubloraPanel,
+  info: ConnectionInfo | undefined,
+): SafeHtml {
+  if (info?.status !== "connected") return html``;
+  if (panel.chosenName !== null)
+    return html`<p class="note">Publica como <strong>${panel.chosenName}</strong>.</p>`;
+  if (panel.accounts.length === 0) return html``;
+  return html`<form method="post" action="/connect/publora/account" class="preferred">
+    ${csrf(session)}
+    <fieldset><legend>¿Con qué cuenta de LinkedIn publica el estudio?</legend>
+      ${panel.accounts.map(
+        (a, i) =>
+          html`<label><input type="radio" name="platformId" value="${a.platformId}" ${i === 0 ? "checked" : ""}> ${a.name}</label>`,
+      )}
+    </fieldset>
+    <button type="submit">Usar esta cuenta</button>
+  </form>`;
 }
 
 function preferredForm(session: SessionContext, connections: readonly ConnectionInfo[]): SafeHtml {
@@ -100,8 +140,10 @@ export function connectPage(
   session: SessionContext,
   connections: readonly ConnectionInfo[],
   message?: string,
+  publora?: PubloraPanel,
 ): SafeHtml {
   const byTool = new Map(connections.map((c) => [c.tool, c]));
+  const publoraInfo = byTool.get("publora");
   return page(
     "Conectar",
     session,
@@ -109,7 +151,9 @@ export function connectPage(
     <p>Conecta las herramientas que usan los portales, la exportación y el ranking. Tus llaves se guardan
     cifradas y nunca se muestran completas; el costo de cada servicio corre por tu cuenta.</p>
     ${message === undefined ? "" : html`<p class="alert" role="alert">${message}</p>`}
-    <ul class="tools">${TOOLS.map((t) => toolCard(session, t, byTool.get(t.tool)))}</ul>
+    <ul class="tools">${TOOLS.map((t) => toolCard(session, t, byTool.get(t.tool)))}
+      ${publora === undefined ? "" : toolCard(session, PUBLORA_ENTRY, publoraInfo)}</ul>
+    ${publora === undefined ? "" : publoraAccount(session, publora, publoraInfo)}
     ${preferredForm(session, connections)}`,
     { current: "connect" },
   );

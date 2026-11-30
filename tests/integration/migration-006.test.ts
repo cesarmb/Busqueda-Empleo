@@ -79,6 +79,26 @@ describe("migración 006: publicar, comunidad y métricas", () => {
     db.prepare("INSERT INTO user_sections (user_id, section) VALUES ('u1', 'linkedin_publish')").run();
   });
 
+  it("la auditoría acepta las acciones de publicar y conserva las anteriores", () => {
+    const db = preDb();
+    db.prepare(
+      "INSERT INTO audit_log (id, occurred_at, actor_user_id, action, target, details) VALUES ('a1', ?, 'a1', 'user_created', 'u1', '{}')",
+    ).run(NOW);
+    migrate(db);
+    assert.equal(db.prepare("SELECT action FROM audit_log WHERE id = 'a1'").get()?.action, "user_created");
+    const add = db.prepare(
+      "INSERT INTO audit_log (id, occurred_at, actor_user_id, action, target, details) VALUES (?, ?, 'a1', ?, 'd1', '{}')",
+    );
+    for (const action of [
+      "studio_post_scheduled",
+      "studio_post_rescheduled",
+      "studio_post_unscheduled",
+      "studio_comment_published",
+    ])
+      add.run(action, NOW, action);
+    assert.throws(() => add.run("x", NOW, "otra_accion"));
+  });
+
   it("crea las seis tablas nuevas con sus reglas", () => {
     const db = preDb();
     migrate(db);
