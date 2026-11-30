@@ -179,7 +179,8 @@ describe("Comunidad: comentar un post", () => {
     const { admin, publoraCalls, interactionOf } = await setup();
     const res = await admin.post("/linkedin/community/draft", draftForm);
     const id = interactionOf(res.headers.location);
-    const short = "Buen punto, gracias por compartir.";
+    // Puro relleno: queda debajo del umbral aunque los comentarios ya no pidan un mínimo de frases.
+    const short = "Excelente aporte, sin duda alguna la innovación es clave en el mundo actual.";
     const noReason = await admin.post(`/linkedin/interactions/${id}/publish`, {
       text: short,
       confirm: "yes",
@@ -194,6 +195,19 @@ describe("Comunidad: comentar un post", () => {
     });
     assert.equal(withReason.status, 303);
     assert.equal(publoraCalls().length, 1);
+  });
+
+  it("un comentario de una sola frase limpia se publica sin pedir motivo (cambio del 2026-11-30)", async () => {
+    const { admin, publoraCalls, interactionOf } = await setup();
+    const res = await admin.post("/linkedin/community/draft", draftForm);
+    const id = interactionOf(res.headers.location);
+    const short = "¿Cuánto tardaron en mover el primer servicio?";
+    const published = await admin.post(`/linkedin/interactions/${id}/publish`, {
+      text: short,
+      confirm: "yes",
+    });
+    assert.equal(published.status, 303);
+    assert.equal(JSON.parse(publoraCalls()[0]?.body ?? "{}").message, short);
   });
 
   it("la meta se guarda entre 1 y 100", async () => {

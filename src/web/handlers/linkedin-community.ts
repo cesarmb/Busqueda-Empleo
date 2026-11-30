@@ -11,8 +11,8 @@ import type { Draft, Interaction } from "../../domain/studio/types.js";
 import { weekOf } from "../../domain/studio/week.js";
 import { MAX_STORIES, type StudioWriter } from "../../domain/studio/writer-port.js";
 import { callWithRetries } from "../../jobs/ai-call.js";
+import { scoreComment } from "../../shared/humanizer/comment-score.js";
 import { detectLanguage } from "../../shared/humanizer/language.js";
-import { scoreText } from "../../shared/humanizer/score.js";
 import type { AuditRepo } from "../../storage/repositories/audit.js";
 import { aiTool, type ConnectionsRepo } from "../../storage/repositories/connections.js";
 import type { ConsentsRepo } from "../../storage/repositories/consents.js";
@@ -303,7 +303,7 @@ export function registerCommunityRoutes(router: Router, deps: CommunityDeps, ren
       return fail(ctx, 422, 'Revisa el texto y confirma con "Publicar": se publica en LinkedIn.');
     const text = chosenText(ctx, interaction);
     if (!text.ok) return fail(ctx, 422, text.message);
-    const score = scoreText(text.value);
+    const score = scoreComment(text.value);
     let exceptionReason: string | null = null;
     if (!score.approvable) {
       const reason = parseReason(ctx.req.form.get("reason"));
@@ -355,7 +355,7 @@ export function registerCommunityRoutes(router: Router, deps: CommunityDeps, ren
     if (!text.ok) return fail(ctx, 422, text.message);
     markDone(ctx.session.user.id, interaction, text.value, {
       status: "done_manual",
-      scoreTotal: scoreText(text.value).total,
+      scoreTotal: scoreComment(text.value).total,
       exceptionReason: null,
     });
     return toCommunity(thisWeek());

@@ -4,7 +4,7 @@
 import type { RecentPost } from "../../domain/studio/reader-port.js";
 import { estimateReaderCost } from "../../domain/studio/studio-apify-cost.js";
 import type { Draft, Interaction, ReceivedComment, TargetAccount } from "../../domain/studio/types.js";
-import { scoreText } from "../../shared/humanizer/score.js";
+import { scoreComment } from "../../shared/humanizer/comment-score.js";
 import type { SessionContext } from "../router.js";
 import { html, type SafeHtml } from "./html.js";
 
@@ -130,7 +130,7 @@ function commentForm(input: CommunityInput): SafeHtml {
 function editor(input: CommunityInput, i: Interaction): SafeHtml {
   const action = (path: string) => `/linkedin/interactions/${i.id}/${path}`;
   const what = i.kind === "reply" ? "respuesta" : "comentario";
-  const score = scoreText(i.content.text);
+  const score = scoreComment(i.content.text);
   return html`<section class="interaction" aria-labelledby="interaction-title">
     <h3 id="interaction-title">${i.kind === "reply" ? "Responder el comentario" : "Comentar el post"}</h3>
     <blockquote class="foreign">${excerpt(i.content.sourceText, 400)}</blockquote>
@@ -142,12 +142,12 @@ function editor(input: CommunityInput, i: Interaction): SafeHtml {
             option,
             n,
           ) => html`<label class="option"><input type="radio" name="choice" value="${String(n)}" ${n === 0 ? "checked" : ""}>
-            <span>${option}</span><small class="option-score">nota ${scoreText(option).total}</small></label>`,
+            <span>${option}</span><small class="option-score">nota ${scoreComment(option).total}</small></label>`,
         )}
       </fieldset>
       <label for="interaction-text">Tu ${what} <small>edítalo; si lo dejas vacío, se usa la propuesta elegida</small></label>
       <textarea id="interaction-text" name="text" rows="4" maxlength="1250">${i.content.text}</textarea>
-      <p class="note">Nota del texto actual: ${score.total}. Para publicar debajo de 70, o con un indicador debajo de 55, escribe el motivo.</p>
+      <p class="note">Nota del texto actual: ${score.total}. Para publicarlo debajo de 70, o con Frases de relleno o Huella tipográfica debajo de 55, escribe el motivo.</p>
       <label for="interaction-reason">Motivo, si queda debajo del umbral</label>
       <input id="interaction-reason" name="reason" maxlength="200">
       ${

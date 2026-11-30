@@ -29,6 +29,9 @@ y toda acción visible para terceros requiere aprobación explícita y una prueb
   la persona lo marca como hecho para que cuente en el indicador.
 - Q: ¿Cuál es la meta semanal de interacciones? → A: 15 por omisión (comentarios en posts ajenos más respuestas a
   comentarios propios), editable por cada persona entre 1 y 100.
+- Cambio pedido el 2026-11-30: los comentarios y respuestas son cortos, así que no se les pide el mínimo de 3 frases de
+  un post. Su nota pondera Frases de relleno (50 %), Huella tipográfica (25 %) y Naturalidad (25 %), con umbral de 70;
+  solo Frases de relleno y Huella tipográfica deben llegar a 55. Ritmo y Datos concretos se muestran pero no cuentan.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -215,8 +218,9 @@ clasificación, corregir una persona, clasificar las dudosas con la IA y mover a
   su IA, en el idioma del post, en su voz y con sus historias, cada uno calificado por el humanizador de la 002.
 - **FR-012**: Opcionalmente, la persona MUST poder pedir traer los posts recientes de una cuenta del plan para elegir
   uno; esto usa el servicio de lectura y muestra su costo antes de confirmar.
-- **FR-013**: Un comentario MUST publicarse solo tras la aprobación explícita de ese comentario; aprobar con nota menor
-  a 70 o con algún indicador menor a 55 requiere un motivo, como en Calidad.
+- **FR-013**: Un comentario MUST publicarse solo tras la aprobación explícita de ese comentario. Su nota es la de
+  comentarios (sin mínimo de frases; pondera Frases de relleno 50 %, Huella tipográfica 25 % y Naturalidad 25 %);
+  publicarlo con nota menor a 70, o con Frases de relleno o Huella tipográfica menor a 55, requiere un motivo.
 - **FR-013a**: Sin el permiso de publicar o sin el servicio de publicación conectado, Comunidad MUST funcionar en modo
   copiar y pegar: redactar y calificar igual; al aprobar, copiar el texto y abrir el post en LinkedIn; la persona marca
   la interacción como hecha y cuenta en el indicador (FR-016). Traer los comentarios de los posts propios usa entonces
