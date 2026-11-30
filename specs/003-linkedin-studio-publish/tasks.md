@@ -214,7 +214,7 @@ por uno, o en copiar y pegar.
 - [X] T065 [P] Actualizar README.md: Publora y Apify en el estudio, permiso "Publicar en LinkedIn", costos y retención a 30 días
 - [X] T066 Revisión visual en el navegador a 1280 px y 375 px de la confirmación, Comunidad, Métricas y quién interactuó (SC-008), con corrección de lo que falle
 - [ ] T067 Correr las puertas (`npm run typecheck`, `npm run lint`, `npm test`, `npm run test:coverage`) y el recorrido de quickstart.md con llaves reales y el gasto aprobado por la persona; cronometrar SC-002 y SC-004
-- [ ] T068 Tomar una instantánea del volumen (`fly volumes snapshots create`), desplegar a Fly.io (`fly deploy --local-only --ha=false`), confirmar la migración 006 en producción y subir los commits a GitHub
+- [X] T068 Tomar una instantánea del volumen (`fly volumes snapshots create`), desplegar a Fly.io (`fly deploy --local-only --ha=false`), confirmar la migración 006 en producción y subir los commits a GitHub
 
 ---
 
