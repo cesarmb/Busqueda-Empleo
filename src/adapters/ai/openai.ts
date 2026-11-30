@@ -4,10 +4,12 @@
 import type { HttpClient, HttpResponse } from "../../domain/ports.js";
 import type { ProviderErrorDetail, RankingError, RankingProvider } from "../../domain/ranking-provider.js";
 import {
+  buildClassifyInstructions,
   buildCommentsInstructions,
   buildDraftInstructions,
   buildInterviewInstructions,
   buildReplyInstructions,
+  CLASSIFY_SCHEMA,
   COMMENTS_SCHEMA,
   INTERVIEW_SCHEMA,
   POST_DRAFT_SCHEMA,
@@ -18,6 +20,7 @@ import {
   asArray,
   asRecord,
   base64,
+  classifyOutcome,
   commentsOutcome,
   draftOutcome,
   httpErrorDetail,
@@ -161,6 +164,16 @@ export function createOpenAiProvider(deps: {
         signal,
       );
       return replyOutcome("openai", outcome, deps.report);
+    },
+
+    async classifyPeople(apiKey, request, signal) {
+      const outcome = await respond(
+        apiKey,
+        [{ type: "input_text", text: buildClassifyInstructions(request) }],
+        { name: "people_classes", value: CLASSIFY_SCHEMA },
+        signal,
+      );
+      return classifyOutcome("openai", outcome, request, deps.report);
     },
   };
 }

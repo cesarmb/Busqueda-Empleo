@@ -70,6 +70,9 @@ const leakyStudio: RankingProvider & StudioWriter = {
   draftReply: async (apiKey, request) => {
     throw new Error(`fallo ${apiKey} ${request.commentText}`);
   },
+  classifyPeople: async (apiKey, request) => {
+    throw new Error(`fallo ${apiKey} ${request.people[0]?.headline}`);
+  },
   nextQuestion: async () => ({
     ok: true,
     value: { topic: "lesson", question: "¿Qué aprendiste en tu último proyecto?" },

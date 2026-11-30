@@ -4,10 +4,12 @@
 import type { HttpClient, HttpResponse } from "../../domain/ports.js";
 import type { ProviderErrorDetail, RankingError, RankingProvider } from "../../domain/ranking-provider.js";
 import {
+  buildClassifyInstructions,
   buildCommentsInstructions,
   buildDraftInstructions,
   buildInterviewInstructions,
   buildReplyInstructions,
+  CLASSIFY_SCHEMA,
   COMMENTS_SCHEMA,
   INTERVIEW_SCHEMA,
   POST_DRAFT_SCHEMA,
@@ -18,6 +20,7 @@ import {
   asArray,
   asRecord,
   base64,
+  classifyOutcome,
   commentsOutcome,
   draftOutcome,
   httpErrorDetail,
@@ -155,6 +158,16 @@ export function createGeminiProvider(deps: {
         signal,
       );
       return replyOutcome("gemini", outcome, deps.report);
+    },
+
+    async classifyPeople(apiKey, request, signal) {
+      const outcome = await generate(
+        apiKey,
+        [{ text: buildClassifyInstructions(request) }],
+        CLASSIFY_SCHEMA,
+        signal,
+      );
+      return classifyOutcome("gemini", outcome, request, deps.report);
     },
   };
 }

@@ -4,9 +4,10 @@ import { formulaById } from "../../domain/studio/hook-formulas.js";
 import type { GroupAverage, MetricsSummary } from "../../domain/studio/metrics.js";
 import { scheduleLabel } from "../../domain/studio/schedule.js";
 import { estimateReaderCost } from "../../domain/studio/studio-apify-cost.js";
-import type { Draft, MetricsReading, Schedule } from "../../domain/studio/types.js";
+import type { Draft, Engager, MetricsReading, Schedule } from "../../domain/studio/types.js";
 import type { SessionContext } from "../router.js";
 import { html, type SafeHtml } from "./html.js";
+import { engagersBlock } from "./linkedin-engagers.js";
 
 /** Lo que se guarda en la programación cuando LinkedIn ya no tiene el post. */
 export const POST_GONE = "ya no está en LinkedIn";
@@ -18,6 +19,7 @@ export interface MetricsInput {
     readonly draft: Draft;
     readonly schedule: Schedule | undefined;
     readonly pillar: string | null;
+    readonly engagers: readonly Engager[];
   }[];
   readonly summary: MetricsSummary;
 }
@@ -93,5 +95,15 @@ export function metricsPhase(input: MetricsInput): SafeHtml {
         <td>${n(w.impressions)}</td><td>${n(w.reactions)}</td><td>${n(w.comments)}</td><td>${n(w.reshares)}</td><td></td><td></td></tr></tfoot>
     </table></div>
     ${comparison("Por fórmula de gancho", input.summary.byFormula, (key) => `${key} ${formulaById(key)?.name ?? ""}`)}
-    ${comparison("Por tipo de contenido", input.summary.byPillar, (key) => key)}`;
+    ${comparison("Por tipo de contenido", input.summary.byPillar, (key) => key)}
+    <h3>Quién interactuó</h3>
+    <p class="note">Para cada post publicado con Publora, trae quién reaccionó y comentó, clasificado por su titular. Lo dudoso lo puede clasificar tu IA.</p>
+    ${input.posts
+      .filter((p) => p.schedule?.postedUrn !== null && p.schedule?.postedUrn !== undefined)
+      .map(
+        (p) => html`<section class="engagers-post" aria-label="Quién interactuó con ${titleOf(p.draft)}">
+        <h4>${titleOf(p.draft)}</h4>
+        ${engagersBlock(input.session, p.draft, p.engagers)}
+      </section>`,
+      )}`;
 }

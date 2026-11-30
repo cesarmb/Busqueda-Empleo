@@ -4,17 +4,20 @@ import { describe, it } from "node:test";
 import Anthropic from "@anthropic-ai/sdk";
 import { type ClaudeClient, createClaudeProvider } from "../../../src/adapters/ai/claude.js";
 import {
+  CLASSIFY_SCHEMA,
   COMMENTS_SCHEMA,
   INTERVIEW_SCHEMA,
   POST_DRAFT_SCHEMA,
   REPLY_SCHEMA,
 } from "../../../src/domain/studio/writer-port.js";
 import {
+  CLASSIFY_REQUEST,
   COMMENTS_REQUEST,
   DRAFT_REQUEST,
   IDEA,
   INTERVIEW_REQUEST,
   REPLY_REQUEST,
+  VALID_CLASSIFY,
   VALID_COMMENTS,
   VALID_DRAFT,
   VALID_QUESTION,
@@ -103,5 +106,15 @@ describe("Claude en el estudio", () => {
       { type: "json_schema", schema: COMMENTS_SCHEMA },
       { type: "json_schema", schema: REPLY_SCHEMA },
     ]);
+  });
+
+  it("clasificar personas pide su esquema", async () => {
+    const { p, calls } = provider(() => message(VALID_CLASSIFY));
+    const out = await p.classifyPeople("sk-ant-usuario", CLASSIFY_REQUEST, new AbortController().signal);
+    assert.equal(out.ok ? out.value.people.length : 0, 2);
+    assert.deepEqual((calls[0]?.output_config as { format: unknown } | undefined)?.format, {
+      type: "json_schema",
+      schema: CLASSIFY_SCHEMA,
+    });
   });
 });

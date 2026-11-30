@@ -7,10 +7,17 @@ import type {
   RankingError,
   RankingOutcome,
 } from "../../domain/ranking-provider.js";
-import type { InterviewQuestion, PostDraft, StudioOutcome } from "../../domain/studio/writer-port.js";
+import type {
+  ClassifiedPerson,
+  ClassifyRequest,
+  InterviewQuestion,
+  PostDraft,
+  StudioOutcome,
+} from "../../domain/studio/writer-port.js";
 import { validateRankingOutput } from "../../validation/ranking-output.js";
 import {
   type OutputValidation,
+  validateClassified,
   validateComments,
   validateInterviewQuestion,
   validatePostDraft,
@@ -130,4 +137,14 @@ export function replyOutcome(
   report?: (detail: ProviderErrorDetail) => void,
 ): StudioOutcome<{ readonly reply: string }> {
   return studioOutcome(provider, outcome, validateReply, report);
+}
+
+export function classifyOutcome(
+  provider: AiProvider,
+  outcome: TextOutcome,
+  request: ClassifyRequest,
+  report?: (detail: ProviderErrorDetail) => void,
+): StudioOutcome<{ readonly people: readonly ClassifiedPerson[] }> {
+  const requested = new Set(request.people.map((p) => p.id));
+  return studioOutcome(provider, outcome, (text) => validateClassified(text, requested), report);
 }

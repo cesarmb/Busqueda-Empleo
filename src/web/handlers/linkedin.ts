@@ -23,6 +23,7 @@ import type { AuditRepo } from "../../storage/repositories/audit.js";
 import { aiTool, type ConnectionsRepo } from "../../storage/repositories/connections.js";
 import type { ConsentsRepo } from "../../storage/repositories/consents.js";
 import type { StudioDraftsRepo } from "../../storage/repositories/studio-drafts.js";
+import type { StudioEngagersRepo } from "../../storage/repositories/studio-engagers.js";
 import type { StudioInteractionsRepo } from "../../storage/repositories/studio-interactions.js";
 import type { StudioMetricsRepo } from "../../storage/repositories/studio-metrics.js";
 import type { StudioReceivedRepo } from "../../storage/repositories/studio-received.js";
@@ -84,6 +85,7 @@ export interface StudioDeps {
   readonly interactions: StudioInteractionsRepo;
   readonly received: StudioReceivedRepo;
   readonly metrics: StudioMetricsRepo;
+  readonly engagers: StudioEngagersRepo;
   /** Llaves de idempotencia de cada programación (research R5). */
   readonly newKey: () => string;
 }

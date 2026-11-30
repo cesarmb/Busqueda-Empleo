@@ -54,6 +54,7 @@ async function setup(options: { publora?: boolean; consent?: boolean } = {}) {
       replies.push(request);
       return { ok: true, value: { reply: "Usé k6 con escenarios de 200 usuarios durante una semana." } };
     },
+    classifyPeople: async () => ({ ok: false, error: "unavailable" }),
   };
   const h = http();
   const w = fullApp({ http: h, aiProviders: new Map([["gemini", gemini]]) });

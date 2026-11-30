@@ -181,11 +181,11 @@ por uno, o en copiar y pegar.
 
 ### Pruebas (primero, en rojo)
 
-- [ ] T051 [P] [US4] Pruebas en tests/unit/domain/studio/classify.test.ts: reglas en español e inglés, el motivo de cada clase, "sin clasificar" cuando no hay señal, y seguimiento sugerido de hasta 10 personas ordenadas (reclutadores y posibles clientes primero) con su acción (FR-022, FR-024)
-- [ ] T052 [P] [US4] Prueba de aceptación en tests/acceptance/classify-headlines.test.ts con los 50 titulares de T001: 80 % o más bien clasificados por las reglas (SC-006)
-- [ ] T053 [P] [US4] Pruebas de contrato de `engagers` en tests/contract/apify-linkedin.test.ts: una corrida por tipo, hasta 50, y que quien reaccionó y comentó se junta en `both`
-- [ ] T054 [P] [US4] Pruebas de contrato de `classifyPeople` en los tres adaptadores: hasta 50 personas, solo titular y empresa, ids no pedidos descartados
-- [ ] T055 [US4] Pruebas en tests/integration/studio-engagers.test.ts:
+- [X] T051 [P] [US4] Pruebas en tests/unit/domain/studio/classify.test.ts: reglas en español e inglés, el motivo de cada clase, "sin clasificar" cuando no hay señal, y seguimiento sugerido de hasta 10 personas ordenadas (reclutadores y posibles clientes primero) con su acción (FR-022, FR-024)
+- [X] T052 [P] [US4] Prueba de aceptación en tests/acceptance/classify-headlines.test.ts con los 50 titulares de T001: 80 % o más bien clasificados por las reglas (SC-006)
+- [X] T053 [P] [US4] Pruebas de contrato de `engagers` en tests/contract/apify-linkedin.test.ts: una corrida por tipo, hasta 50, y que quien reaccionó y comentó se junta en `both`
+- [X] T054 [P] [US4] Pruebas de contrato de `classifyPeople` en los tres adaptadores: hasta 50 personas, solo titular y empresa, ids no pedidos descartados
+- [X] T055 [US4] Pruebas en tests/integration/studio-engagers.test.ts:
   - Sin `confirm=yes`, 422 y cero llamadas.
   - Al traer, se clasifica con reglas.
   - La corrección queda con fuente `user`.
@@ -195,11 +195,11 @@ por uno, o en copiar y pegar.
 
 ### Implementación
 
-- [ ] T056 [P] [US4] Crear src/domain/studio/classify.ts con listas de palabras propias
-- [ ] T057 [US4] Agregar `engagers` a src/adapters/apify-linkedin.ts y `classifyPeople` a writer-port.ts y a los tres adaptadores
-- [ ] T058 [US4] Rutas de quién interactuó en src/web/handlers/linkedin-metrics.ts (`engagers`, `class`, `classify`, `to-plan`)
-- [ ] T059 [US4] Crear src/web/views/linkedin-engagers.ts (lista con clase y motivo, corrección, seguimiento sugerido) dentro de Métricas
-- [ ] T060 [US4] Estilos de quién interactuó en public/css/app.css para escritorio y 375 px
+- [X] T056 [P] [US4] Crear src/domain/studio/classify.ts con listas de palabras propias
+- [X] T057 [US4] Agregar `engagers` a src/adapters/apify-linkedin.ts y `classifyPeople` a writer-port.ts y a los tres adaptadores
+- [X] T058 [US4] Rutas de quién interactuó en src/web/handlers/linkedin-metrics.ts (`engagers`, `class`, `classify`, `to-plan`)
+- [X] T059 [US4] Crear src/web/views/linkedin-engagers.ts (lista con clase y motivo, corrección, seguimiento sugerido) dentro de Métricas
+- [X] T060 [US4] Estilos de quién interactuó en public/css/app.css para escritorio y 375 px
 
 **Checkpoint**: las cuatro historias funcionan cada una por su lado.
 

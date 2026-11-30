@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { createGeminiProvider } from "../../../src/adapters/ai/gemini.js";
 import {
+  CLASSIFY_SCHEMA,
   COMMENTS_SCHEMA,
   INTERVIEW_SCHEMA,
   POST_DRAFT_SCHEMA,
@@ -10,12 +11,14 @@ import {
 } from "../../../src/domain/studio/writer-port.js";
 import { FakeHttpClient, response } from "../../helpers/fakes.js";
 import {
+  CLASSIFY_REQUEST,
   COMMENTS_REQUEST,
   DRAFT_REQUEST,
   FOREIGN_POST,
   IDEA,
   INTERVIEW_REQUEST,
   REPLY_REQUEST,
+  VALID_CLASSIFY,
   VALID_COMMENTS,
   VALID_DRAFT,
   VALID_QUESTION,
@@ -139,5 +142,26 @@ describe("Gemini en el estudio", () => {
       error: "invalid_output",
     });
     assert.deepEqual(await run(JSON.stringify({ comments: [] })), { ok: false, error: "invalid_output" });
+  });
+
+  it("clasificar personas: solo titular y empresa, entre delimitadores, y se descartan ids que no se pidieron", async () => {
+    const http = new FakeHttpClient().on(URL_GENERATE, response(200, reply(VALID_CLASSIFY)));
+    const p = createGeminiProvider({ http, model: "modelo-config" });
+    const out = await p.classifyPeople("AIza-usuario", CLASSIFY_REQUEST, new AbortController().signal);
+    assert.deepEqual(out, {
+      ok: true,
+      value: {
+        people: [
+          { id: "e1", class: "buyer", reason: "Consultora: puede contratar servicios" },
+          { id: "e2", class: "other", reason: "Estudiante" },
+        ],
+      },
+    });
+    const body = JSON.parse(http.requests[0]?.body ?? "{}");
+    assert.deepEqual(body.generationConfig.responseJsonSchema, CLASSIFY_SCHEMA);
+    const text = String(body.contents[0].parts[0].text);
+    assert.match(text, /<<<PERSONAS>>>/);
+    assert.ok(text.includes("e1 | Consultora independiente | Ejemplo SA"));
+    assert.ok(!text.includes("linkedin.com/in"), "no manda perfiles");
   });
 });

@@ -1,6 +1,6 @@
 // Validación en la frontera de lo que devuelven los actores de Apify que leen LinkedIn (003, research R8;
 // constitución II). Lo que no tiene la forma esperada se descarta.
-import type { ReadComment, ReadPost, RecentPost } from "../domain/studio/reader-port.js";
+import type { ReadComment, ReadEngager, ReadPost, RecentPost } from "../domain/studio/reader-port.js";
 
 type Item = Record<string, unknown>;
 
@@ -82,6 +82,23 @@ export function parseComments(items: readonly Item[], postUrn: string): ReadComm
       text,
       commentedAt: actorDate(raw.posted_at) ?? "",
       hasReplies: Array.isArray(raw.replies) && raw.replies.length > 0,
+    });
+  }
+  return out;
+}
+
+/** Las personas de una corrida del actor de quién interactuó; sin nombre se descartan. */
+export function parseEngagers(items: readonly Item[], kind: "liker" | "commenter"): ReadEngager[] {
+  const out: ReadEngager[] = [];
+  for (const raw of items) {
+    const name = str(raw.name);
+    if (name === "") continue;
+    out.push({
+      name: name.slice(0, 120),
+      headline: str(raw.headline).slice(0, 300),
+      company: str(raw.company) === "" ? null : str(raw.company).slice(0, 120),
+      profileUrl: https(raw.profile_url ?? raw.url),
+      kind,
     });
   }
   return out;

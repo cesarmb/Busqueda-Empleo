@@ -56,4 +56,11 @@ export interface LinkedInReader {
     max: number,
     signal: AbortSignal,
   ): Promise<ReaderOutcome<ReadComment[]>>;
+  /** Una corrida por tipo (reacciones y comentarios), hasta `max` cada una; quien hizo las dos queda en "both". */
+  engagers(
+    token: string,
+    postUrl: string,
+    max: number,
+    signal: AbortSignal,
+  ): Promise<ReaderOutcome<ReadEngager[]>>;
 }

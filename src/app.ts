@@ -45,6 +45,7 @@ import { createOAuthStatesRepo } from "./storage/repositories/oauth-states.js";
 import { createPortalsRepo } from "./storage/repositories/portals.js";
 import { createSearchesRepo } from "./storage/repositories/searches.js";
 import { createStudioDraftsRepo } from "./storage/repositories/studio-drafts.js";
+import { createStudioEngagersRepo } from "./storage/repositories/studio-engagers.js";
 import { createStudioInteractionsRepo } from "./storage/repositories/studio-interactions.js";
 import { createStudioMetricsRepo } from "./storage/repositories/studio-metrics.js";
 import { createStudioReceivedRepo } from "./storage/repositories/studio-received.js";
@@ -289,6 +290,7 @@ export function createApp(deps: AppDeps): App {
     interactions: createStudioInteractionsRepo(db, clock, ids, cipher),
     received: createStudioReceivedRepo(db, clock, ids, cipher),
     metrics: createStudioMetricsRepo(db, clock, ids),
+    engagers: createStudioEngagersRepo(db, clock, ids, cipher),
     newKey: () => ids.next(),
     voices: createStudioVoicesRepo(db, clock, cipher),
     stories: createStudioStoriesRepo(db, clock, ids, cipher),

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { createOpenAiProvider } from "../../../src/adapters/ai/openai.js";
 import {
+  CLASSIFY_SCHEMA,
   COMMENTS_SCHEMA,
   INTERVIEW_SCHEMA,
   POST_DRAFT_SCHEMA,
@@ -10,11 +11,13 @@ import {
 } from "../../../src/domain/studio/writer-port.js";
 import { FakeHttpClient, response } from "../../helpers/fakes.js";
 import {
+  CLASSIFY_REQUEST,
   COMMENTS_REQUEST,
   DRAFT_REQUEST,
   IDEA,
   INTERVIEW_REQUEST,
   REPLY_REQUEST,
+  VALID_CLASSIFY,
   VALID_COMMENTS,
   VALID_DRAFT,
   VALID_QUESTION,
@@ -112,5 +115,22 @@ describe("ChatGPT en el estudio", () => {
       strict: true,
     });
     assert.equal(comments.store, false);
+  });
+
+  it("clasificar personas pide su esquema estricto", async () => {
+    const http = new FakeHttpClient().on(URL_RESPONSES, response(200, reply(VALID_CLASSIFY)));
+    const out = await createOpenAiProvider({ http, model: "m" }).classifyPeople(
+      "sk-usuario",
+      CLASSIFY_REQUEST,
+      new AbortController().signal,
+    );
+    assert.equal(out.ok ? out.value.people.length : 0, 2);
+    const body = JSON.parse(http.requests[0]?.body ?? "{}");
+    assert.deepEqual(body.text.format, {
+      type: "json_schema",
+      name: "people_classes",
+      schema: CLASSIFY_SCHEMA,
+      strict: true,
+    });
   });
 });

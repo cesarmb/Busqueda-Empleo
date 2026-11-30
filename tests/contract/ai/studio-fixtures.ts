@@ -1,6 +1,7 @@
 // Datos comunes de las pruebas de contrato del estudio (002, contracts/studio-writer.md).
 import { formulaById } from "../../../src/domain/studio/hook-formulas.js";
 import type {
+  ClassifyRequest,
   CommentsRequest,
   DraftRequest,
   InterviewRequest,
@@ -79,3 +80,18 @@ export const VALID_COMMENTS = JSON.stringify({
 });
 
 export const VALID_REPLY = JSON.stringify({ reply: "Usé k6 con escenarios de 200 usuarios." });
+
+export const CLASSIFY_REQUEST: ClassifyRequest = {
+  people: [
+    { id: "e1", headline: "Consultora independiente", company: "Ejemplo SA" },
+    { id: "e2", headline: "Estudiante de Ingeniería", company: null },
+  ],
+};
+
+export const VALID_CLASSIFY = JSON.stringify({
+  people: [
+    { id: "e1", class: "buyer", reason: "Consultora: puede contratar servicios" },
+    { id: "e2", class: "other", reason: "Estudiante" },
+    { id: "intruso", class: "recruiter", reason: "No se pidió" },
+  ],
+});

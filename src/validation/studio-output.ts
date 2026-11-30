@@ -1,8 +1,10 @@
 // Validación en la frontera de lo que devuelve la IA del estudio (002, contracts/studio-writer.md; constitución II).
 import {
+  type ClassifiedPerson,
   INTERVIEW_TOPICS,
   type InterviewQuestion,
   MAX_BODY,
+  MAX_CLASS_REASON,
   MAX_COMMENT_TEXT,
   MAX_COMMENTS,
   MAX_HOOK,
@@ -102,4 +104,28 @@ export function validateReply(text: string): OutputValidation<{ readonly reply: 
   if (reply.length === 0 || reply.length > MAX_COMMENT_TEXT)
     return { ok: false, reason: `La respuesta no mide de 1 a ${MAX_COMMENT_TEXT}` };
   return { ok: true, value: { reply } };
+}
+
+const CLASSES: readonly ClassifiedPerson["class"][] = ["peer", "recruiter", "buyer", "other"];
+
+/** Una clase válida para cada id pedido; los que no se pidieron o vienen mal se descartan. */
+export function validateClassified(
+  text: string,
+  requested: ReadonlySet<string>,
+): OutputValidation<{ readonly people: readonly ClassifiedPerson[] }> {
+  const data = parse(text);
+  if (data === null || !Array.isArray(data.people))
+    return { ok: false, reason: "Se esperaba una lista de personas" };
+  const out: ClassifiedPerson[] = [];
+  for (const raw of data.people) {
+    if (typeof raw !== "object" || raw === null) continue;
+    const { id, class: value, reason } = raw as Record<string, unknown>;
+    const found = CLASSES.find((c) => c === value);
+    if (typeof id !== "string" || !requested.has(id) || found === undefined) continue;
+    if (out.some((p) => p.id === id)) continue;
+    const why =
+      typeof reason === "string" ? reason.replace(/\s+/g, " ").trim().slice(0, MAX_CLASS_REASON) : "";
+    out.push({ id, class: found, reason: why === "" ? "clasificado por la IA" : why });
+  }
+  return { ok: true, value: { people: out } };
 }

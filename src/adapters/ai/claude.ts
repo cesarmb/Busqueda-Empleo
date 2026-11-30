@@ -4,10 +4,12 @@
 import Anthropic from "@anthropic-ai/sdk";
 import type { ProviderErrorDetail, RankingError, RankingProvider } from "../../domain/ranking-provider.js";
 import {
+  buildClassifyInstructions,
   buildCommentsInstructions,
   buildDraftInstructions,
   buildInterviewInstructions,
   buildReplyInstructions,
+  CLASSIFY_SCHEMA,
   COMMENTS_SCHEMA,
   INTERVIEW_SCHEMA,
   POST_DRAFT_SCHEMA,
@@ -16,6 +18,7 @@ import {
 } from "../../domain/studio/writer-port.js";
 import { validateRankingOutput } from "../../validation/ranking-output.js";
 import {
+  classifyOutcome,
   commentsOutcome,
   draftOutcome,
   interviewOutcome,
@@ -200,6 +203,16 @@ export function createClaudeProvider(
         signal,
       );
       return replyOutcome("anthropic", outcome, report);
+    },
+
+    async classifyPeople(apiKey, request, signal) {
+      const outcome = await ask(
+        apiKey,
+        [{ type: "text", text: buildClassifyInstructions(request) }],
+        CLASSIFY_SCHEMA as unknown as Record<string, unknown>,
+        signal,
+      );
+      return classifyOutcome("anthropic", outcome, request, report);
     },
   };
 }

@@ -51,6 +51,7 @@ async function setup(options: { consent?: boolean } = {}) {
     },
     draftComments: async () => ({ ok: false, error: "unavailable" }),
     draftReply: async () => ({ ok: false, error: "unavailable" }),
+    classifyPeople: async () => ({ ok: false, error: "unavailable" }),
   };
   const w = fullApp({ aiProviders: new Map([["gemini", gemini]]) });
   const admin = await w.login(ADMIN_EMAIL);

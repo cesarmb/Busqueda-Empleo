@@ -1678,6 +1678,81 @@ main:focus {
   white-space: nowrap;
 }
 
+/* 003, quién interactuó (dentro de Métricas). */
+.engagers-post {
+  margin-top: var(--space-4);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border);
+}
+
+.engagers-post h4,
+.engagers h4 {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-sm);
+}
+
+.engagers-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.engagers-head p {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.engagers button small {
+  font-family: var(--font-mono);
+  font-weight: 400;
+}
+
+.follow-ups {
+  display: grid;
+  gap: var(--space-1);
+  max-width: 44rem;
+  margin: 0 0 var(--space-4);
+  padding-left: var(--space-6);
+  font-size: var(--text-sm);
+}
+
+.engagers-table {
+  width: 100%;
+  min-width: 42rem;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+
+.engagers-table th,
+.engagers-table td {
+  padding: var(--space-2);
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--border);
+}
+
+.engagers-table th[scope="row"] {
+  font-family: var(--font-sans);
+  font-weight: 500;
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--text);
+}
+
+.engagers-table small {
+  display: block;
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
+
+.engager-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
 /* Centro de calidad: el editor con su capa de resaltado detrás, y la nota a un lado. */
 .quality-form {
   display: grid;

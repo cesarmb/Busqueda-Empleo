@@ -137,4 +137,50 @@ describe("lector de LinkedIn con Apify", () => {
     });
     assert.equal(calls.length, 0);
   });
+
+  it("quién interactuó: una corrida por tipo, hasta 50, y quien reaccionó y comentó se junta en both", async () => {
+    const { reader, calls } = fakeApify((_actor, input) =>
+      input.type === "likers" ? items("engagers-likers.json") : items("engagers-commenters.json"),
+    );
+    const url = "https://www.linkedin.com/feed/update/urn:li:share:1/";
+    const out = await reader.engagers("t", url, 80, signal());
+    assert.deepEqual(
+      calls.map((c) => [c.actor, c.input, c.maxItems]),
+      [
+        [
+          "scraping_solutions/linkedin-posts-engagers-likers-and-commenters-no-cookies",
+          { urls: [url], resultsLimit: 50, type: "likers" },
+          50,
+        ],
+        [
+          "scraping_solutions/linkedin-posts-engagers-likers-and-commenters-no-cookies",
+          { urls: [url], resultsLimit: 50, type: "commenters" },
+          50,
+        ],
+      ],
+    );
+    assert.ok(out.ok);
+    assert.deepEqual(
+      out.value.map((e) => [e.name, e.kind]),
+      [
+        ["Marta Ejemplo", "both"],
+        ["Pedro Ejemplo", "liker"],
+        ["Luis Ejemplo", "commenter"],
+      ],
+    );
+    assert.equal(out.value[0]?.profileUrl, "https://www.linkedin.com/in/marta-ejemplo");
+  });
+
+  it("si falla una de las dos corridas, no se devuelve una lista a medias", async () => {
+    const { reader } = fakeApify((_actor, input) =>
+      input.type === "likers" ? items("engagers-likers.json") : { ok: false, error: "unavailable" },
+    );
+    assert.deepEqual(
+      await reader.engagers("t", "https://www.linkedin.com/feed/update/urn:li:share:1/", 50, signal()),
+      {
+        ok: false,
+        error: "unavailable",
+      },
+    );
+  });
 });
