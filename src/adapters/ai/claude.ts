@@ -4,14 +4,25 @@
 import Anthropic from "@anthropic-ai/sdk";
 import type { ProviderErrorDetail, RankingError, RankingProvider } from "../../domain/ranking-provider.js";
 import {
+  buildCommentsInstructions,
   buildDraftInstructions,
   buildInterviewInstructions,
+  buildReplyInstructions,
+  COMMENTS_SCHEMA,
   INTERVIEW_SCHEMA,
   POST_DRAFT_SCHEMA,
+  REPLY_SCHEMA,
   type StudioWriter,
 } from "../../domain/studio/writer-port.js";
 import { validateRankingOutput } from "../../validation/ranking-output.js";
-import { draftOutcome, interviewOutcome, PORTABLE_RANKING_SCHEMA, type TextOutcome } from "./common.js";
+import {
+  commentsOutcome,
+  draftOutcome,
+  interviewOutcome,
+  PORTABLE_RANKING_SCHEMA,
+  replyOutcome,
+  type TextOutcome,
+} from "./common.js";
 
 export const CLAUDE_MODEL = "claude-opus-5-5";
 const FALLBACK_BETA = "server-side-fallback-2026-07-01";
@@ -169,6 +180,26 @@ export function createClaudeProvider(
         signal,
       );
       return interviewOutcome("anthropic", outcome, request.recentQuestions, report);
+    },
+
+    async draftComments(apiKey, request, signal) {
+      const outcome = await ask(
+        apiKey,
+        [{ type: "text", text: buildCommentsInstructions(request) }],
+        COMMENTS_SCHEMA as unknown as Record<string, unknown>,
+        signal,
+      );
+      return commentsOutcome("anthropic", outcome, report);
+    },
+
+    async draftReply(apiKey, request, signal) {
+      const outcome = await ask(
+        apiKey,
+        [{ type: "text", text: buildReplyInstructions(request) }],
+        REPLY_SCHEMA as unknown as Record<string, unknown>,
+        signal,
+      );
+      return replyOutcome("anthropic", outcome, report);
     },
   };
 }

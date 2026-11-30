@@ -3,8 +3,23 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import Anthropic from "@anthropic-ai/sdk";
 import { type ClaudeClient, createClaudeProvider } from "../../../src/adapters/ai/claude.js";
-import { INTERVIEW_SCHEMA, POST_DRAFT_SCHEMA } from "../../../src/domain/studio/writer-port.js";
-import { DRAFT_REQUEST, IDEA, INTERVIEW_REQUEST, VALID_DRAFT, VALID_QUESTION } from "./studio-fixtures.js";
+import {
+  COMMENTS_SCHEMA,
+  INTERVIEW_SCHEMA,
+  POST_DRAFT_SCHEMA,
+  REPLY_SCHEMA,
+} from "../../../src/domain/studio/writer-port.js";
+import {
+  COMMENTS_REQUEST,
+  DRAFT_REQUEST,
+  IDEA,
+  INTERVIEW_REQUEST,
+  REPLY_REQUEST,
+  VALID_COMMENTS,
+  VALID_DRAFT,
+  VALID_QUESTION,
+  VALID_REPLY,
+} from "./studio-fixtures.js";
 
 type Message = Awaited<ReturnType<ClaudeClient["beta"]["messages"]["create"]>>;
 
@@ -69,5 +84,24 @@ describe("Claude en el estudio", () => {
       type: "json_schema",
       schema: INTERVIEW_SCHEMA,
     });
+  });
+
+  it("comentarios y respuesta piden sus esquemas y mandan solo texto", async () => {
+    let next = VALID_COMMENTS;
+    const { p, calls } = provider(() => message(next));
+    assert.equal(
+      (await p.draftComments("sk-ant-usuario", COMMENTS_REQUEST, new AbortController().signal)).ok,
+      true,
+    );
+    next = VALID_REPLY;
+    assert.equal(
+      (await p.draftReply("sk-ant-usuario", REPLY_REQUEST, new AbortController().signal)).ok,
+      true,
+    );
+    const formats = calls.map((c) => (c.output_config as { format: unknown } | undefined)?.format);
+    assert.deepEqual(formats, [
+      { type: "json_schema", schema: COMMENTS_SCHEMA },
+      { type: "json_schema", schema: REPLY_SCHEMA },
+    ]);
   });
 });

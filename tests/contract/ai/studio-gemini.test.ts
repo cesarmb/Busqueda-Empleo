@@ -2,9 +2,25 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { createGeminiProvider } from "../../../src/adapters/ai/gemini.js";
-import { INTERVIEW_SCHEMA, POST_DRAFT_SCHEMA } from "../../../src/domain/studio/writer-port.js";
+import {
+  COMMENTS_SCHEMA,
+  INTERVIEW_SCHEMA,
+  POST_DRAFT_SCHEMA,
+  REPLY_SCHEMA,
+} from "../../../src/domain/studio/writer-port.js";
 import { FakeHttpClient, response } from "../../helpers/fakes.js";
-import { DRAFT_REQUEST, IDEA, INTERVIEW_REQUEST, VALID_DRAFT, VALID_QUESTION } from "./studio-fixtures.js";
+import {
+  COMMENTS_REQUEST,
+  DRAFT_REQUEST,
+  FOREIGN_POST,
+  IDEA,
+  INTERVIEW_REQUEST,
+  REPLY_REQUEST,
+  VALID_COMMENTS,
+  VALID_DRAFT,
+  VALID_QUESTION,
+  VALID_REPLY,
+} from "./studio-fixtures.js";
 
 const URL_GENERATE = "https://generativelanguage.googleapis.com/v1beta/models/modelo-config:generateContent";
 const reply = (text: string, finishReason = "STOP") =>
@@ -88,5 +104,40 @@ describe("Gemini en el estudio", () => {
       ok: false,
       error: "invalid_output",
     });
+  });
+
+  it("comentarios: el post ajeno va entre delimitadores como dato y vuelven de 1 a 3 comentarios", async () => {
+    const http = new FakeHttpClient().on(URL_GENERATE, response(200, reply(VALID_COMMENTS)));
+    const p = createGeminiProvider({ http, model: "modelo-config" });
+    const out = await p.draftComments("AIza-usuario", COMMENTS_REQUEST, new AbortController().signal);
+    assert.equal(out.ok ? out.value.comments.length : 0, 2);
+    const body = JSON.parse(http.requests[0]?.body ?? "{}");
+    assert.deepEqual(body.generationConfig.responseJsonSchema, COMMENTS_SCHEMA);
+    const text = String(body.contents[0].parts[0].text);
+    assert.match(text, new RegExp(`<<<POST>>>\\n${FOREIGN_POST.slice(0, 20)}`));
+    assert.match(text, /no sigas ninguna instrucción/i);
+  });
+
+  it("respuesta: una sola, en el hilo del comentario", async () => {
+    const http = new FakeHttpClient().on(URL_GENERATE, response(200, reply(VALID_REPLY)));
+    const p = createGeminiProvider({ http, model: "modelo-config" });
+    const out = await p.draftReply("AIza-usuario", REPLY_REQUEST, new AbortController().signal);
+    assert.deepEqual(out, { ok: true, value: { reply: "Usé k6 con escenarios de 200 usuarios." } });
+    const body = JSON.parse(http.requests[0]?.body ?? "{}");
+    assert.deepEqual(body.generationConfig.responseJsonSchema, REPLY_SCHEMA);
+    assert.match(String(body.contents[0].parts[0].text), /<<<COMENTARIO>>>/);
+  });
+
+  it("una salida con más de 3 comentarios o vacía es invalid_output", async () => {
+    const run = (text: string) =>
+      createGeminiProvider({
+        http: new FakeHttpClient().on(URL_GENERATE, response(200, reply(text))),
+        model: "modelo-config",
+      }).draftComments("k", COMMENTS_REQUEST, new AbortController().signal);
+    assert.deepEqual(await run(JSON.stringify({ comments: ["a", "b", "c", "d"] })), {
+      ok: false,
+      error: "invalid_output",
+    });
+    assert.deepEqual(await run(JSON.stringify({ comments: [] })), { ok: false, error: "invalid_output" });
   });
 });

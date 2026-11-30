@@ -1434,6 +1434,186 @@ main:focus {
   margin: 0 var(--space-2) 0 0;
 }
 
+/* 003, Comunidad: meta de la semana, cuentas del plan, comentar y responder. */
+.publish-warning {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--text-sm);
+  border-left: 3px solid var(--accent);
+  background: var(--surface-2);
+}
+
+.community-goal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.community-goal p {
+  margin: 0;
+}
+
+.community-goal input {
+  width: 5rem;
+}
+
+.phase h3 {
+  margin: var(--space-6) 0 var(--space-2);
+  font-size: var(--text-base);
+}
+
+.community-accounts {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+
+.community-accounts th,
+.community-accounts td {
+  padding: var(--space-2);
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+}
+
+.community-accounts button small,
+.community-form button small {
+  font-family: var(--font-mono);
+  font-weight: 400;
+}
+
+.community-accounts button {
+  white-space: nowrap;
+}
+
+.community-accounts button small {
+  display: block;
+}
+
+.community-form,
+.interaction-form {
+  display: grid;
+  gap: var(--space-2);
+  max-width: 44rem;
+}
+
+.community-form textarea,
+.community-form input,
+.interaction-form textarea,
+.interaction-form input {
+  width: 100%;
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  line-height: 1.5;
+}
+
+.community-form select {
+  justify-self: start;
+}
+
+.community-form label small,
+.interaction-form label small {
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.community-form .actions,
+.interaction-form .actions,
+.copy-mode {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.interaction {
+  display: grid;
+  gap: var(--space-3);
+  max-width: 44rem;
+  margin-bottom: var(--space-6);
+  padding: var(--space-3) var(--space-4);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+}
+
+.interaction h3 {
+  margin: 0;
+}
+
+.foreign {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--muted);
+  background: var(--surface-2);
+  overflow-wrap: anywhere;
+}
+
+.interaction-form fieldset {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.option {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: var(--space-2);
+  align-items: start;
+  padding: var(--space-2);
+  font-size: var(--text-sm);
+  border: 1px solid var(--border);
+}
+
+.option-score {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.recent-posts,
+.interactions,
+.own-posts,
+.received {
+  display: grid;
+  gap: var(--space-2);
+  max-width: 44rem;
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.recent-posts > li,
+.own-posts > li,
+.received > li {
+  padding: var(--space-2) var(--space-3);
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.recent-posts p,
+.own-posts p,
+.received p {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.received small {
+  color: var(--muted);
+}
+
+.interactions li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: baseline;
+  font-size: var(--text-sm);
+}
+
 /* Centro de calidad: el editor con su capa de resaltado detrás, y la nota a un lado. */
 .quality-form {
   display: grid;

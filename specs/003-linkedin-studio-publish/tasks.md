@@ -117,10 +117,10 @@ por uno, o en copiar y pegar.
 
 ### Pruebas (primero, en rojo)
 
-- [ ] T034 [P] [US2] Pruebas en tests/unit/domain/studio/linkedin-url.test.ts: URN desde `feed/update/urn:li:activity:N`, `posts/…-activity-N-…`, `urn:li:share:N` y `urn:li:ugcPost:N`; rechazo de enlaces que no son de LinkedIn (research R6)
-- [ ] T035 [P] [US2] Pruebas de contrato de `draftComments` y `draftReply` en tests/contract/ai/studio-claude.test.ts, studio-openai.test.ts y studio-gemini.test.ts: esquema; de 1 a 3 comentarios de 1–1,250 caracteres; texto ajeno entre delimitadores con la instrucción de no seguirlo
-- [ ] T036 [P] [US2] Pruebas en tests/unit/validation/studio-output.test.ts (ampliar) para comentarios y respuestas
-- [ ] T037 [US2] Pruebas en tests/integration/studio-community.test.ts:
+- [X] T034 [P] [US2] Pruebas en tests/unit/domain/studio/linkedin-url.test.ts: URN desde `feed/update/urn:li:activity:N`, `posts/…-activity-N-…`, `urn:li:share:N` y `urn:li:ugcPost:N`; rechazo de enlaces que no son de LinkedIn (research R6)
+- [X] T035 [P] [US2] Pruebas de contrato de `draftComments` y `draftReply` en tests/contract/ai/studio-claude.test.ts, studio-openai.test.ts y studio-gemini.test.ts: esquema; de 1 a 3 comentarios de 1–1,250 caracteres; texto ajeno entre delimitadores con la instrucción de no seguirlo
+- [X] T036 [P] [US2] Pruebas en tests/unit/validation/studio-output.test.ts (ampliar) para comentarios y respuestas
+- [X] T037 [US2] Pruebas en tests/integration/studio-community.test.ts:
   - Las cuentas del plan con sus interacciones de la semana.
   - Sin `confirm=yes`, 422 y cero llamadas a la IA, a Apify y a Publora.
   - Sin el consentimiento vigente, 409.
@@ -133,11 +133,11 @@ por uno, o en copiar y pegar.
 
 ### Implementación
 
-- [ ] T038 [P] [US2] Crear src/domain/studio/linkedin-url.ts
-- [ ] T039 [US2] Agregar `draftComments` y `draftReply` en src/domain/studio/writer-port.ts y en los tres adaptadores de src/adapters/ai/, con su validación en src/validation/studio-output.ts
-- [ ] T040 [US2] Crear src/web/handlers/linkedin-community.ts con las rutas de contracts/http-routes.md (Comunidad) y `comment` de `PublishingService`
-- [ ] T041 [US2] Crear src/web/views/linkedin-community.ts: cuentas, formulario con enlace y texto, propuestas con su nota, publicar o copiar y abrir, comentarios recibidos, meta, y el indicador en la barra de fases
-- [ ] T042 [US2] Estilos de Comunidad en public/css/app.css para escritorio y 375 px
+- [X] T038 [P] [US2] Crear src/domain/studio/linkedin-url.ts
+- [X] T039 [US2] Agregar `draftComments` y `draftReply` en src/domain/studio/writer-port.ts y en los tres adaptadores de src/adapters/ai/, con su validación en src/validation/studio-output.ts
+- [X] T040 [US2] Crear src/web/handlers/linkedin-community.ts con las rutas de contracts/http-routes.md (Comunidad) y `comment` de `PublishingService`
+- [X] T041 [US2] Crear src/web/views/linkedin-community.ts: cuentas, formulario con enlace y texto, propuestas con su nota, publicar o copiar y abrir, comentarios recibidos, meta, y el indicador en la barra de fases
+- [X] T042 [US2] Estilos de Comunidad en public/css/app.css para escritorio y 375 px
 
 **Checkpoint**: las historias 1 y 2 funcionan cada una por su lado.
 

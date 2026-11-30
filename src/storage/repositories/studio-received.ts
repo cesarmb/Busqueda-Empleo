@@ -10,6 +10,8 @@ export interface StudioReceivedRepo {
   list(userId: string, draftId: string): ReceivedComment[];
   get(userId: string, id: string): ReceivedComment | undefined;
   markReplied(userId: string, id: string): boolean;
+  /** Marca respondido el comentario de primer nivel al que apunta una respuesta publicada. */
+  markRepliedByUrn(userId: string, commentUrn: string): boolean;
 }
 
 type Row = Record<string, unknown>;
@@ -52,6 +54,9 @@ export function createStudioReceivedRepo(
   );
   const one = db.prepare(`SELECT ${COLUMNS} FROM studio_received_comments WHERE user_id = ? AND id = ?`);
   const replied = db.prepare("UPDATE studio_received_comments SET replied = 1 WHERE user_id = ? AND id = ?");
+  const repliedByUrn = db.prepare(
+    "UPDATE studio_received_comments SET replied = 1 WHERE user_id = ? AND comment_urn = ?",
+  );
   return {
     upsertMany(userId, draftId, items) {
       const now = clock.now().toISOString();
@@ -85,6 +90,9 @@ export function createStudioReceivedRepo(
     },
     markReplied(userId, id) {
       return Number(replied.run(userId, id).changes) > 0;
+    },
+    markRepliedByUrn(userId, commentUrn) {
+      return Number(repliedByUrn.run(userId, commentUrn).changes) > 0;
     },
   };
 }

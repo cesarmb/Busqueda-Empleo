@@ -22,6 +22,8 @@ async function setup() {
       return { ok: true, value: { hooks: ["Uno", "Dos", "Tres"], body: "Cuerpo." } };
     },
     nextQuestion: async () => ({ ok: false, error: "unavailable" }),
+    draftComments: async () => ({ ok: false, error: "unavailable" }),
+    draftReply: async () => ({ ok: false, error: "unavailable" }),
   };
   const w = fullApp({ aiProviders: new Map([["gemini", gemini]]) });
   const admin = await w.login(ADMIN_EMAIL);

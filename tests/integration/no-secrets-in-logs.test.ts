@@ -64,6 +64,12 @@ const leakyStudio: RankingProvider & StudioWriter = {
   draftPost: async (apiKey, request) => {
     throw new Error(`fallo ${apiKey} ${request.idea} ${request.voice?.whoIAm} ${request.stories[0]?.answer}`);
   },
+  draftComments: async (apiKey, request) => {
+    throw new Error(`fallo ${apiKey} ${request.postText} ${request.voice?.whoIAm}`);
+  },
+  draftReply: async (apiKey, request) => {
+    throw new Error(`fallo ${apiKey} ${request.commentText}`);
+  },
   nextQuestion: async () => ({
     ok: true,
     value: { topic: "lesson", question: "¿Qué aprendiste en tu último proyecto?" },

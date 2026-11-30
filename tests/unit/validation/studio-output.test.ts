@@ -1,7 +1,12 @@
 // 002, contracts/studio-writer.md: la salida de la IA para un borrador se valida antes de guardar nada.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { validateInterviewQuestion, validatePostDraft } from "../../../src/validation/studio-output.js";
+import {
+  validateComments,
+  validateInterviewQuestion,
+  validatePostDraft,
+  validateReply,
+} from "../../../src/validation/studio-output.js";
 
 const ok = (over: Record<string, unknown> = {}) =>
   JSON.stringify({
@@ -56,5 +61,34 @@ describe("salida de la IA para la entrevista", () => {
     );
     assert.equal(validateInterviewQuestion("{", []).ok, false);
     assert.equal(validateInterviewQuestion("[]", []).ok, false);
+  });
+});
+
+describe("salida de la IA para comentarios y respuestas", () => {
+  it("de 1 a 3 comentarios distintos de 1 a 1,250 caracteres, recortados", () => {
+    assert.deepEqual(validateComments(JSON.stringify({ comments: [" Uno ", "Dos"] })), {
+      ok: true,
+      value: { comments: ["Uno", "Dos"] },
+    });
+    for (const bad of [
+      { comments: [] },
+      { comments: ["a", "b", "c", "d"] },
+      { comments: ["x".repeat(1251)] },
+      { comments: ["Igual", "igual "] },
+      { comments: [3] },
+      { otra: 1 },
+    ])
+      assert.equal(validateComments(JSON.stringify(bad)).ok, false, JSON.stringify(bad).slice(0, 40));
+    assert.equal(validateComments("{").ok, false);
+  });
+
+  it("una respuesta de 1 a 1,250 caracteres", () => {
+    assert.deepEqual(validateReply(JSON.stringify({ reply: " Gracias " })), {
+      ok: true,
+      value: { reply: "Gracias" },
+    });
+    assert.equal(validateReply(JSON.stringify({ reply: "" })).ok, false);
+    assert.equal(validateReply(JSON.stringify({ reply: "x".repeat(1251) })).ok, false);
+    assert.equal(validateReply("[]").ok, false);
   });
 });

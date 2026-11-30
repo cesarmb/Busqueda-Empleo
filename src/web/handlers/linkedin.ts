@@ -23,6 +23,8 @@ import type { AuditRepo } from "../../storage/repositories/audit.js";
 import { aiTool, type ConnectionsRepo } from "../../storage/repositories/connections.js";
 import type { ConsentsRepo } from "../../storage/repositories/consents.js";
 import type { StudioDraftsRepo } from "../../storage/repositories/studio-drafts.js";
+import type { StudioInteractionsRepo } from "../../storage/repositories/studio-interactions.js";
+import type { StudioReceivedRepo } from "../../storage/repositories/studio-received.js";
 import type { StudioSchedulesRepo } from "../../storage/repositories/studio-schedules.js";
 import type { StudioSettingsRepo } from "../../storage/repositories/studio-settings.js";
 import type { StudioStoriesRepo } from "../../storage/repositories/studio-stories.js";
@@ -46,7 +48,20 @@ import { publishingMessage, publishPanel } from "../views/linkedin-schedule.js";
 import { type PendingQuestion, strategyView } from "../views/linkedin-strategy.js";
 import { STUDIO_CONSENT_TEXTS } from "../views/studio-consent-texts.js";
 import { htmlResponse } from "./auth.js";
+import {
+  type CommunityPrefill,
+  communityContent,
+  communityIndicator,
+  registerCommunityRoutes,
+} from "./linkedin-community.js";
 import { hasStudioConsent } from "./studio-consent.js";
+
+/** Lo que una ruta impone al pintar: la fase, el borrador abierto y lo ya escrito en Comunidad. */
+export interface StudioForced {
+  readonly phase: StudioPhase;
+  readonly draft?: Draft;
+  readonly community?: CommunityPrefill;
+}
 
 export interface StudioDeps {
   readonly clock: Clock;
@@ -64,6 +79,8 @@ export interface StudioDeps {
   readonly reader: LinkedInReader;
   readonly settings: StudioSettingsRepo;
   readonly schedules: StudioSchedulesRepo;
+  readonly interactions: StudioInteractionsRepo;
+  readonly received: StudioReceivedRepo;
   /** Llaves de idempotencia de cada programación (research R5). */
   readonly newKey: () => string;
 }
@@ -116,6 +133,7 @@ const unapproveIfChanged = (draft: Draft, text: string): DraftPatch =>
     : {};
 
 export function registerLinkedinRoutes(router: Router, deps: StudioDeps): void {
+  const communityDeps = deps;
   const providerOf = (userId: string): AiProvider | null =>
     deps.connections.preferredAi(userId)?.provider ?? null;
 
@@ -152,7 +170,7 @@ export function registerLinkedinRoutes(router: Router, deps: StudioDeps): void {
     ctx: AuthedRouteContext,
     status: number,
     message?: string,
-    forced?: { readonly phase: StudioPhase; readonly draft: Draft },
+    forced?: StudioForced,
     interview?: PendingQuestion,
     scheduleForm?: LocalDateTime,
   ): AppResponse => {
@@ -163,28 +181,30 @@ export function registerLinkedinRoutes(router: Router, deps: StudioDeps): void {
       forced?.phase ??
       ((STUDIO_PHASES as readonly string[]).includes(requested) ? (requested as StudioPhase) : "strategy");
     const asked = params.get("week") ?? "";
-    const week = forced?.draft.weekStart ?? (isWeekStart(asked) ? asked : weekOf(deps.clock.now()));
-    const draftId = forced?.draft.id ?? params.get("draft");
+    const week = forced?.draft?.weekStart ?? (isWeekStart(asked) ? asked : weekOf(deps.clock.now()));
+    const draftId = forced?.draft?.id ?? params.get("draft");
     const draft = draftId === null ? undefined : deps.drafts.get(userId, draftId);
     if (draftId !== null && draft === undefined) return notFound();
     const provider = providerOf(userId);
     const consented = provider !== null && hasStudioConsent(deps.consents, userId, provider);
     const phaseContent =
-      phase === "community" || phase === "metrics"
-        ? upcomingPhase(phase)
-        : phase === "quality"
-          ? qualityPhase(ctx.session, draft, publishFor(ctx, draft, scheduleForm))
-          : phase === "create"
-            ? createPhase(ctx.session, draft, { canGenerate: provider !== null && consented })
-            : strategyView({
-                session: ctx.session,
-                week,
-                plan: deps.weeks.get(userId, week),
-                voice: deps.voices.get(userId),
-                stories: deps.stories.list(userId),
-                canInterview: provider !== null && consented,
-                ...(interview === undefined ? {} : { interview }),
-              });
+      phase === "community"
+        ? communityContent(ctx, communityDeps, week, forced?.community)
+        : phase === "metrics"
+          ? upcomingPhase(phase)
+          : phase === "quality"
+            ? qualityPhase(ctx.session, draft, publishFor(ctx, draft, scheduleForm))
+            : phase === "create"
+              ? createPhase(ctx.session, draft, { canGenerate: provider !== null && consented })
+              : strategyView({
+                  session: ctx.session,
+                  week,
+                  plan: deps.weeks.get(userId, week),
+                  voice: deps.voices.get(userId),
+                  stories: deps.stories.list(userId),
+                  canInterview: provider !== null && consented,
+                  ...(interview === undefined ? {} : { interview }),
+                });
     return htmlResponse(
       status,
       studioPage({
@@ -200,6 +220,7 @@ export function registerLinkedinRoutes(router: Router, deps: StudioDeps): void {
             .map((s) => [s.draftId, s]),
         ),
         today: mexicoToday(deps.clock.now()),
+        community: communityIndicator(communityDeps, userId, week),
         provider,
         consented,
         ...(message === undefined ? {} : { message }),
@@ -903,4 +924,6 @@ export function registerLinkedinRoutes(router: Router, deps: StudioDeps): void {
     deps.stories.remove(ctx.session.user.id, id);
     return toStrategy;
   });
+  // ---------- 003, historia 2: Comunidad (linkedin-community.ts). ----------
+  registerCommunityRoutes(router, communityDeps, render);
 }

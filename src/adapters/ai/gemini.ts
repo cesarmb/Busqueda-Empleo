@@ -4,22 +4,28 @@
 import type { HttpClient, HttpResponse } from "../../domain/ports.js";
 import type { ProviderErrorDetail, RankingError, RankingProvider } from "../../domain/ranking-provider.js";
 import {
+  buildCommentsInstructions,
   buildDraftInstructions,
   buildInterviewInstructions,
+  buildReplyInstructions,
+  COMMENTS_SCHEMA,
   INTERVIEW_SCHEMA,
   POST_DRAFT_SCHEMA,
+  REPLY_SCHEMA,
   type StudioWriter,
 } from "../../domain/studio/writer-port.js";
 import {
   asArray,
   asRecord,
   base64,
+  commentsOutcome,
   draftOutcome,
   httpErrorDetail,
   interviewOutcome,
   networkErrorDetail,
   PORTABLE_RANKING_SCHEMA,
   parseJson,
+  replyOutcome,
   type TextOutcome,
   toOutcome,
 } from "./common.js";
@@ -129,6 +135,26 @@ export function createGeminiProvider(deps: {
         signal,
       );
       return interviewOutcome("gemini", outcome, request.recentQuestions, deps.report);
+    },
+
+    async draftComments(apiKey, request, signal) {
+      const outcome = await generate(
+        apiKey,
+        [{ text: buildCommentsInstructions(request) }],
+        COMMENTS_SCHEMA,
+        signal,
+      );
+      return commentsOutcome("gemini", outcome, deps.report);
+    },
+
+    async draftReply(apiKey, request, signal) {
+      const outcome = await generate(
+        apiKey,
+        [{ text: buildReplyInstructions(request) }],
+        REPLY_SCHEMA,
+        signal,
+      );
+      return replyOutcome("gemini", outcome, deps.report);
     },
   };
 }

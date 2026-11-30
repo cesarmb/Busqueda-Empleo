@@ -11,8 +11,10 @@ import type { InterviewQuestion, PostDraft, StudioOutcome } from "../../domain/s
 import { validateRankingOutput } from "../../validation/ranking-output.js";
 import {
   type OutputValidation,
+  validateComments,
   validateInterviewQuestion,
   validatePostDraft,
+  validateReply,
 } from "../../validation/studio-output.js";
 
 /**
@@ -112,4 +114,20 @@ export function interviewOutcome(
   report?: (detail: ProviderErrorDetail) => void,
 ): StudioOutcome<InterviewQuestion> {
   return studioOutcome(provider, outcome, (text) => validateInterviewQuestion(text, recent), report);
+}
+
+export function commentsOutcome(
+  provider: AiProvider,
+  outcome: TextOutcome,
+  report?: (detail: ProviderErrorDetail) => void,
+): StudioOutcome<{ readonly comments: readonly string[] }> {
+  return studioOutcome(provider, outcome, validateComments, report);
+}
+
+export function replyOutcome(
+  provider: AiProvider,
+  outcome: TextOutcome,
+  report?: (detail: ProviderErrorDetail) => void,
+): StudioOutcome<{ readonly reply: string }> {
+  return studioOutcome(provider, outcome, validateReply, report);
 }

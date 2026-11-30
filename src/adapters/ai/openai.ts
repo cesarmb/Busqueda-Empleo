@@ -4,22 +4,28 @@
 import type { HttpClient, HttpResponse } from "../../domain/ports.js";
 import type { ProviderErrorDetail, RankingError, RankingProvider } from "../../domain/ranking-provider.js";
 import {
+  buildCommentsInstructions,
   buildDraftInstructions,
   buildInterviewInstructions,
+  buildReplyInstructions,
+  COMMENTS_SCHEMA,
   INTERVIEW_SCHEMA,
   POST_DRAFT_SCHEMA,
+  REPLY_SCHEMA,
   type StudioWriter,
 } from "../../domain/studio/writer-port.js";
 import {
   asArray,
   asRecord,
   base64,
+  commentsOutcome,
   draftOutcome,
   httpErrorDetail,
   interviewOutcome,
   networkErrorDetail,
   PORTABLE_RANKING_SCHEMA,
   parseJson,
+  replyOutcome,
   type TextOutcome,
   toOutcome,
 } from "./common.js";
@@ -135,6 +141,26 @@ export function createOpenAiProvider(deps: {
         signal,
       );
       return interviewOutcome("openai", outcome, request.recentQuestions, deps.report);
+    },
+
+    async draftComments(apiKey, request, signal) {
+      const outcome = await respond(
+        apiKey,
+        [{ type: "input_text", text: buildCommentsInstructions(request) }],
+        { name: "post_comments", value: COMMENTS_SCHEMA },
+        signal,
+      );
+      return commentsOutcome("openai", outcome, deps.report);
+    },
+
+    async draftReply(apiKey, request, signal) {
+      const outcome = await respond(
+        apiKey,
+        [{ type: "input_text", text: buildReplyInstructions(request) }],
+        { name: "comment_reply", value: REPLY_SCHEMA },
+        signal,
+      );
+      return replyOutcome("openai", outcome, deps.report);
     },
   };
 }

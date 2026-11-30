@@ -36,6 +36,8 @@ async function setup(options: { connect?: boolean } = {}) {
       return next.shift() ?? { ok: true, value: DRAFT };
     },
     nextQuestion: async () => ({ ok: false, error: "unavailable" }),
+    draftComments: async () => ({ ok: false, error: "unavailable" }),
+    draftReply: async () => ({ ok: false, error: "unavailable" }),
   };
   const w = fullApp({ aiProviders: new Map([["gemini", gemini]]) });
   const admin = await w.login(ADMIN_EMAIL);

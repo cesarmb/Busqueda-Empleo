@@ -3,6 +3,8 @@ import {
   INTERVIEW_TOPICS,
   type InterviewQuestion,
   MAX_BODY,
+  MAX_COMMENT_TEXT,
+  MAX_COMMENTS,
   MAX_HOOK,
   type PostDraft,
 } from "../domain/studio/writer-port.js";
@@ -60,4 +62,44 @@ export function validateInterviewQuestion(
   if (recent.some((r) => sameQuestion(r) === sameQuestion(q)))
     return { ok: false, reason: "Pregunta repetida" };
   return { ok: true, value: { topic: found, question: q } };
+}
+
+function parse(text: string): Record<string, unknown> | null {
+  try {
+    const data: unknown = JSON.parse(text);
+    return typeof data === "object" && data !== null && !Array.isArray(data)
+      ? (data as Record<string, unknown>)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+/** De 1 a 3 comentarios distintos de 1 a 1,250 caracteres. */
+export function validateComments(text: string): OutputValidation<{ readonly comments: readonly string[] }> {
+  const data = parse(text);
+  if (data === null) return { ok: false, reason: "La respuesta no es un objeto JSON" };
+  const { comments } = data;
+  if (!Array.isArray(comments) || comments.length === 0 || comments.length > MAX_COMMENTS)
+    return { ok: false, reason: `Se esperaban de 1 a ${MAX_COMMENTS} comentarios` };
+  const clean: string[] = [];
+  for (const c of comments) {
+    if (typeof c !== "string") return { ok: false, reason: "Un comentario no es texto" };
+    const t = c.trim();
+    if (t.length === 0 || t.length > MAX_COMMENT_TEXT)
+      return { ok: false, reason: `Un comentario no mide de 1 a ${MAX_COMMENT_TEXT}` };
+    if (clean.some((x) => sameQuestion(x) === sameQuestion(t)))
+      return { ok: false, reason: "Comentarios repetidos" };
+    clean.push(t);
+  }
+  return { ok: true, value: { comments: clean } };
+}
+
+export function validateReply(text: string): OutputValidation<{ readonly reply: string }> {
+  const data = parse(text);
+  if (data === null) return { ok: false, reason: "La respuesta no es un objeto JSON" };
+  const reply = typeof data.reply === "string" ? data.reply.trim() : "";
+  if (reply.length === 0 || reply.length > MAX_COMMENT_TEXT)
+    return { ok: false, reason: `La respuesta no mide de 1 a ${MAX_COMMENT_TEXT}` };
+  return { ok: true, value: { reply } };
 }

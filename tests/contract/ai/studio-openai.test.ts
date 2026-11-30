@@ -2,9 +2,24 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { createOpenAiProvider } from "../../../src/adapters/ai/openai.js";
-import { INTERVIEW_SCHEMA, POST_DRAFT_SCHEMA } from "../../../src/domain/studio/writer-port.js";
+import {
+  COMMENTS_SCHEMA,
+  INTERVIEW_SCHEMA,
+  POST_DRAFT_SCHEMA,
+  REPLY_SCHEMA,
+} from "../../../src/domain/studio/writer-port.js";
 import { FakeHttpClient, response } from "../../helpers/fakes.js";
-import { DRAFT_REQUEST, IDEA, INTERVIEW_REQUEST, VALID_DRAFT, VALID_QUESTION } from "./studio-fixtures.js";
+import {
+  COMMENTS_REQUEST,
+  DRAFT_REQUEST,
+  IDEA,
+  INTERVIEW_REQUEST,
+  REPLY_REQUEST,
+  VALID_COMMENTS,
+  VALID_DRAFT,
+  VALID_QUESTION,
+  VALID_REPLY,
+} from "./studio-fixtures.js";
 
 const URL_RESPONSES = "https://api.openai.com/v1/responses";
 const reply = (text: string) =>
@@ -69,5 +84,33 @@ describe("ChatGPT en el estudio", () => {
       schema: INTERVIEW_SCHEMA,
       strict: true,
     });
+  });
+
+  it("comentarios y respuesta piden sus esquemas estrictos", async () => {
+    const http = new FakeHttpClient().on(
+      URL_RESPONSES,
+      response(200, reply(VALID_COMMENTS)),
+      response(200, reply(VALID_REPLY)),
+    );
+    const p = createOpenAiProvider({ http, model: "m" });
+    assert.equal(
+      (await p.draftComments("sk-usuario", COMMENTS_REQUEST, new AbortController().signal)).ok,
+      true,
+    );
+    assert.equal((await p.draftReply("sk-usuario", REPLY_REQUEST, new AbortController().signal)).ok, true);
+    const [comments, replyBody] = http.requests.map((r) => JSON.parse(r.body ?? "{}"));
+    assert.deepEqual(comments.text.format, {
+      type: "json_schema",
+      name: "post_comments",
+      schema: COMMENTS_SCHEMA,
+      strict: true,
+    });
+    assert.deepEqual(replyBody.text.format, {
+      type: "json_schema",
+      name: "comment_reply",
+      schema: REPLY_SCHEMA,
+      strict: true,
+    });
+    assert.equal(comments.store, false);
   });
 });
