@@ -246,7 +246,7 @@ consentimiento no se envía nada.
 - [X] T034 [P] Prueba en tests/integration/no-secrets-in-logs.test.ts: un error de OpenRouter deja en el
   registro el estado y `error_type`, sin la llave ni el contenido enviado (FR-019).
 - [X] T035 [P] Actualizar README.md con OpenRouter, su privacidad estricta y su guía.
-- [ ] T036 Correr las puertas de calidad (tipos, Biome, toda la suite, cobertura de 90 % o más en src/domain y
+- [X] T036 Correr las puertas de calidad (tipos, Biome, toda la suite, cobertura de 90 % o más en src/domain y
   src/shared), revisar el diseño en escritorio y celular (zz-*.html en el panel del navegador) y desplegar: snapshot
   del volumen antes de la migración 007, `fly deploy` y revisión de salud.
 - [ ] T037 T-real (quickstart, sección "Con la cuenta real"). Requiere que la persona escriba su llave en Conectar y
