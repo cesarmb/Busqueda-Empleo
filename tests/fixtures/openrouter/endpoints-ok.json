@@ -1,0 +1,56 @@
+{
+  "data": {
+    "id": "acme/lector-1",
+    "name": "Acme: Lector 1",
+    "created": 1780000000,
+    "description": "Modelo de ejemplo para las pruebas.",
+    "architecture": { "input_modalities": ["text", "file"], "output_modalities": ["text"], "modality": "text+file->text" },
+    "endpoints": [
+      {
+        "name": "Acme | acme/lector-1",
+        "model_id": "acme/lector-1",
+        "model_name": "Acme: Lector 1",
+        "context_length": 200000,
+        "pricing": { "prompt": "0.000001", "completion": "0.000004" },
+        "provider_name": "Acme",
+        "tag": "acme",
+        "quantization": null,
+        "max_completion_tokens": 32000,
+        "max_prompt_tokens": null,
+        "supported_parameters": ["max_tokens", "temperature", "response_format", "structured_outputs"],
+        "status": 0,
+        "uptime_last_30m": 99.9
+      },
+      {
+        "name": "Nube | acme/lector-1",
+        "model_id": "acme/lector-1",
+        "model_name": "Acme: Lector 1",
+        "context_length": 200000,
+        "pricing": { "prompt": "0.000001", "completion": "0.000004" },
+        "provider_name": "Nube",
+        "tag": "nube/fp8",
+        "quantization": null,
+        "max_completion_tokens": 32000,
+        "max_prompt_tokens": null,
+        "supported_parameters": ["max_tokens", "temperature", "response_format", "structured_outputs"],
+        "status": 0,
+        "uptime_last_30m": 99.9
+      },
+      {
+        "name": "Barato | acme/lector-1",
+        "model_id": "acme/lector-1",
+        "model_name": "Acme: Lector 1",
+        "context_length": 200000,
+        "pricing": { "prompt": "0.000001", "completion": "0.000004" },
+        "provider_name": "Barato",
+        "tag": "barato",
+        "quantization": null,
+        "max_completion_tokens": 32000,
+        "max_prompt_tokens": null,
+        "supported_parameters": ["max_tokens", "temperature"],
+        "status": 0,
+        "uptime_last_30m": 99.9
+      }
+    ]
+  }
+}

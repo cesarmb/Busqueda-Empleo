@@ -1,0 +1,1 @@
+{"id":"gen-1","object":"chat.completion","created":1780000000,"model":"acme/lector-1","provider":"Acme","choices":[{"index":0,"finish_reason":"length","native_finish_reason":"length","message":{"role":"assistant","content":"{\"rankings\":[{\"vacancyId\":\"v1\""}}],"usage":{"prompt_tokens":1200,"completion_tokens":80,"total_tokens":1280}}

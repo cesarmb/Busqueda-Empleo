@@ -1,4 +1,4 @@
-// Encargo común del ranking contra CV (FR-017, FR-017a, FR-017b): lo usan igual Claude, ChatGPT y Gemini.
+// Encargo común del ranking contra CV (FR-017, FR-017a, FR-017b): lo usan igual Claude, ChatGPT, Gemini y OpenRouter.
 import { sortByScore } from "./ordering.js";
 
 /** Lo que se le manda al proveedor de cada vacante. */

@@ -26,7 +26,7 @@ const REQUEST: RankingRequest = {
 
 function rank(http: FakeHttpClient) {
   return createOpenAiProvider({ http, model: "modelo-config" }).rank(
-    "sk-usuario",
+    { apiKey: "sk-usuario" },
     REQUEST,
     new AbortController().signal,
   );
@@ -99,7 +99,7 @@ describe("proveedor ChatGPT (OpenAI)", () => {
       model: "modelo-config",
       report: (d) => reports.push({ ...d }),
     });
-    await provider.rank("sk-secreta-123", REQUEST, new AbortController().signal);
+    await provider.rank({ apiKey: "sk-secreta-123" }, REQUEST, new AbortController().signal);
     assert.deepEqual(reports, [
       { provider: "openai", status: 400, type: "invalid_request_error", message: "Invalid schema" },
     ]);

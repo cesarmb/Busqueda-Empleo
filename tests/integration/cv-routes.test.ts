@@ -171,4 +171,25 @@ describe("CV y consentimiento", () => {
     }
     assert.match(CONSENT_TEXTS.gemini.text, /gratuit/i);
   });
+
+  it("004: el consentimiento de OpenRouter tiene su versión y explica cómo viaja el CV y la privacidad exigida", async () => {
+    const { text, version } = CONSENT_TEXTS.openrouter;
+    assert.equal(version, "2026-11-30.1");
+    assert.match(text, /OpenRouter/);
+    assert.match(text, /reenvía al proveedor del modelo que elegiste/);
+    assert.match(text, /sin lectores intermedios/);
+    assert.match(text, /no guardan tus datos/);
+    assert.match(text, /no entrenan/);
+    assert.match(text, /no se\s+envía nada/);
+
+    const { router, consents, login } = setup();
+    const ana = login("ana@b.mx");
+    await router.handle(
+      appRequest("POST", "/cv/consent", {
+        cookie: ana.cookie,
+        form: { _csrf: ana.csrf, provider: "openrouter" },
+      }),
+    );
+    assert.equal(consents.active(ana.userId, "openrouter")?.textVersion, "2026-11-30.1");
+  });
 });

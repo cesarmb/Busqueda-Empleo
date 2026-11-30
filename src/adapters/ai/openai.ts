@@ -109,7 +109,7 @@ export function createOpenAiProvider(deps: {
       }
     },
 
-    async rank(apiKey, request, signal) {
+    async rank({ apiKey }, request, signal) {
       const outcome = await respond(
         apiKey,
         [
@@ -126,7 +126,7 @@ export function createOpenAiProvider(deps: {
       return outcome.ok ? toOutcome(outcome.text, request.vacancies) : outcome;
     },
 
-    async draftPost(apiKey, request, signal) {
+    async draftPost({ apiKey }, request, signal) {
       const outcome = await respond(
         apiKey,
         [{ type: "input_text", text: buildDraftInstructions(request) }],
@@ -136,7 +136,7 @@ export function createOpenAiProvider(deps: {
       return draftOutcome("openai", outcome, deps.report);
     },
 
-    async nextQuestion(apiKey, request, signal) {
+    async nextQuestion({ apiKey }, request, signal) {
       const outcome = await respond(
         apiKey,
         [{ type: "input_text", text: buildInterviewInstructions(request) }],
@@ -146,7 +146,7 @@ export function createOpenAiProvider(deps: {
       return interviewOutcome("openai", outcome, request.recentQuestions, deps.report);
     },
 
-    async draftComments(apiKey, request, signal) {
+    async draftComments({ apiKey }, request, signal) {
       const outcome = await respond(
         apiKey,
         [{ type: "input_text", text: buildCommentsInstructions(request) }],
@@ -156,7 +156,7 @@ export function createOpenAiProvider(deps: {
       return commentsOutcome("openai", outcome, deps.report);
     },
 
-    async draftReply(apiKey, request, signal) {
+    async draftReply({ apiKey }, request, signal) {
       const outcome = await respond(
         apiKey,
         [{ type: "input_text", text: buildReplyInstructions(request) }],
@@ -166,7 +166,7 @@ export function createOpenAiProvider(deps: {
       return replyOutcome("openai", outcome, deps.report);
     },
 
-    async classifyPeople(apiKey, request, signal) {
+    async classifyPeople({ apiKey }, request, signal) {
       const outcome = await respond(
         apiKey,
         [{ type: "input_text", text: buildClassifyInstructions(request) }],

@@ -1,6 +1,6 @@
 // Guías de Conectar: cómo sacar la llave de cada herramienta, con los pasos y enlaces de las fuentes oficiales
 // (revisadas el 2026-11-28: docs.apify.com, apify.com/pricing, platform.claude.com/docs, support.claude.com,
-// aistudio.google.com/docs, help.openai.com y developers.openai.com).
+// aistudio.google.com/docs, help.openai.com y developers.openai.com; openrouter.ai/docs el 2026-11-30).
 
 import type { SessionContext } from "../router.js";
 import { html, type SafeHtml } from "./html.js";
@@ -213,6 +213,56 @@ export const GUIDES: readonly Guide[] = [
     ],
     revoke: html`Si alguien vio tu llave, crea una nueva en ${out("https://aistudio.google.com/api-keys", "API keys")},
       conéctala aquí y borra la anterior.`,
+  },
+  {
+    slug: "openrouter",
+    name: "OpenRouter",
+    field: "Llave de API y modelo",
+    purpose:
+      "Con una sola llave de OpenRouter usas el modelo que tú elijas para el ranking y el estudio de LinkedIn. El portal solo manda tus datos a servidores que no los guardan ni entrenan con ellos.",
+    cost: html`OpenRouter <strong>funciona con saldo prepagado</strong>: cada petición se cobra según el modelo que
+      elijas, y el precio de cada uno aparece en su página. Los modelos gratuitos (los que terminan en
+      <code>:free</code>) no se aceptan, porque pueden guardar lo que envías.`,
+    steps: [
+      {
+        text: html`Entra a ${out("https://openrouter.ai/", "OpenRouter")} y crea tu cuenta o inicia sesión.`,
+      },
+      {
+        text: html`Ve a ${out("https://openrouter.ai/settings/credits", "Credits")} y carga saldo.`,
+      },
+      {
+        text: html`Ve a ${out("https://openrouter.ai/settings/privacy", "Privacy")} y deja apagado que los proveedores
+          entrenen con tus datos. El portal ya lo exige en cada petición; así tu cuenta tampoco lo permite.`,
+      },
+      {
+        text: html`Ve a ${out("https://openrouter.ai/settings/keys", "API Keys")}, crea una llave con un nombre que
+          reconozcas (por ejemplo «Búsqueda de empleo») y cópiala. OpenRouter la muestra <strong>una sola vez</strong>.`,
+      },
+      {
+        text: html`En ${out("https://openrouter.ai/models", "Models")} elige un modelo de pago que acepte archivos
+          (filtro de entrada <strong>File</strong>) y respuestas estructuradas (<strong>structured outputs</strong>).
+          Copia su identificador, que tiene la forma <code>autor/modelo</code>, y escríbelo en Conectar junto a la
+          llave.`,
+      },
+    ],
+    troubles: [
+      {
+        problem: "«Ese modelo no lee PDF por sí mismo»",
+        fix: html`El portal no manda tu CV por lectores intermedios. Elige un modelo con entrada de archivos.`,
+      },
+      {
+        problem: "«Ese modelo no tiene servidores que cumplan la privacidad del portal»",
+        fix: html`Ningún servidor de ese modelo promete no guardar tus datos. Elige otro; los de los proveedores
+          grandes suelen tener uno.`,
+      },
+      {
+        problem: "«Tu cuenta de OpenRouter no tiene saldo o cuota disponible»",
+        fix: html`Se acabó el saldo o llegaste al tope de gasto de la llave. Carga saldo en
+          ${out("https://openrouter.ai/settings/credits", "Credits")} o sube el tope de la llave.`,
+      },
+    ],
+    revoke: html`Para desactivar una llave, bórrala en ${out("https://openrouter.ai/settings/keys", "API Keys")}.
+      Una llave borrada ya no funciona.`,
   },
 ];
 

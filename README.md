@@ -13,8 +13,13 @@ el plan, el modelo de datos, los contratos y la guía de validación ([quickstar
 - Un proyecto de Google Cloud con una credencial OAuth (ver abajo).
 - Para OCC, LinkedIn e Indeed, cada persona conecta su propia cuenta de Apify desde la pantalla Conectar. Sin
   Apify, OCC intenta la lectura directa, que hoy suele quedar bloqueada por la verificación anti-bots de OCC.
-- Para el ranking, cada persona conecta su propia llave de Claude, ChatGPT o Gemini. El sitio no tiene
-  llaves de IA propias.
+- Para el ranking y el estudio, cada persona conecta su propia llave de Claude, ChatGPT, Gemini u OpenRouter. El
+  sitio no tiene llaves de IA propias.
+- Con **OpenRouter**, la persona escribe en Conectar, junto a su llave, el modelo que quiere (`autor/modelo`). El
+  sitio lo revisa sin gastar saldo y solo lo acepta si no es gratuito (`:free`), lee el PDF del CV por sí mismo y
+  tiene al menos un servidor que no guarda los datos (ni para revisar abusos), no entrena con ellos y respeta la
+  respuesta JSON estricta. Cada petición lleva la lista exacta de esos servidores; si OpenRouter no deja
+  confirmarlos, no se envía nada. Su guía está en Conectar → OpenRouter → Ver guía.
 
 ## Configurar Google Cloud
 
@@ -46,7 +51,7 @@ Copia [.env.example](.env.example) a `.env` y llénalo. El archivo `.env` nunca 
 | `DATA_ENCRYPTION_KEY` | 32 bytes aleatorios en base64. Cifra el CV, los tokens y las llaves guardadas. Si se pierde, esos datos no se pueden recuperar. |
 | `SEED_ADMIN_EMAIL` | Correo de Google del primer administrador; se crea al arrancar si no existe. |
 | `DATABASE_PATH` | Ruta del archivo SQLite. En Docker es `/data/job-search.sqlite`. |
-| `OPENAI_RANKING_MODEL`, `GEMINI_RANKING_MODEL` | Modelo que se usa cuando la persona elige ChatGPT o Gemini para el ranking. Con Claude se usa `claude-opus-5-5`. |
+| `OPENAI_RANKING_MODEL`, `GEMINI_RANKING_MODEL` | Modelo que se usa cuando la persona elige ChatGPT o Gemini para el ranking. Con Claude se usa `claude-opus-5-5`; con OpenRouter, el que eligió cada persona. |
 | `PORT` | Puerto del servidor (3000 por omisión). |
 | `BACKUP_PASSPHRASE` | Solo para el respaldo: contraseña con la que se cifra (al menos 12 caracteres). |
 | `SITE_DOMAIN` | Solo para el despliegue con Caddy: el dominio público, igual al de `PUBLIC_BASE_URL`. |

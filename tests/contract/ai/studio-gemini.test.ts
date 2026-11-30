@@ -31,7 +31,7 @@ const reply = (text: string, finishReason = "STOP") =>
 
 function draft(http: FakeHttpClient, report?: (d: unknown) => void) {
   return createGeminiProvider({ http, model: "modelo-config", ...(report ? { report } : {}) }).draftPost(
-    "AIza-usuario",
+    { apiKey: "AIza-usuario" },
     DRAFT_REQUEST,
     new AbortController().signal,
   );
@@ -80,7 +80,11 @@ describe("Gemini en el estudio", () => {
   it("la siguiente pregunta de la entrevista lleva los temas cubiertos y pide su esquema", async () => {
     const http = new FakeHttpClient().on(URL_GENERATE, response(200, reply(VALID_QUESTION)));
     const p = createGeminiProvider({ http, model: "modelo-config" });
-    const outcome = await p.nextQuestion("AIza-usuario", INTERVIEW_REQUEST, new AbortController().signal);
+    const outcome = await p.nextQuestion(
+      { apiKey: "AIza-usuario" },
+      INTERVIEW_REQUEST,
+      new AbortController().signal,
+    );
     assert.deepEqual(outcome, {
       ok: true,
       value: { topic: "turning_point", question: "¿Cuál fue el momento en que decidiste dejar la banca?" },
@@ -98,7 +102,7 @@ describe("Gemini en el estudio", () => {
       createGeminiProvider({
         http: new FakeHttpClient().on(URL_GENERATE, response(200, reply(text))),
         model: "modelo-config",
-      }).nextQuestion("k", INTERVIEW_REQUEST, new AbortController().signal);
+      }).nextQuestion({ apiKey: "k" }, INTERVIEW_REQUEST, new AbortController().signal);
     assert.deepEqual(await p(JSON.stringify({ topic: "role", question: "¿Qué lograste?" })), {
       ok: false,
       error: "invalid_output",
@@ -112,7 +116,11 @@ describe("Gemini en el estudio", () => {
   it("comentarios: el post ajeno va entre delimitadores como dato y vuelven de 1 a 3 comentarios", async () => {
     const http = new FakeHttpClient().on(URL_GENERATE, response(200, reply(VALID_COMMENTS)));
     const p = createGeminiProvider({ http, model: "modelo-config" });
-    const out = await p.draftComments("AIza-usuario", COMMENTS_REQUEST, new AbortController().signal);
+    const out = await p.draftComments(
+      { apiKey: "AIza-usuario" },
+      COMMENTS_REQUEST,
+      new AbortController().signal,
+    );
     assert.equal(out.ok ? out.value.comments.length : 0, 2);
     const body = JSON.parse(http.requests[0]?.body ?? "{}");
     assert.deepEqual(body.generationConfig.responseJsonSchema, COMMENTS_SCHEMA);
@@ -124,7 +132,7 @@ describe("Gemini en el estudio", () => {
   it("respuesta: una sola, en el hilo del comentario", async () => {
     const http = new FakeHttpClient().on(URL_GENERATE, response(200, reply(VALID_REPLY)));
     const p = createGeminiProvider({ http, model: "modelo-config" });
-    const out = await p.draftReply("AIza-usuario", REPLY_REQUEST, new AbortController().signal);
+    const out = await p.draftReply({ apiKey: "AIza-usuario" }, REPLY_REQUEST, new AbortController().signal);
     assert.deepEqual(out, { ok: true, value: { reply: "Usé k6 con escenarios de 200 usuarios." } });
     const body = JSON.parse(http.requests[0]?.body ?? "{}");
     assert.deepEqual(body.generationConfig.responseJsonSchema, REPLY_SCHEMA);
@@ -136,7 +144,7 @@ describe("Gemini en el estudio", () => {
       createGeminiProvider({
         http: new FakeHttpClient().on(URL_GENERATE, response(200, reply(text))),
         model: "modelo-config",
-      }).draftComments("k", COMMENTS_REQUEST, new AbortController().signal);
+      }).draftComments({ apiKey: "k" }, COMMENTS_REQUEST, new AbortController().signal);
     assert.deepEqual(await run(JSON.stringify({ comments: ["a", "b", "c", "d"] })), {
       ok: false,
       error: "invalid_output",
@@ -147,7 +155,11 @@ describe("Gemini en el estudio", () => {
   it("clasificar personas: solo titular y empresa, entre delimitadores, y se descartan ids que no se pidieron", async () => {
     const http = new FakeHttpClient().on(URL_GENERATE, response(200, reply(VALID_CLASSIFY)));
     const p = createGeminiProvider({ http, model: "modelo-config" });
-    const out = await p.classifyPeople("AIza-usuario", CLASSIFY_REQUEST, new AbortController().signal);
+    const out = await p.classifyPeople(
+      { apiKey: "AIza-usuario" },
+      CLASSIFY_REQUEST,
+      new AbortController().signal,
+    );
     assert.deepEqual(out, {
       ok: true,
       value: {

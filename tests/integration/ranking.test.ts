@@ -43,7 +43,7 @@ function fakeProvider(outcomes: (RankingOutcome | "score" | "drop-last-two")[] =
   const provider: RankingProvider = {
     id: "anthropic",
     validateKey: async () => true,
-    async rank(apiKey, request) {
+    async rank({ apiKey }, request) {
       calls.push({ apiKey, request });
       const next = outcomes.length > 1 ? outcomes.shift() : outcomes[0];
       const scored = request.vacancies.map((v) => ({

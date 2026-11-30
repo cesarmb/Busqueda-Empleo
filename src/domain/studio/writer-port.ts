@@ -1,6 +1,6 @@
 // Puerto de la IA del estudio (002, contracts/studio-writer.md). Lo implementan los adaptadores de Claude, ChatGPT y
-// Gemini; solo lo llaman las rutas que gastan saldo, después de verificar el consentimiento del estudio.
-import type { AiProvider, RankingError } from "../ranking-provider.js";
+// Gemini (y OpenRouter desde la 004); solo lo llaman las rutas que gastan saldo, después de verificar el consentimiento del estudio.
+import type { AiCredential, AiProvider, RankingError } from "../ranking-provider.js";
 import type { HookFormula } from "./hook-formulas.js";
 import type { Story, StoryTopic, StudioLanguage, Voice } from "./types.js";
 
@@ -71,24 +71,28 @@ export interface ClassifiedPerson {
 
 export interface StudioWriter {
   readonly id: AiProvider;
-  draftPost(apiKey: string, request: DraftRequest, signal: AbortSignal): Promise<StudioOutcome<PostDraft>>;
+  draftPost(
+    credential: AiCredential,
+    request: DraftRequest,
+    signal: AbortSignal,
+  ): Promise<StudioOutcome<PostDraft>>;
   draftComments(
-    apiKey: string,
+    credential: AiCredential,
     request: CommentsRequest,
     signal: AbortSignal,
   ): Promise<StudioOutcome<{ readonly comments: readonly string[] }>>;
   draftReply(
-    apiKey: string,
+    credential: AiCredential,
     request: ReplyRequest,
     signal: AbortSignal,
   ): Promise<StudioOutcome<{ readonly reply: string }>>;
   classifyPeople(
-    apiKey: string,
+    credential: AiCredential,
     request: ClassifyRequest,
     signal: AbortSignal,
   ): Promise<StudioOutcome<{ readonly people: readonly ClassifiedPerson[] }>>;
   nextQuestion(
-    apiKey: string,
+    credential: AiCredential,
     request: InterviewRequest,
     signal: AbortSignal,
   ): Promise<StudioOutcome<InterviewQuestion>>;

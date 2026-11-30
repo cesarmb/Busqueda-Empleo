@@ -33,7 +33,7 @@ const reply = (text: string) =>
 
 function draft(http: FakeHttpClient) {
   return createOpenAiProvider({ http, model: "modelo-config" }).draftPost(
-    "sk-usuario",
+    { apiKey: "sk-usuario" },
     DRAFT_REQUEST,
     new AbortController().signal,
   );
@@ -75,7 +75,7 @@ describe("ChatGPT en el estudio", () => {
   it("la siguiente pregunta pide el esquema estricto interview_question", async () => {
     const http = new FakeHttpClient().on(URL_RESPONSES, response(200, reply(VALID_QUESTION)));
     const outcome = await createOpenAiProvider({ http, model: "m" }).nextQuestion(
-      "sk-usuario",
+      { apiKey: "sk-usuario" },
       INTERVIEW_REQUEST,
       new AbortController().signal,
     );
@@ -97,10 +97,13 @@ describe("ChatGPT en el estudio", () => {
     );
     const p = createOpenAiProvider({ http, model: "m" });
     assert.equal(
-      (await p.draftComments("sk-usuario", COMMENTS_REQUEST, new AbortController().signal)).ok,
+      (await p.draftComments({ apiKey: "sk-usuario" }, COMMENTS_REQUEST, new AbortController().signal)).ok,
       true,
     );
-    assert.equal((await p.draftReply("sk-usuario", REPLY_REQUEST, new AbortController().signal)).ok, true);
+    assert.equal(
+      (await p.draftReply({ apiKey: "sk-usuario" }, REPLY_REQUEST, new AbortController().signal)).ok,
+      true,
+    );
     const [comments, replyBody] = http.requests.map((r) => JSON.parse(r.body ?? "{}"));
     assert.deepEqual(comments.text.format, {
       type: "json_schema",
@@ -120,7 +123,7 @@ describe("ChatGPT en el estudio", () => {
   it("clasificar personas pide su esquema estricto", async () => {
     const http = new FakeHttpClient().on(URL_RESPONSES, response(200, reply(VALID_CLASSIFY)));
     const out = await createOpenAiProvider({ http, model: "m" }).classifyPeople(
-      "sk-usuario",
+      { apiKey: "sk-usuario" },
       CLASSIFY_REQUEST,
       new AbortController().signal,
     );

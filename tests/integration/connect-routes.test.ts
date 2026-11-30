@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { createOpenRouterProvider } from "../../src/adapters/ai/openrouter.js";
 import { createCipher } from "../../src/adapters/crypto.js";
 import { createPubloraService } from "../../src/adapters/publora.js";
+import type { HttpResponse } from "../../src/domain/ports.js";
 import type { RankingProvider } from "../../src/domain/ranking-provider.js";
 import { createConnectionsRepo } from "../../src/storage/repositories/connections.js";
 import { createOAuthStatesRepo } from "../../src/storage/repositories/oauth-states.js";
@@ -12,7 +14,28 @@ import { createRouter } from "../../src/web/router.js";
 import { createSessionStore, SESSION_COOKIE } from "../../src/web/session.js";
 import { appRequest, cookieFrom } from "../helpers/app.js";
 import { freshDb } from "../helpers/db.js";
-import { FakeClock, FakeHttpClient, FakeRandom, SequentialIdGenerator } from "../helpers/fakes.js";
+import { FakeClock, FakeHttpClient, FakeRandom, response, SequentialIdGenerator } from "../helpers/fakes.js";
+import { fixtureText } from "../helpers/fixture.js";
+
+const OR = "https://openrouter.ai/api/v1";
+const OR_KEY = "sk-or-v1-valida-4444";
+const orFixture = (name: string, status = 200) => response(status, fixtureText(`openrouter/${name}.json`));
+
+/** OpenRouter falso: una llave válida y tres modelos de ejemplo; lo demás no existe. */
+function openRouterHttp(zdr: HttpResponse | (() => HttpResponse) = orFixture("zdr")) {
+  return new FakeHttpClient()
+    .on(`${OR}/key`, (req) =>
+      req.headers?.authorization === `Bearer ${OR_KEY}` ? orFixture("key") : orFixture("error-401", 401),
+    )
+    .on(`${OR}/models/acme/lector-1/endpoints`, orFixture("endpoints-ok"))
+    .on(`${OR}/models/acme/sin-pdf/endpoints`, orFixture("endpoints-no-file"))
+    .on(`${OR}/models/acme/sin-privados/endpoints`, orFixture("endpoints-no-structured"))
+    .on(`${OR}/models/acme/caido/endpoints`, () => {
+      throw new Error("sin red");
+    })
+    .on(`${OR}/endpoints/zdr`, typeof zdr === "function" ? zdr : () => zdr)
+    .onPrefix(`${OR}/models/`, orFixture("error-404", 404));
+}
 
 function provider(id: RankingProvider["id"], validKey: string): RankingProvider {
   return {
@@ -22,7 +45,7 @@ function provider(id: RankingProvider["id"], validKey: string): RankingProvider 
   };
 }
 
-function setup() {
+function setup(options: { readonly zdr?: HttpResponse } = {}) {
   const db = freshDb();
   const clock = new FakeClock();
   const random = new FakeRandom();
@@ -47,6 +70,7 @@ function setup() {
       revoked.push(token);
     },
   };
+  const orHttp = openRouterHttp(options.zdr);
   const router = createRouter({
     resolveSession: (req) => sessions.resolve(req.cookies.get(SESSION_COOKIE) ?? ""),
   });
@@ -64,6 +88,7 @@ function setup() {
       ["openai", provider("openai", "sk-valida-2222")],
       ["gemini", provider("gemini", "AIza-valida-3333")],
     ]),
+    modelCatalog: createOpenRouterProvider({ http: orHttp, clock, siteUrl: "https://empleo.ejemplo.mx" }),
   });
   const user = users.create({ email: "ana@b.mx", name: "Ana", role: "user" });
   const s = sessions.create(user.id);
@@ -71,7 +96,7 @@ function setup() {
   const post = (path: string, form: Record<string, string> = {}) =>
     router.handle(appRequest("POST", path, { cookie: who.cookie, form: { _csrf: who.csrf, ...form } }));
   const page = async () => String((await router.handle(appRequest("GET", "/connect", who))).body);
-  return { router, connections, revoked, exchanged, userId: user.id, who, post, page };
+  return { router, connections, revoked, exchanged, userId: user.id, who, post, page, orHttp };
 }
 
 async function startSheets(w: ReturnType<typeof setup>): Promise<string> {
@@ -84,11 +109,11 @@ async function startSheets(w: ReturnType<typeof setup>): Promise<string> {
 }
 
 describe("Conectar", () => {
-  it("lista Google Sheets, Apify, Claude, ChatGPT y Gemini sin conectar", async () => {
+  it("lista Google Sheets, Apify, Claude, ChatGPT, Gemini y OpenRouter sin conectar", async () => {
     const body = await setup().page();
-    for (const name of ["Google Sheets", "Apify", "Claude", "ChatGPT", "Gemini"])
+    for (const name of ["Google Sheets", "Apify", "Claude", "ChatGPT", "Gemini", "OpenRouter"])
       assert.match(body, new RegExp(name));
-    assert.equal((body.match(/Sin conectar/g) ?? []).length, 5);
+    assert.equal((body.match(/Sin conectar/g) ?? []).length, 6);
   });
 
   it("OAuth de Google Sheets con drive.file y offline, separado del inicio de sesión", async () => {
@@ -189,6 +214,7 @@ describe("Conectar", () => {
       ["anthropic", "Claude (Anthropic)"],
       ["openai", "ChatGPT (OpenAI)"],
       ["gemini", "Gemini (Google)"],
+      ["openrouter", "OpenRouter"],
     ]) {
       assert.equal(
         count(
@@ -198,7 +224,7 @@ describe("Conectar", () => {
         slug,
       );
     }
-    assert.equal(count("Ver guía"), 4);
+    assert.equal(count("Ver guía"), 5);
     assert.equal(count("/connect/guide/google"), 0);
   });
 
@@ -215,6 +241,14 @@ describe("Conectar", () => {
       ],
       openai: ["https://platform.openai.com/api-keys", "https://platform.openai.com/account/billing", "US$5"],
       gemini: ["https://aistudio.google.com/api-keys", "Create API key", "Set up billing"],
+      openrouter: [
+        "https://openrouter.ai/settings/keys",
+        "https://openrouter.ai/settings/credits",
+        "https://openrouter.ai/settings/privacy",
+        "https://openrouter.ai/models",
+        ":free",
+        "autor/modelo",
+      ],
     };
     for (const [slug, texts] of Object.entries(expected)) {
       const res = await w.router.handle(appRequest("GET", `/connect/guide/${slug}`, w.who));
@@ -237,5 +271,120 @@ describe("Conectar", () => {
       const res = await w.router.handle(appRequest("GET", `/connect/guide/${slug}`, w.who));
       assert.equal(res.status, 404, slug);
     }
+  });
+
+  describe("004: OpenRouter con el modelo que elige la persona", () => {
+    const MESSAGES = {
+      key: "OpenRouter rechazó tu llave. Revisa que la copiaste completa.",
+      format: "Escribe el modelo como aparece en OpenRouter, por ejemplo autor/modelo.",
+      free: "Los modelos gratuitos de OpenRouter no se aceptan: pueden guardar lo que envías. Elige uno de pago.",
+      not_found: "Ese modelo no existe en OpenRouter; revisa cómo lo escribiste.",
+      no_file_input:
+        "Ese modelo no lee PDF por sí mismo, y el portal no manda tu CV por lectores intermedios. Elige otro.",
+      no_private_endpoint:
+        "Ese modelo no tiene servidores que cumplan la privacidad del portal (no guardar ni entrenar con tus datos) y la respuesta estricta. Elige otro.",
+      privacy_unverifiable:
+        "No pudimos confirmar con OpenRouter qué servidores no guardan tus datos, y sin eso el portal no envía nada. Revisa la privacidad de tu cuenta de OpenRouter o intenta más tarde.",
+      unavailable: "OpenRouter no respondió. Intenta en unos minutos; no se guardó nada.",
+    };
+
+    it("conecta con un modelo que cumple: llave cifrada, modelo limpio y preferido si es la única IA", async () => {
+      const w = setup();
+      const res = await w.post("/connect/ai/openrouter", { key: ` ${OR_KEY} `, model: " Acme/Lector-1 " });
+      assert.equal(res.status, 303);
+      assert.deepEqual(w.connections.preferredAi(w.userId), {
+        provider: "openrouter",
+        credential: { apiKey: OR_KEY, model: "acme/lector-1" },
+      });
+      const body = await w.page();
+      assert.match(body, /OpenRouter[\s\S]*?Conectada · termina en 4444/);
+      assert.match(body, /acme\/lector-1/);
+      assert.doesNotMatch(body, /sk-or-v1-valida/, "nunca se muestra la llave completa");
+    });
+
+    it("cada problema responde con su mensaje y no guarda nada", async () => {
+      const cases: [Record<string, string>, number, string, HttpResponse?][] = [
+        [{ key: "sk-or-v1-mala", model: "acme/lector-1" }, 422, MESSAGES.key],
+        [{ key: OR_KEY, model: "" }, 422, MESSAGES.format],
+        [{ key: OR_KEY, model: "lector-1" }, 422, MESSAGES.format],
+        [{ key: OR_KEY, model: "acme/lector-1:free" }, 422, MESSAGES.free],
+        [{ key: OR_KEY, model: "acme/no-existe" }, 422, MESSAGES.not_found],
+        [{ key: OR_KEY, model: "acme/sin-pdf" }, 422, MESSAGES.no_file_input],
+        [{ key: OR_KEY, model: "acme/sin-privados" }, 422, MESSAGES.no_private_endpoint],
+        [
+          { key: OR_KEY, model: "acme/lector-1" },
+          422,
+          MESSAGES.privacy_unverifiable,
+          orFixture("error-403-management", 403),
+        ],
+        [{ key: OR_KEY, model: "acme/caido" }, 503, MESSAGES.unavailable],
+      ];
+      for (const [form, status, message, zdr] of cases) {
+        const w = setup(zdr === undefined ? {} : { zdr });
+        const res = await w.post("/connect/ai/openrouter", form);
+        assert.equal(res.status, status, JSON.stringify(form));
+        assert.ok(String(res.body).includes(message), `${JSON.stringify(form)}: ${message}`);
+        assert.deepEqual(w.connections.list(w.userId), [], JSON.stringify(form));
+      }
+    });
+
+    it("cambiar solo el modelo: misma revisión, sin volver a pegar la llave; sin conexión responde 409", async () => {
+      const w = setup();
+      assert.equal((await w.post("/connect/ai/openrouter/model", { model: "acme/lector-1" })).status, 409);
+      await w.post("/connect/ai/openrouter", { key: OR_KEY, model: "acme/lector-1" });
+      const bad = await w.post("/connect/ai/openrouter/model", { model: "acme/sin-pdf" });
+      assert.equal(bad.status, 422);
+      assert.ok(String(bad.body).includes(MESSAGES.no_file_input));
+      assert.equal(w.connections.preferredAi(w.userId)?.credential.model, "acme/lector-1");
+      assert.equal(
+        (await w.post("/connect/ai/openrouter/model", { model: "Acme/Lector-1:nitro" })).status,
+        303,
+      );
+      assert.deepEqual(w.connections.preferredAi(w.userId)?.credential, {
+        apiKey: OR_KEY,
+        model: "acme/lector-1:nitro",
+      });
+    });
+
+    it("se puede elegir como proveedor del ranking junto a los demás (T022)", async () => {
+      const w = setup();
+      await w.post("/connect/ai/gemini", { key: "AIza-valida-3333" });
+      await w.post("/connect/ai/openrouter", { key: OR_KEY, model: "acme/lector-1" });
+      assert.match(await w.page(), /name="provider" value="openrouter"/);
+      assert.equal((await w.post("/connect/ai/preferred", { provider: "openrouter" })).status, 303);
+      assert.equal(w.connections.preferredAi(w.userId)?.provider, "openrouter");
+    });
+
+    it("desconectar borra la llave y el modelo", async () => {
+      const w = setup();
+      await w.post("/connect/ai/openrouter", { key: OR_KEY, model: "acme/lector-1" });
+      assert.equal((await w.post("/connect/ai_openrouter/disconnect")).status, 303);
+      assert.deepEqual(w.connections.list(w.userId), []);
+    });
+
+    it("conectar y cambiar el modelo nunca gasta: ninguna llamada a /chat/completions", async () => {
+      const w = setup();
+      await w.post("/connect/ai/openrouter", { key: OR_KEY, model: "acme/lector-1" });
+      await w.post("/connect/ai/openrouter/model", { model: "acme/lector-1:nitro" });
+      assert.ok(w.orHttp.requests.length > 0);
+      assert.ok(w.orHttp.requests.every((r) => !r.url.includes("/chat/completions")));
+    });
+
+    it("la tarjeta pide llave y modelo con etiqueta; conectada muestra el modelo y cómo cambiarlo", async () => {
+      const w = setup();
+      const before = await w.page();
+      assert.match(before, /<form method="post" action="\/connect\/ai\/openrouter"[\s\S]*?<\/form>/);
+      const form =
+        before.match(/<form method="post" action="\/connect\/ai\/openrouter"[\s\S]*?<\/form>/)?.[0] ?? "";
+      assert.match(form, /<label>Llave de API\s*<input type="password" name="key"/);
+      assert.match(form, /<label>Modelo \(autor\/modelo\)\s*<input type="text" name="model"[^>]*required/);
+      await w.post("/connect/ai/openrouter", { key: OR_KEY, model: "acme/lector-1" });
+      const after = await w.page();
+      assert.match(after, /Modelo: <code>acme\/lector-1<\/code>/);
+      assert.match(
+        after,
+        /<form method="post" action="\/connect\/ai\/openrouter\/model"[\s\S]*?<label>Cambiar modelo\s*<input type="text" name="model" value="acme\/lector-1"/,
+      );
+    });
   });
 });

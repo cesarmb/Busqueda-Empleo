@@ -2,7 +2,7 @@
 // ese se publica. Toda ruta que gasta (💲: IA o Apify) o publica (📣) exige confirm=yes y, antes de eso, no llama a
 // nada (constitución 1.1.0). Sin el permiso de publicar, todo funciona en copiar y pegar.
 import type { Clock } from "../../domain/ports.js";
-import type { AiProvider } from "../../domain/ranking-provider.js";
+import { type AiProvider, providerList } from "../../domain/ranking-provider.js";
 import { postUrnFromUrl } from "../../domain/studio/linkedin-url.js";
 import { studioErrorMessage } from "../../domain/studio/messages.js";
 import type { PublishingService } from "../../domain/studio/publishing-port.js";
@@ -161,7 +161,7 @@ export function registerCommunityRoutes(router: Router, deps: CommunityDeps, ren
     const writer = preferred === undefined ? undefined : deps.writers.get(preferred.provider);
     if (preferred === undefined || writer === undefined)
       return {
-        response: fail(ctx, 409, "Conecta tu llave de Claude, ChatGPT o Gemini en Conectar para usar la IA."),
+        response: fail(ctx, 409, `Conecta tu llave de ${providerList()} en Conectar para usar la IA.`),
       };
     if (!hasStudioConsent(deps.consents, userId, preferred.provider))
       return {
@@ -223,7 +223,7 @@ export function registerCommunityRoutes(router: Router, deps: CommunityDeps, ren
     const outcome = await callWithRetries(
       (signal) =>
         ai.writer.draftComments(
-          ai.preferred.apiKey,
+          ai.preferred.credential,
           {
             postText: source.value,
             language: detectLanguage(source.value).language,
@@ -410,7 +410,7 @@ export function registerCommunityRoutes(router: Router, deps: CommunityDeps, ren
     const outcome = await callWithRetries(
       (signal) =>
         ai.writer.draftReply(
-          ai.preferred.apiKey,
+          ai.preferred.credential,
           {
             postText: post.draft.content.text,
             commentText: comment.text,

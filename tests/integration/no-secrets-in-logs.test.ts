@@ -3,11 +3,12 @@ import assert from "node:assert/strict";
 import type { AddressInfo } from "node:net";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
+import { createOpenRouterProvider } from "../../src/adapters/ai/openrouter.js";
 import type { PortalAdapter } from "../../src/adapters/portals/types.js";
 import type { RankingProvider } from "../../src/domain/ranking-provider.js";
 import type { StudioWriter } from "../../src/domain/studio/writer-port.js";
 import { createAppServer } from "../../src/web/server.js";
-import { FakeHttpClient, response } from "../helpers/fakes.js";
+import { FakeClock, FakeHttpClient, response } from "../helpers/fakes.js";
 import { fixtureText } from "../helpers/fixture.js";
 import { ADMIN_EMAIL, fullApp } from "../helpers/full-app.js";
 import { multipartBody } from "../helpers/multipart.js";
@@ -47,7 +48,7 @@ const fakeLinkedIn: PortalAdapter = {
 const leakyClaude: RankingProvider = {
   id: "anthropic",
   validateKey: async () => true,
-  rank: async (apiKey) => {
+  rank: async ({ apiKey }) => {
     throw new Error(`401 invalid x-api-key ${apiKey} para ${USER_EMAIL}: ${CV_TEXT}`);
   },
 };
@@ -62,16 +63,16 @@ const STUDIO_SECRETS = [VOICE_TEXT, STORY_TEXT, IDEA_TEXT, DRAFT_TEXT];
 /** IA del estudio que revienta con todo lo que recibió, como haría un SDK descuidado. */
 const leakyStudio: RankingProvider & StudioWriter = {
   ...leakyClaude,
-  draftPost: async (apiKey, request) => {
+  draftPost: async ({ apiKey }, request) => {
     throw new Error(`fallo ${apiKey} ${request.idea} ${request.voice?.whoIAm} ${request.stories[0]?.answer}`);
   },
-  draftComments: async (apiKey, request) => {
+  draftComments: async ({ apiKey }, request) => {
     throw new Error(`fallo ${apiKey} ${request.postText} ${request.voice?.whoIAm}`);
   },
-  draftReply: async (apiKey, request) => {
+  draftReply: async ({ apiKey }, request) => {
     throw new Error(`fallo ${apiKey} ${request.commentText}`);
   },
-  classifyPeople: async (apiKey, request) => {
+  classifyPeople: async ({ apiKey }, request) => {
     throw new Error(`fallo ${apiKey} ${request.people[0]?.headline}`);
   },
   nextQuestion: async () => ({
@@ -86,7 +87,7 @@ async function start(ai: RankingProvider = leakyClaude) {
     .on("https://oauth2.googleapis.com/token", response(200, JSON.stringify({ access_token: ACCESS_TOKEN })));
   const w = fullApp({
     http,
-    aiProviders: new Map([["anthropic", ai]]),
+    aiProviders: new Map([[ai.id, ai]]),
     portalAdapters: [fakeLinkedIn],
   });
   // Una ruta que revienta con datos sensibles, para probar el registro de errores no atrapados.
@@ -294,6 +295,84 @@ describe("registros sin datos sensibles", () => {
       );
       const all = w.logs.join("\n");
       for (const secret of [PUBLORA_KEY, AI_KEY, APIFY_TOKEN, DRAFT_TEXT, THIRD, ADMIN_EMAIL])
+        assert.ok(!all.includes(secret), `se filtró ${secret.slice(0, 12)}…`);
+    } finally {
+      server.close();
+    }
+  });
+
+  it("004: OpenRouter que falla repitiendo la llave, el correo y el CV no deja nada de eso en el registro", async () => {
+    const OR_KEY = "sk-or-v1-LLAVESECRETA1234567890";
+    // Como en app.ts: el adaptador real de OpenRouter, con su reporte de errores al registro del sitio.
+    let real: ReturnType<typeof createOpenRouterProvider> | undefined;
+    const openRouter = {
+      id: "openrouter" as const,
+      validateKey: (k: string) => real?.validateKey(k) ?? Promise.resolve(false),
+      rank: (...a: Parameters<RankingProvider["rank"]>) =>
+        real?.rank(...a) ?? Promise.resolve({ ok: false as const, error: "unavailable" as const }),
+      draftPost: (...a: Parameters<StudioWriter["draftPost"]>) =>
+        real?.draftPost(...a) ?? Promise.resolve({ ok: false as const, error: "unavailable" as const }),
+      nextQuestion: (...a: Parameters<StudioWriter["nextQuestion"]>) =>
+        real?.nextQuestion(...a) ?? Promise.resolve({ ok: false as const, error: "unavailable" as const }),
+      draftComments: (...a: Parameters<StudioWriter["draftComments"]>) =>
+        real?.draftComments(...a) ?? Promise.resolve({ ok: false as const, error: "unavailable" as const }),
+      draftReply: (...a: Parameters<StudioWriter["draftReply"]>) =>
+        real?.draftReply(...a) ?? Promise.resolve({ ok: false as const, error: "unavailable" as const }),
+      classifyPeople: (...a: Parameters<StudioWriter["classifyPeople"]>) =>
+        real?.classifyPeople(...a) ?? Promise.resolve({ ok: false as const, error: "unavailable" as const }),
+    };
+    const { w, server, base, http } = await start(openRouter);
+    real = createOpenRouterProvider({
+      http,
+      clock: new FakeClock(),
+      siteUrl: "https://x",
+      report: (detail) => w.logger.warn("ranking.provider_error", { ...detail }),
+    });
+    const OR = "https://openrouter.ai/api/v1";
+    http
+      .on(`${OR}/key`, response(200, fixtureText("openrouter/key.json")))
+      .on(`${OR}/models/acme/lector-1/endpoints`, response(200, fixtureText("openrouter/endpoints-ok.json")))
+      .on(`${OR}/endpoints/zdr`, response(200, fixtureText("openrouter/zdr.json")))
+      .on(`${OR}/chat/completions`, () =>
+        response(
+          401,
+          JSON.stringify({
+            error: {
+              code: 401,
+              message: `llave ${OR_KEY} de ${USER_EMAIL}: ${CV_TEXT} ${VOICE_TEXT}`,
+              metadata: { error_type: "authentication" },
+            },
+          }),
+        ),
+      );
+    try {
+      const admin = browser(base);
+      await admin.login(ADMIN_EMAIL);
+      await admin.post("/admin/users", { email: USER_EMAIL, name: "Ana Secreta", role: "user" });
+      const ana = browser(base);
+      await ana.login(USER_EMAIL);
+      assert.equal(
+        (await ana.upload("/cv", new TextEncoder().encode(`%PDF-1.4\n${CV_TEXT}\n%%EOF`))).status,
+        303,
+      );
+      const connected = await ana.post("/connect/ai/openrouter", { key: OR_KEY, model: "acme/lector-1" });
+      assert.equal(connected.status, 303);
+      assert.equal((await ana.post("/cv/consent", { provider: "openrouter" })).status, 303);
+      assert.equal((await ana.post("/connect/apify", { token: APIFY_TOKEN })).status, 303);
+      await ana.post("/portals/selection", { portalIds: "linkedin" });
+      w.app.queue.start();
+      await ana.post("/search", { topics: "java", windowDays: "30", modalities: "remote" });
+      await w.app.queue.idle();
+      // Estudio: voz privada y entrevista con el consentimiento de OpenRouter.
+      await ana.post("/linkedin/voice", { whoIAm: VOICE_TEXT, wordsIUse: "Java" });
+      await ana.post("/linkedin/consent", {});
+      await ana.post("/linkedin/interview", { confirm: "yes" });
+
+      const all = w.logs.join("\n");
+      assert.match(all, /ranking\.provider_error/);
+      assert.match(all, /"provider":"openrouter"/);
+      assert.match(all, /authentication/, "queda el tipo del error");
+      for (const secret of [OR_KEY, USER_EMAIL, CV_TEXT, VOICE_TEXT, APIFY_TOKEN])
         assert.ok(!all.includes(secret), `se filtró ${secret.slice(0, 12)}…`);
     } finally {
       server.close();

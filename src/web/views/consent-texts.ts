@@ -34,4 +34,13 @@ Retención: depende de tu plan. En los planes de pago, Google no usa tus datos p
 puede guardarlos un tiempo para revisar abusos. Atención: en el plan gratuito de Gemini, Google puede usar lo
 que envías (incluido tu CV) para mejorar sus productos.`,
   },
+  openrouter: {
+    version: "2026-11-30.1",
+    text: `Autorizo enviar mi CV y las vacantes a OpenRouter para calcular el ranking. ${COMMON}
+Cómo viaja: OpenRouter recibe la petición y la reenvía al proveedor del modelo que elegiste en Conectar; tu CV lo lee
+ese modelo directamente, sin lectores intermedios de PDF. Retención: el portal exige en cada petición servidores que
+no guardan tus datos, ni siquiera unos días para revisar abusos, y que no entrenan con ellos; si OpenRouter no
+encuentra uno así o el portal no puede confirmarlo, no se envía nada. OpenRouter puede guardar datos de uso (cuántos
+tokens y cuánto costó), sin el contenido.`,
+  },
 };

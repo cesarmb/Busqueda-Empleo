@@ -1,11 +1,19 @@
 // Conectar (FR-025 a FR-029): Google Sheets por OAuth, token de Apify y llaves de IA, validados antes de guardar.
 import { createPkce } from "../../adapters/google/oidc.js";
 import type { RandomSource } from "../../domain/ports.js";
-import { type AiProvider, isAiProvider, type RankingProvider } from "../../domain/ranking-provider.js";
+import {
+  type AiProvider,
+  isAiProvider,
+  type ModelCatalog,
+  type ModelCheck,
+  providerList,
+  type RankingProvider,
+} from "../../domain/ranking-provider.js";
 import type { PublishingAccount, PublishingService } from "../../domain/studio/publishing-port.js";
 import type { ConnectionsRepo, ConnectionTool } from "../../storage/repositories/connections.js";
 import type { OAuthStatesRepo } from "../../storage/repositories/oauth-states.js";
 import type { StudioSettingsRepo } from "../../storage/repositories/studio-settings.js";
+import { validateOpenRouterModel } from "../../validation/openrouter.js";
 import { type AppResponse, type AuthedRouteContext, type Router, redirect } from "../router.js";
 import { CONNECT_MESSAGES, connectPage } from "../views/connect.js";
 import { guideFor, guidePage } from "../views/guides.js";
@@ -23,6 +31,7 @@ const TOOLS: readonly ConnectionTool[] = [
   "ai_anthropic",
   "ai_openai",
   "ai_gemini",
+  "ai_openrouter",
   "publora",
 ];
 
@@ -42,6 +51,8 @@ export function registerConnectRoutes(
     /** Publicar en LinkedIn (003, FR-001, FR-002). */
     readonly publishing: PublishingService;
     readonly settings: StudioSettingsRepo;
+    /** 004: valida la llave y el modelo de OpenRouter sin gastar (research R5). */
+    readonly modelCatalog: ModelCatalog;
   },
 ): void {
   /** Mientras no haya cuenta elegida, se piden las de la llave para elegir (sin costo). */
@@ -164,11 +175,43 @@ export function registerConnectRoutes(
     return back();
   });
 
+  /** 004, contracts/http-routes.md: el modelo escrito, ya revisado sin costo; o la respuesta de error. */
+  const checkedModel = async (
+    ctx: AuthedRouteContext,
+    apiKey: string,
+  ): Promise<{ readonly model: string } | { readonly response: AppResponse }> => {
+    const parsed = validateOpenRouterModel(ctx.req.form.get("model") ?? "");
+    if (!parsed.ok) return { response: await render(ctx, 422, OPENROUTER_MESSAGES[parsed.error]) };
+    const check = await deps.modelCatalog.checkModel(apiKey, parsed.model);
+    if (check === "ok") return { model: parsed.model };
+    return { response: await render(ctx, check === "unavailable" ? 503 : 422, OPENROUTER_MESSAGES[check]) };
+  };
+
+  // Se registra antes de /connect/ai/:provider para que "openrouter/model" no se tome como proveedor.
+  router.post("/connect/ai/openrouter/model", "connect", async (ctx) => {
+    const userId = ctx.session.user.id;
+    const apiKey = deps.connections.secretFor(userId, "ai_openrouter");
+    if (apiKey === undefined) return render(ctx, 409, "Conecta primero tu llave de OpenRouter.");
+    const checked = await checkedModel(ctx, apiKey);
+    if ("response" in checked) return checked.response;
+    deps.connections.setModel(userId, checked.model);
+    return back();
+  });
+
   router.post("/connect/ai/:provider", "connect", async (ctx) => {
     const id = ctx.params.provider ?? "";
+    if (id === "openrouter") {
+      const key = (ctx.req.form.get("key") ?? "").trim();
+      if (key === "" || !(await deps.modelCatalog.validateKey(key)))
+        return render(ctx, 422, OPENROUTER_MESSAGES.key);
+      const checked = await checkedModel(ctx, key);
+      if ("response" in checked) return checked.response;
+      deps.connections.saveAiKey(ctx.session.user.id, "openrouter", key, checked.model);
+      return back();
+    }
     const provider = isAiProvider(id) ? deps.aiProviders.get(id) : undefined;
     if (!isAiProvider(id) || provider === undefined) {
-      return render(ctx, 422, "Solo se pueden conectar Claude, ChatGPT o Gemini.");
+      return render(ctx, 422, `Solo se pueden conectar ${providerList()}.`);
     }
     const key = (ctx.req.form.get("key") ?? "").trim();
     if (key === "" || !(await provider.validateKey(key))) {
@@ -191,3 +234,18 @@ export function registerConnectRoutes(
     return back();
   });
 }
+
+/** 004, contracts/http-routes.md: lo que ve la persona cuando la llave o el modelo de OpenRouter no sirven. */
+const OPENROUTER_MESSAGES: Readonly<Record<Exclude<ModelCheck, "ok"> | "key" | "format", string>> = {
+  key: "OpenRouter rechazó tu llave. Revisa que la copiaste completa.",
+  format: "Escribe el modelo como aparece en OpenRouter, por ejemplo autor/modelo.",
+  free: "Los modelos gratuitos de OpenRouter no se aceptan: pueden guardar lo que envías. Elige uno de pago.",
+  not_found: "Ese modelo no existe en OpenRouter; revisa cómo lo escribiste.",
+  no_file_input:
+    "Ese modelo no lee PDF por sí mismo, y el portal no manda tu CV por lectores intermedios. Elige otro.",
+  no_private_endpoint:
+    "Ese modelo no tiene servidores que cumplan la privacidad del portal (no guardar ni entrenar con tus datos) y la respuesta estricta. Elige otro.",
+  privacy_unverifiable:
+    "No pudimos confirmar con OpenRouter qué servidores no guardan tus datos, y sin eso el portal no envía nada. Revisa la privacidad de tu cuenta de OpenRouter o intenta más tarde.",
+  unavailable: "OpenRouter no respondió. Intenta en unos minutos; no se guardó nada.",
+};

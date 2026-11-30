@@ -33,7 +33,14 @@ describe("repositorio de conexiones", () => {
     );
     assert.equal(repo.secretFor(userId, "apify"), "apify_api_SEGUNDO2222");
     const [info] = repo.list(userId);
-    assert.deepEqual(Object.keys(info ?? {}).sort(), ["connectedAt", "hint", "preferred", "status", "tool"]);
+    assert.deepEqual(Object.keys(info ?? {}).sort(), [
+      "connectedAt",
+      "hint",
+      "model",
+      "preferred",
+      "status",
+      "tool",
+    ]);
     assert.equal(info?.hint, "2222");
   });
 
@@ -81,5 +88,50 @@ describe("repositorio de conexiones", () => {
         )
         .run(userId),
     );
+  });
+
+  describe("004: OpenRouter con su modelo", () => {
+    it("guarda la llave cifrada y el modelo, que se ve en la lista y viaja en la credencial", () => {
+      repo.saveAiKey(userId, "openrouter", "sk-or-v1-secreta-9999", "acme/lector-1");
+      const [info] = repo.list(userId);
+      assert.deepEqual([info?.tool, info?.hint, info?.model], ["ai_openrouter", "9999", "acme/lector-1"]);
+      assert.deepEqual(repo.preferredAi(userId), {
+        provider: "openrouter",
+        credential: { apiKey: "sk-or-v1-secreta-9999", model: "acme/lector-1" },
+      });
+    });
+
+    it("sin modelo no se puede conectar OpenRouter", () => {
+      assert.throws(() => repo.saveAiKey(userId, "openrouter", "sk-or-v1-1111"), /modelo/);
+      assert.deepEqual(repo.list(userId), []);
+    });
+
+    it("los otros proveedores no llevan modelo en la credencial", () => {
+      repo.saveAiKey(userId, "gemini", "AIza-2222");
+      assert.deepEqual(repo.preferredAi(userId), { provider: "gemini", credential: { apiKey: "AIza-2222" } });
+      assert.equal(repo.list(userId)[0]?.model, null);
+    });
+
+    it("setModel cambia solo el modelo, sin tocar la llave; sin conexión devuelve false", () => {
+      assert.equal(repo.setModel(userId, "acme/otro"), false);
+      repo.saveAiKey(userId, "openrouter", "sk-or-v1-secreta-9999", "acme/lector-1");
+      assert.equal(repo.setModel(userId, "acme/otro"), true);
+      assert.deepEqual(repo.preferredAi(userId)?.credential, {
+        apiKey: "sk-or-v1-secreta-9999",
+        model: "acme/otro",
+      });
+      repo.markExpired(userId, "ai_openrouter");
+      assert.equal(
+        repo.setModel(userId, "acme/tercero"),
+        false,
+        "una conexión vencida se reconecta con la llave",
+      );
+    });
+
+    it("desconectar borra la llave y el modelo", () => {
+      repo.saveAiKey(userId, "openrouter", "sk-or-v1-secreta-9999", "acme/lector-1");
+      repo.remove(userId, "ai_openrouter");
+      assert.equal(Number(db.prepare("SELECT COUNT(*) AS n FROM connections").get()?.n), 0);
+    });
   });
 });

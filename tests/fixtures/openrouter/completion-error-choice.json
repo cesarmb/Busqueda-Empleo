@@ -1,0 +1,1 @@
+{"id":"gen-3","object":"chat.completion","choices":[{"index":0,"finish_reason":"error","message":{"role":"assistant","content":""},"error":{"code":429,"message":"Rate limited","metadata":{"error_type":"rate_limit_exceeded"}}}]}

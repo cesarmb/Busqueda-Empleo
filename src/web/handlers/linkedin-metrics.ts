@@ -1,7 +1,7 @@
 // Fase 5, Métricas (003, historia 3, FR-017 a FR-020). Primero la lectura sin costo de Publora; el respaldo con Apify
 // cuesta (💲) y solo corre con confirm=yes. Medir un post publicado lo pasa a Medido.
 import type { Clock } from "../../domain/ports.js";
-import type { AiProvider } from "../../domain/ranking-provider.js";
+import { type AiProvider, providerList } from "../../domain/ranking-provider.js";
 import { classifyHeadline, groupFor } from "../../domain/studio/classify.js";
 import { studioErrorMessage } from "../../domain/studio/messages.js";
 import { metricsNote, type PostReadings, summarizeMetrics } from "../../domain/studio/metrics.js";
@@ -266,7 +266,7 @@ export function registerMetricsRoutes(router: Router, deps: MetricsDeps, render:
     const preferred = deps.connections.preferredAi(userId);
     const writer = preferred === undefined ? undefined : deps.writers.get(preferred.provider);
     if (preferred === undefined || writer === undefined)
-      return fail(ctx, 409, "Conecta tu llave de Claude, ChatGPT o Gemini en Conectar para usar la IA.");
+      return fail(ctx, 409, `Conecta tu llave de ${providerList()} en Conectar para usar la IA.`);
     if (!hasStudioConsent(deps.consents, userId, preferred.provider))
       return fail(
         ctx,
@@ -276,7 +276,7 @@ export function registerMetricsRoutes(router: Router, deps: MetricsDeps, render:
     const outcome = await callWithRetries(
       (signal) =>
         writer.classifyPeople(
-          preferred.apiKey,
+          preferred.credential,
           { people: unknown.map((e) => ({ id: e.id, headline: e.headline, company: e.company })) },
           signal,
         ),

@@ -21,6 +21,11 @@ const TOOLS: readonly { tool: ConnectionTool; name: string; purpose: string }[] 
   { tool: "ai_anthropic", name: AI_PROVIDER_NAMES.anthropic, purpose: "Ranking de vacantes contra tu CV." },
   { tool: "ai_openai", name: AI_PROVIDER_NAMES.openai, purpose: "Ranking de vacantes contra tu CV." },
   { tool: "ai_gemini", name: AI_PROVIDER_NAMES.gemini, purpose: "Ranking de vacantes contra tu CV." },
+  {
+    tool: "ai_openrouter",
+    name: AI_PROVIDER_NAMES.openrouter,
+    purpose: "Ranking y estudio con el modelo que tú elijas, solo en servidores que no guardan tus datos.",
+  },
 ];
 
 function statusText(info: ConnectionInfo | undefined): string {
@@ -44,7 +49,7 @@ function connectControl(
       ? html``
       : html`<a class="button" href="/connect/google/start">${label}</a>`;
   }
-  if (info?.status === "connected") return html``;
+  if (info?.status === "connected") return tool === "ai_openrouter" ? modelForm(session, info) : html``;
   const action =
     tool === "apify"
       ? "/connect/apify"
@@ -56,7 +61,25 @@ function connectControl(
     ${csrf(session)}
     <label>${tool === "apify" ? "Token de API" : tool === "publora" ? "Llave de API de Publora" : "Llave de API"}
       <input type="password" name="${field}" autocomplete="off" required></label>
+    ${
+      tool === "ai_openrouter"
+        ? html`<label>Modelo (autor/modelo)
+      <input type="text" name="model" autocomplete="off" spellcheck="false" maxlength="100" required
+        value="${info?.model ?? ""}"></label>`
+        : ""
+    }
     <button type="submit">${label}</button>
+  </form>`;
+}
+
+/** 004 FR-004: el modelo de OpenRouter y cómo cambiarlo sin volver a pegar la llave. */
+function modelForm(session: SessionContext, info: ConnectionInfo): SafeHtml {
+  const model = info.model ?? "";
+  return html`<form method="post" action="/connect/ai/openrouter/model" class="inline">
+    ${csrf(session)}
+    <label>Cambiar modelo
+      <input type="text" name="model" value="${model}" autocomplete="off" spellcheck="false" maxlength="100" required></label>
+    <button type="submit" class="secondary">Guardar modelo</button>
   </form>`;
 }
 
@@ -74,7 +97,8 @@ function toolCard(
 ): SafeHtml {
   return html`<li class="tool">
     <div><strong>${entry.name}</strong> <span class="tag ${info?.status === "expired" ? "warn" : ""}">${statusText(info)}</span>
-      <p>${entry.purpose}</p></div>
+      <p>${entry.purpose}</p>
+      ${info?.model ? html`<p>Modelo: <code>${info.model}</code></p>` : ""}</div>
     ${connectControl(session, entry.tool, info)}
     ${guideLink(entry)}
     ${

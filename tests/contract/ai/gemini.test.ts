@@ -26,7 +26,7 @@ const REQUEST: RankingRequest = {
 
 function rank(http: FakeHttpClient) {
   return createGeminiProvider({ http, model: "modelo-config" }).rank(
-    "AIza-usuario",
+    { apiKey: "AIza-usuario" },
     REQUEST,
     new AbortController().signal,
   );
@@ -104,7 +104,7 @@ describe("proveedor Gemini (Google)", () => {
       model: "modelo-config",
       report: (d) => reports.push({ ...d }),
     });
-    const outcome = await provider.rank("AIzaSecreta123", REQUEST, new AbortController().signal);
+    const outcome = await provider.rank({ apiKey: "AIzaSecreta123" }, REQUEST, new AbortController().signal);
     assert.deepEqual(outcome, { ok: false, error: "model_unavailable" });
     assert.deepEqual(reports, [
       { provider: "gemini", status: 404, type: "NOT_FOUND", message: "models/modelo-config is not found" },
@@ -117,7 +117,7 @@ describe("proveedor Gemini (Google)", () => {
       http: offline,
       model: "m",
       report: (d) => offlineReports.push({ ...d }),
-    }).rank("AIzaSecreta123", REQUEST, new AbortController().signal);
+    }).rank({ apiKey: "AIzaSecreta123" }, REQUEST, new AbortController().signal);
     assert.match(String(offlineReports[0]?.message), /tiempo agotado/);
     assert.doesNotMatch(JSON.stringify([...reports, ...offlineReports]), /AIzaSecreta123/);
   });

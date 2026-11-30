@@ -135,7 +135,7 @@ export function createClaudeProvider(
       }
     },
 
-    async rank(apiKey, request, signal) {
+    async rank({ apiKey }, request, signal) {
       const outcome = await ask(
         apiKey,
         [
@@ -165,7 +165,7 @@ export function createClaudeProvider(
       return { ok: true, rankings: validation.rankings };
     },
 
-    async draftPost(apiKey, request, signal) {
+    async draftPost({ apiKey }, request, signal) {
       const outcome = await ask(
         apiKey,
         [{ type: "text", text: buildDraftInstructions(request) }],
@@ -175,7 +175,7 @@ export function createClaudeProvider(
       return draftOutcome("anthropic", outcome, report);
     },
 
-    async nextQuestion(apiKey, request, signal) {
+    async nextQuestion({ apiKey }, request, signal) {
       const outcome = await ask(
         apiKey,
         [{ type: "text", text: buildInterviewInstructions(request) }],
@@ -185,7 +185,7 @@ export function createClaudeProvider(
       return interviewOutcome("anthropic", outcome, request.recentQuestions, report);
     },
 
-    async draftComments(apiKey, request, signal) {
+    async draftComments({ apiKey }, request, signal) {
       const outcome = await ask(
         apiKey,
         [{ type: "text", text: buildCommentsInstructions(request) }],
@@ -195,7 +195,7 @@ export function createClaudeProvider(
       return commentsOutcome("anthropic", outcome, report);
     },
 
-    async draftReply(apiKey, request, signal) {
+    async draftReply({ apiKey }, request, signal) {
       const outcome = await ask(
         apiKey,
         [{ type: "text", text: buildReplyInstructions(request) }],
@@ -205,7 +205,7 @@ export function createClaudeProvider(
       return replyOutcome("anthropic", outcome, report);
     },
 
-    async classifyPeople(apiKey, request, signal) {
+    async classifyPeople({ apiKey }, request, signal) {
       const outcome = await ask(
         apiKey,
         [{ type: "text", text: buildClassifyInstructions(request) }],

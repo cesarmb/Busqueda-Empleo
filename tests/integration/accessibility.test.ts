@@ -179,6 +179,30 @@ describe("accesibilidad básica de las pantallas", () => {
       }
     }
   });
+
+  it("004: Conectar con OpenRouter sin conectar y conectado, y su guía, pasan la revisión (FR-017)", async () => {
+    const OR = "https://openrouter.ai/api/v1";
+    const http = new FakeHttpClient()
+      .on(`${OR}/key`, response(200, fixtureText("openrouter/key.json")))
+      .on(`${OR}/models/acme/lector-1/endpoints`, response(200, fixtureText("openrouter/endpoints-ok.json")))
+      .on(`${OR}/endpoints/zdr`, response(200, fixtureText("openrouter/zdr.json")));
+    const w = fullApp({ http });
+    const admin = await w.login(ADMIN_EMAIL);
+    const before = String((await admin.get("/connect")).body);
+    assert.equal(
+      (await admin.post("/connect/ai/openrouter", { key: "sk-or-v1-prueba", model: "acme/lector-1" })).status,
+      303,
+    );
+    const pages: [string, string][] = [
+      ["Conectar sin OpenRouter", before],
+      ["Conectar con OpenRouter", String((await admin.get("/connect")).body)],
+      ["guía de OpenRouter", String((await admin.get("/connect/guide/openrouter")).body)],
+    ];
+    assert.deepEqual(
+      pages.flatMap(([name, body]) => problems(name, body)),
+      [],
+    );
+  });
 });
 
 function luminance(hex: string): number {

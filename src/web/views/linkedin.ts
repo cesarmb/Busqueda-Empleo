@@ -1,6 +1,6 @@
 // Pantalla del estudio de LinkedIn (002, FR-002 a FR-004): las 5 fases como pasos, la fase activa y el tablero de
 // la semana. Comunidad y Métricas llegan en otra entrega.
-import { AI_PROVIDER_NAMES, type AiProvider } from "../../domain/ranking-provider.js";
+import { AI_PROVIDER_NAMES, type AiProvider, providerList } from "../../domain/ranking-provider.js";
 import { BOARD_COLUMNS, isOverdue } from "../../domain/studio/board.js";
 import { scheduleLabel } from "../../domain/studio/schedule.js";
 import type { Draft, Schedule, WeekPlan } from "../../domain/studio/types.js";
@@ -86,7 +86,7 @@ function phaseSteps(input: StudioPageInput): SafeHtml {
 /** Aviso para aceptar el consentimiento del estudio antes de cualquier llamada a la IA (FR-015a). */
 export function studioConsent(input: StudioPageInput): SafeHtml {
   if (input.provider === null) {
-    return html`<p class="note">Para que la IA te ayude, conecta tu llave de Claude, ChatGPT o Gemini en
+    return html`<p class="note">Para que la IA te ayude, conecta tu llave de ${providerList()} en
       <a href="/connect">Conectar</a>. Mientras, puedes escribir a mano.</p>`;
   }
   const name = AI_PROVIDER_NAMES[input.provider];

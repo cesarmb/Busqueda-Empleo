@@ -48,7 +48,11 @@ const message = (text: string, stop = "end_turn") =>
 describe("Claude en el estudio", () => {
   it("manda solo texto, pide el esquema del borrador y devuelve ganchos y cuerpo", async () => {
     const { p, calls } = provider(() => message(VALID_DRAFT));
-    const outcome = await p.draftPost("sk-ant-usuario", DRAFT_REQUEST, new AbortController().signal);
+    const outcome = await p.draftPost(
+      { apiKey: "sk-ant-usuario" },
+      DRAFT_REQUEST,
+      new AbortController().signal,
+    );
     assert.equal(outcome.ok, true);
     const params = calls[0] ?? {};
     assert.deepEqual(params.output_config, {
@@ -66,22 +70,29 @@ describe("Claude en el estudio", () => {
 
   it("corte, salida inválida y errores del SDK se mapean como en el ranking", async () => {
     const cut = provider(() => message('{"hooks": [', "max_tokens"));
-    assert.deepEqual(await cut.p.draftPost("k", DRAFT_REQUEST, new AbortController().signal), {
+    assert.deepEqual(await cut.p.draftPost({ apiKey: "k" }, DRAFT_REQUEST, new AbortController().signal), {
       ok: false,
       error: "invalid_output",
     });
     const failing = provider(() => {
       throw new Anthropic.AuthenticationError(401, {}, "bad key", new Headers());
     });
-    assert.deepEqual(await failing.p.draftPost("k", DRAFT_REQUEST, new AbortController().signal), {
-      ok: false,
-      error: "invalid_key",
-    });
+    assert.deepEqual(
+      await failing.p.draftPost({ apiKey: "k" }, DRAFT_REQUEST, new AbortController().signal),
+      {
+        ok: false,
+        error: "invalid_key",
+      },
+    );
   });
 
   it("la siguiente pregunta pide su esquema y devuelve tema y pregunta", async () => {
     const { p, calls } = provider(() => message(VALID_QUESTION));
-    const outcome = await p.nextQuestion("sk-ant-usuario", INTERVIEW_REQUEST, new AbortController().signal);
+    const outcome = await p.nextQuestion(
+      { apiKey: "sk-ant-usuario" },
+      INTERVIEW_REQUEST,
+      new AbortController().signal,
+    );
     assert.equal(outcome.ok ? outcome.value.topic : "", "turning_point");
     assert.deepEqual((calls[0]?.output_config as { format: unknown } | undefined)?.format, {
       type: "json_schema",
@@ -93,12 +104,13 @@ describe("Claude en el estudio", () => {
     let next = VALID_COMMENTS;
     const { p, calls } = provider(() => message(next));
     assert.equal(
-      (await p.draftComments("sk-ant-usuario", COMMENTS_REQUEST, new AbortController().signal)).ok,
+      (await p.draftComments({ apiKey: "sk-ant-usuario" }, COMMENTS_REQUEST, new AbortController().signal))
+        .ok,
       true,
     );
     next = VALID_REPLY;
     assert.equal(
-      (await p.draftReply("sk-ant-usuario", REPLY_REQUEST, new AbortController().signal)).ok,
+      (await p.draftReply({ apiKey: "sk-ant-usuario" }, REPLY_REQUEST, new AbortController().signal)).ok,
       true,
     );
     const formats = calls.map((c) => (c.output_config as { format: unknown } | undefined)?.format);
@@ -110,7 +122,11 @@ describe("Claude en el estudio", () => {
 
   it("clasificar personas pide su esquema", async () => {
     const { p, calls } = provider(() => message(VALID_CLASSIFY));
-    const out = await p.classifyPeople("sk-ant-usuario", CLASSIFY_REQUEST, new AbortController().signal);
+    const out = await p.classifyPeople(
+      { apiKey: "sk-ant-usuario" },
+      CLASSIFY_REQUEST,
+      new AbortController().signal,
+    );
     assert.equal(out.ok ? out.value.people.length : 0, 2);
     assert.deepEqual((calls[0]?.output_config as { format: unknown } | undefined)?.format, {
       type: "json_schema",

@@ -107,7 +107,7 @@ export function createGeminiProvider(deps: {
       }
     },
 
-    async rank(apiKey, request, signal) {
+    async rank({ apiKey }, request, signal) {
       const outcome = await generate(
         apiKey,
         [
@@ -120,7 +120,7 @@ export function createGeminiProvider(deps: {
       return outcome.ok ? toOutcome(outcome.text, request.vacancies) : outcome;
     },
 
-    async draftPost(apiKey, request, signal) {
+    async draftPost({ apiKey }, request, signal) {
       const outcome = await generate(
         apiKey,
         [{ text: buildDraftInstructions(request) }],
@@ -130,7 +130,7 @@ export function createGeminiProvider(deps: {
       return draftOutcome("gemini", outcome, deps.report);
     },
 
-    async nextQuestion(apiKey, request, signal) {
+    async nextQuestion({ apiKey }, request, signal) {
       const outcome = await generate(
         apiKey,
         [{ text: buildInterviewInstructions(request) }],
@@ -140,7 +140,7 @@ export function createGeminiProvider(deps: {
       return interviewOutcome("gemini", outcome, request.recentQuestions, deps.report);
     },
 
-    async draftComments(apiKey, request, signal) {
+    async draftComments({ apiKey }, request, signal) {
       const outcome = await generate(
         apiKey,
         [{ text: buildCommentsInstructions(request) }],
@@ -150,7 +150,7 @@ export function createGeminiProvider(deps: {
       return commentsOutcome("gemini", outcome, deps.report);
     },
 
-    async draftReply(apiKey, request, signal) {
+    async draftReply({ apiKey }, request, signal) {
       const outcome = await generate(
         apiKey,
         [{ text: buildReplyInstructions(request) }],
@@ -160,7 +160,7 @@ export function createGeminiProvider(deps: {
       return replyOutcome("gemini", outcome, deps.report);
     },
 
-    async classifyPeople(apiKey, request, signal) {
+    async classifyPeople({ apiKey }, request, signal) {
       const outcome = await generate(
         apiKey,
         [{ text: buildClassifyInstructions(request) }],

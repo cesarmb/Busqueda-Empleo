@@ -33,4 +33,12 @@ ${COMMON} Retención: en los planes de pago, Google no usa tus datos para mejora
 un tiempo para revisar abusos. Atención: en el plan gratuito de Gemini, Google puede usar lo que envías para mejorar
 sus productos.`,
   },
+  openrouter: {
+    version: "2026-11-30.1",
+    text: `Autorizo enviar mi voz, mis historias y mis borradores a OpenRouter para el estudio de LinkedIn.
+${COMMON} Cómo viaja: OpenRouter recibe cada petición y la reenvía al proveedor del modelo que elegiste en Conectar.
+Retención: el portal exige en cada petición servidores que no guardan tus datos, ni siquiera unos días para revisar
+abusos, y que no entrenan con ellos; si OpenRouter no encuentra uno así o el portal no puede confirmarlo, no se
+envía nada. OpenRouter puede guardar datos de uso (cuántos tokens y cuánto costó), sin el contenido.`,
+  },
 };

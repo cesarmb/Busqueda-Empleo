@@ -110,7 +110,7 @@ export async function rankSearch(
     callWithRetries(
       (callSignal) =>
         provider.rank(
-          key.apiKey,
+          key.credential,
           {
             cvPdf: cv.data,
             instructions: buildRankingInstructions(batch, job.filters.salaryFloor),

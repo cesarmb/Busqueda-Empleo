@@ -4,18 +4,19 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
+import { createOpenRouterProvider } from "../../src/adapters/ai/openrouter.js";
 import { createCipher } from "../../src/adapters/crypto.js";
 import { nodeRandom } from "../../src/adapters/system.js";
 import type { RankingProvider } from "../../src/domain/ranking-provider.js";
 import type { StudioWriter } from "../../src/domain/studio/writer-port.js";
 import { createStudioInteractionsRepo } from "../../src/storage/repositories/studio-interactions.js";
 import { createStudioReceivedRepo } from "../../src/storage/repositories/studio-received.js";
-import { FakeHttpClient, response, SequentialIdGenerator } from "../helpers/fakes.js";
+import { FakeClock, FakeHttpClient, response, SequentialIdGenerator } from "../helpers/fakes.js";
 import { fixtureText } from "../helpers/fixture.js";
 import { ADMIN_EMAIL, fullApp, TEST_CONFIG } from "../helpers/full-app.js";
 
 const CONTRACT = "specs/003-linkedin-studio-publish/contracts/http-routes.md";
-const EXTERNAL = /^https:\/\/api\.(publora\.com|apify\.com)\//;
+const EXTERNAL = /^https:\/\/(api\.(publora\.com|apify\.com)|openrouter\.ai)\//;
 
 /** Las rutas POST marcadas 💲 o 📣 en el contrato de la 003. */
 function guardedRoutes(): string[] {
@@ -27,7 +28,8 @@ function guardedRoutes(): string[] {
   return out;
 }
 
-async function setup() {
+/** La IA del estudio: Gemini falso que cuenta llamadas, o el adaptador real de OpenRouter sobre el HTTP falso (004). */
+async function setup(ai: "gemini" | "openrouter" = "gemini") {
   let aiCalls = 0;
   const fail = async () => {
     aiCalls += 1;
@@ -48,10 +50,27 @@ async function setup() {
       "https://api.publora.com/api/v1/platform-connections",
       response(200, fixtureText("publora/platform-connections.json")),
     )
-    .on("https://api.apify.com/v2/users/me", response(200, JSON.stringify({ data: { id: "u1" } })));
-  const w = fullApp({ http, aiProviders: new Map([["gemini", gemini]]) });
+    .on("https://api.apify.com/v2/users/me", response(200, JSON.stringify({ data: { id: "u1" } })))
+    .on("https://openrouter.ai/api/v1/key", response(200, fixtureText("openrouter/key.json")))
+    .on(
+      "https://openrouter.ai/api/v1/models/acme/lector-1/endpoints",
+      response(200, fixtureText("openrouter/endpoints-ok.json")),
+    )
+    .on("https://openrouter.ai/api/v1/endpoints/zdr", response(200, fixtureText("openrouter/zdr.json")));
+  const openRouter = createOpenRouterProvider({ http, clock: new FakeClock(), siteUrl: "https://x" });
+  const w = fullApp({
+    http,
+    aiProviders: ai === "gemini" ? new Map([["gemini", gemini]]) : new Map([["openrouter", openRouter]]),
+  });
   const admin = await w.login(ADMIN_EMAIL);
-  await admin.post("/connect/ai/gemini", { key: "AIza-prueba-1234" });
+  if (ai === "gemini") await admin.post("/connect/ai/gemini", { key: "AIza-prueba-1234" });
+  else {
+    const res = await admin.post("/connect/ai/openrouter", {
+      key: "sk-or-v1-prueba",
+      model: "acme/lector-1",
+    });
+    assert.equal(res.status, 303, "OpenRouter quedó conectado");
+  }
   await admin.post("/linkedin/consent", {});
   await admin.post("/connect/apify", { token: "apify_api_prueba" });
   await admin.post("/connect/publora", { key: "sk_publora_prueba" });
@@ -144,18 +163,19 @@ describe("ninguna acción con costo o hacia afuera ocurre sin confirm=yes", () =
     assert.ok(routes.length >= 12, `solo ${routes.length} rutas marcadas`);
   });
 
-  it("cada ruta 💲 y 📣 responde 422 sin confirm=yes y no llama a la IA, a Apify ni a Publora", async () => {
-    const { admin, http, concrete, form, aiCalls } = await setup();
-    for (const path of guardedRoutes()) {
-      const res = await admin.post(concrete(path), form);
-      assert.equal(res.status, 422, `${path} → ${res.status}`);
-      const external = http.requests.filter((r) => EXTERNAL.test(r.url));
-      assert.deepEqual(
-        external.map((r) => r.url),
-        [],
-        `${path} llamó afuera`,
-      );
-      assert.equal(aiCalls(), 0, `${path} llamó a la IA`);
-    }
-  });
+  for (const ai of ["gemini", "openrouter"] as const)
+    it(`con ${ai}: cada ruta 💲 y 📣 responde 422 sin confirm=yes y no llama a la IA, a Apify ni a Publora`, async () => {
+      const { admin, http, concrete, form, aiCalls } = await setup(ai);
+      for (const path of guardedRoutes()) {
+        const res = await admin.post(concrete(path), form);
+        assert.equal(res.status, 422, `${path} → ${res.status}`);
+        const external = http.requests.filter((r) => EXTERNAL.test(r.url));
+        assert.deepEqual(
+          external.map((r) => r.url),
+          [],
+          `${path} llamó afuera`,
+        );
+        assert.equal(aiCalls(), 0, `${path} llamó a la IA`);
+      }
+    });
 });

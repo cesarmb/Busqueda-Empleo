@@ -3,7 +3,7 @@
 
 import { mexicoToday } from "../../domain/dates.js";
 import type { Clock } from "../../domain/ports.js";
-import type { AiProvider } from "../../domain/ranking-provider.js";
+import { type AiProvider, providerList } from "../../domain/ranking-provider.js";
 import { syncPlanCards } from "../../domain/studio/board.js";
 import { formulaById } from "../../domain/studio/hook-formulas.js";
 import { exportPlanMd, importPlanMd } from "../../domain/studio/markdown/plan-md.js";
@@ -242,7 +242,7 @@ export function registerLinkedinRoutes(router: Router, deps: StudioDeps): void {
     const userId = ctx.session.user.id;
     const provider = providerOf(userId);
     if (provider === null) {
-      return htmlResponse(409, "<p>Conecta primero tu llave de Claude, ChatGPT o Gemini en Conectar.</p>");
+      return htmlResponse(409, `<p>Conecta primero tu llave de ${providerList()} en Conectar.</p>`);
     }
     const { version } = STUDIO_CONSENT_TEXTS[provider];
     deps.consents.grant(userId, provider, version, "studio");
@@ -511,7 +511,7 @@ export function registerLinkedinRoutes(router: Router, deps: StudioDeps): void {
       return render(
         ctx,
         409,
-        "Conecta tu llave de Claude, ChatGPT o Gemini en Conectar para usar la IA.",
+        `Conecta tu llave de ${providerList()} en Conectar para usar la IA.`,
         inCreate(created),
       );
     }
@@ -534,7 +534,7 @@ export function registerLinkedinRoutes(router: Router, deps: StudioDeps): void {
     const outcome = await callWithRetries(
       (signal) =>
         writer.draftPost(
-          preferred.apiKey,
+          preferred.credential,
           { idea: created.content.idea, formula, language: created.language, voice, stories },
           signal,
         ),
@@ -854,7 +854,7 @@ export function registerLinkedinRoutes(router: Router, deps: StudioDeps): void {
       return render(
         ctx,
         409,
-        "Conecta tu llave de Claude, ChatGPT o Gemini en Conectar para usar la IA.",
+        `Conecta tu llave de ${providerList()} en Conectar para usar la IA.`,
         undefined,
         pending,
       );
@@ -884,7 +884,7 @@ export function registerLinkedinRoutes(router: Router, deps: StudioDeps): void {
     const outcome = await callWithRetries(
       (signal) =>
         writer.nextQuestion(
-          preferred.apiKey,
+          preferred.credential,
           {
             language: parseLanguage(ctx.req.form.get("language")) ?? "es",
             voice: deps.voices.get(userId) ?? null,

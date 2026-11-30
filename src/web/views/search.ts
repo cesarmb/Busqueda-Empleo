@@ -1,6 +1,6 @@
 import { mexicoClock, mexicoDateTime } from "../../domain/dates.js";
 import type { SearchFilters } from "../../domain/filters.js";
-import { AI_PROVIDER_NAMES, type AiProvider } from "../../domain/ranking-provider.js";
+import { AI_PROVIDER_NAMES, type AiProvider, providerList } from "../../domain/ranking-provider.js";
 import type { SearchStatus } from "../../domain/search-job.js";
 import type { PortalId } from "../../domain/vacancy.js";
 import type { CvInfo } from "../../storage/repositories/cvs.js";
@@ -129,7 +129,7 @@ function rankingPanel(session: SessionContext, panel: RankingPanel): SafeHtml {
 
   let provider: SafeHtml;
   if (panel.provider === null) {
-    provider = html`<p>Para rankear, conecta tu llave de Claude, ChatGPT o Gemini en <a href="/connect">Conectar</a>.</p>`;
+    provider = html`<p>Para rankear, conecta tu llave de ${providerList()} en <a href="/connect">Conectar</a>.</p>`;
   } else if (!panel.consented) {
     const consent = CONSENT_TEXTS[panel.provider];
     provider = html`<form method="post" action="/cv/consent" class="consent">

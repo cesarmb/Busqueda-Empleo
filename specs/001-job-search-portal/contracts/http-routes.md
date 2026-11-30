@@ -36,11 +36,12 @@ Respuestas HTML para pantallas; JSON (`application/json`) solo donde se indica. 
 | POST | `/cv/consent/revoke` | search | Retira el consentimiento de un `provider` (FR-017f) |
 | GET | `/portals` | portals | Lista de portales activos con casilla, conexión requerida y estado "con fallas" |
 | POST | `/portals/selection` | portals | Guarda la selección (`portalIds[]`) (FR-023) |
-| GET | `/connect` | connect | Herramientas: Google Sheets, Apify, Claude, ChatGPT y Gemini, con estado, últimos 4 caracteres de la llave y botón |
+| GET | `/connect` | connect | Herramientas: Google Sheets, Apify, Claude, ChatGPT, Gemini y OpenRouter, con estado, últimos 4 caracteres de la llave y botón |
 | GET | `/connect/google/start` | connect | OAuth con alcance `drive.file` (R9) |
 | GET | `/connect/google/callback` | connect | Guarda el token cifrado; si se canceló, muestra el motivo |
 | POST | `/connect/apify` | connect | Recibe el token de Apify, lo valida con Apify y lo guarda cifrado |
-| POST | `/connect/ai/:provider` | connect | `provider` ∈ `anthropic`, `openai`, `gemini`; recibe la llave, la valida con el proveedor y la guarda cifrada; 422 si el proveedor no está permitido o la llave no es válida |
+| POST | `/connect/ai/openrouter/model` | connect | 004: cambia solo el modelo de OpenRouter tras revisarlo sin costo; 409 sin conexión (specs/004-openrouter-provider/contracts/http-routes.md) |
+| POST | `/connect/ai/:provider` | connect | `provider` ∈ `anthropic`, `openai`, `gemini`, `openrouter` (con `model`); recibe la llave, la valida con el proveedor y la guarda cifrada; 422 si el proveedor no está permitido o la llave no es válida |
 | POST | `/connect/ai/preferred` | connect | Elige el proveedor de IA para el ranking entre los conectados (FR-017e1) |
 | POST | `/connect/:tool/disconnect` | connect | Revoca (si se puede) y borra la conexión |
 

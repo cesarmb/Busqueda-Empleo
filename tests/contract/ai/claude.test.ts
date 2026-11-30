@@ -66,7 +66,7 @@ function headers() {
 describe("proveedor Claude", () => {
   it("usa claude-opus-5-5 con esfuerzo medio, salida con esquema, PDF en base64 y respaldo del servidor", async () => {
     const { provider, calls, keys } = fakeClient(() => message(VALID));
-    const outcome = await provider.rank("sk-ant-usuario", REQUEST, new AbortController().signal);
+    const outcome = await provider.rank({ apiKey: "sk-ant-usuario" }, REQUEST, new AbortController().signal);
     assert.equal(provider.id, "anthropic");
     assert.deepEqual(keys, ["sk-ant-usuario"], "usa la llave del usuario");
     assert.equal(outcome.ok, true);
@@ -95,17 +95,17 @@ describe("proveedor Claude", () => {
 
   it("stop_reason 'refusal' es 'refused' y una salida inválida es 'invalid_output'", async () => {
     const refused = fakeClient(() => ({ stop_reason: "refusal", content: [] }) as unknown as Message);
-    assert.deepEqual(await refused.provider.rank("k", REQUEST, new AbortController().signal), {
+    assert.deepEqual(await refused.provider.rank({ apiKey: "k" }, REQUEST, new AbortController().signal), {
       ok: false,
       error: "refused",
     });
     const cut = fakeClient(() => message('{"rankings": [', "max_tokens"));
-    assert.deepEqual(await cut.provider.rank("k", REQUEST, new AbortController().signal), {
+    assert.deepEqual(await cut.provider.rank({ apiKey: "k" }, REQUEST, new AbortController().signal), {
       ok: false,
       error: "invalid_output",
     });
     const wrong = fakeClient(() => message(JSON.stringify({ rankings: [] })));
-    assert.deepEqual(await wrong.provider.rank("k", REQUEST, new AbortController().signal), {
+    assert.deepEqual(await wrong.provider.rank({ apiKey: "k" }, REQUEST, new AbortController().signal), {
       ok: false,
       error: "invalid_output",
     });
@@ -144,7 +144,7 @@ describe("proveedor Claude", () => {
       const { provider } = fakeClient(() => {
         throw error();
       });
-      const outcome = await provider.rank("k", REQUEST, new AbortController().signal);
+      const outcome = await provider.rank({ apiKey: "k" }, REQUEST, new AbortController().signal);
       assert.deepEqual(outcome, { ok: false, error: expected }, expected);
     }
   });
@@ -169,7 +169,7 @@ describe("proveedor Claude", () => {
       }),
       (detail) => reports.push(detail),
     );
-    const outcome = await provider.rank("sk-ant-secreta", REQUEST, new AbortController().signal);
+    const outcome = await provider.rank({ apiKey: "sk-ant-secreta" }, REQUEST, new AbortController().signal);
     assert.deepEqual(outcome, { ok: false, error: "unavailable" });
     assert.equal(reports.length, 1);
     const [detail] = reports as Record<string, unknown>[];
@@ -190,8 +190,16 @@ describe("proveedor Claude", () => {
         }),
         (detail) => reports.push({ ...detail }),
       );
-    await make(message('{"rankings": [', "max_tokens")).rank("k", REQUEST, new AbortController().signal);
-    await make(message(JSON.stringify({ rankings: [] }))).rank("k", REQUEST, new AbortController().signal);
+    await make(message('{"rankings": [', "max_tokens")).rank(
+      { apiKey: "k" },
+      REQUEST,
+      new AbortController().signal,
+    );
+    await make(message(JSON.stringify({ rankings: [] }))).rank(
+      { apiKey: "k" },
+      REQUEST,
+      new AbortController().signal,
+    );
     assert.match(String(reports[0]?.message), /max_tokens/);
     assert.match(String(reports[1]?.message), /Faltan vacantes/);
   });

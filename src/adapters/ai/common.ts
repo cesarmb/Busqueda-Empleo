@@ -72,12 +72,17 @@ export function base64(bytes: Uint8Array): string {
   return Buffer.from(bytes).toString("base64");
 }
 
-/** Detalle de una respuesta HTTP de error de ChatGPT o Gemini para el registro: estado, tipo y mensaje. */
+/**
+ * Detalle de una respuesta HTTP de error de ChatGPT, Gemini u OpenRouter para el registro: estado, tipo y mensaje.
+ * OpenRouter trae el tipo en `metadata.error_type` y el código como número (004, FR-019).
+ */
 export function httpErrorDetail(provider: AiProvider, res: HttpResponse): ProviderErrorDetail {
   const error = asRecord(parseJson(res.body).error);
-  const type = [error.status, error.type, error.code].find((v) => typeof v === "string") as
-    | string
-    | undefined;
+  const metaType = asRecord(error.metadata).error_type;
+  const numericCode = typeof error.code === "number" ? String(error.code) : undefined;
+  const type = [metaType, error.status, error.type, error.code, numericCode].find(
+    (v) => typeof v === "string",
+  ) as string | undefined;
   const message = typeof error.message === "string" ? error.message : res.body.slice(0, 300);
   return { provider, status: res.status, ...(type === undefined ? {} : { type }), message };
 }

@@ -7,17 +7,19 @@ import { MIGRATION_003 } from "./migrations/003_occ_via_apify.js";
 import { MIGRATION_004 } from "./migrations/004_ranking_started_at.js";
 import { MIGRATION_005 } from "./migrations/005_linkedin_studio.js";
 import { MIGRATION_006 } from "./migrations/006_linkedin_publish.js";
+import { MIGRATION_007 } from "./migrations/007_openrouter.js";
 
 export type Database = DatabaseSync;
 
 /** Migraciones numeradas, en orden. Nunca se edita una ya publicada: se agrega otra. */
-const MIGRATIONS: readonly (readonly [number, string])[] = [
+const MIGRATIONS: readonly (readonly [number, string, MigrationOptions?])[] = [
   [1, MIGRATION_001],
   [2, MIGRATION_002],
   [3, MIGRATION_003],
   [4, MIGRATION_004],
   [5, MIGRATION_005],
   [6, MIGRATION_006],
+  [7, MIGRATION_007, { foreignKeysOff: true }],
 ];
 
 export function openDatabase(path: string): Database {
@@ -43,11 +45,36 @@ export function migrate(db: Database, options: { readonly until?: number } = {})
       .all()
       .map((r) => Number(r.version)),
   );
-  for (const [version, sql] of MIGRATIONS) {
+  for (const [version, sql, migrationOptions] of MIGRATIONS) {
     if (applied.has(version) || version > (options.until ?? Number.POSITIVE_INFINITY)) continue;
+    applyMigration(db, version, sql, migrationOptions);
+  }
+}
+
+export interface MigrationOptions {
+  /**
+   * 004: para reconstruir una tabla que tiene hijas con `ON DELETE CASCADE`. Con las claves foráneas encendidas, el
+   * `DROP TABLE` borraría en cascada las hijas. El PRAGMA se apaga antes del `BEGIN`, porque dentro de una
+   * transacción no hace nada; antes del `COMMIT` se revisa que no quede ninguna referencia rota.
+   */
+  readonly foreignKeysOff?: boolean;
+}
+
+/** Aplica una migración en su transacción y la registra. Exportada para probar `foreignKeysOff`. */
+export function applyMigration(
+  db: Database,
+  version: number,
+  sql: string,
+  options: MigrationOptions = {},
+): void {
+  const fkOff = options.foreignKeysOff === true;
+  if (fkOff) db.exec("PRAGMA foreign_keys = OFF;");
+  try {
     db.exec("BEGIN");
     try {
       db.exec(sql);
+      if (fkOff && db.prepare("PRAGMA foreign_key_check").all().length > 0)
+        throw new Error(`La migración ${version} dejó referencias de clave foránea rotas.`);
       db.prepare("INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)").run(
         version,
         new Date().toISOString(),
@@ -57,6 +84,8 @@ export function migrate(db: Database, options: { readonly until?: number } = {})
       db.exec("ROLLBACK");
       throw err;
     }
+  } finally {
+    if (fkOff) db.exec("PRAGMA foreign_keys = ON;");
   }
 }
 

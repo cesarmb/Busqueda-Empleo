@@ -3,6 +3,7 @@
 import { createClaudeProvider } from "./adapters/ai/claude.js";
 import { createGeminiProvider } from "./adapters/ai/gemini.js";
 import { createOpenAiProvider } from "./adapters/ai/openai.js";
+import { createOpenRouterProvider } from "./adapters/ai/openrouter.js";
 import { createApifyClient } from "./adapters/apify.js";
 import { createApifyLinkedInReader } from "./adapters/apify-linkedin.js";
 import { createCipher } from "./adapters/crypto.js";
@@ -84,7 +85,7 @@ export interface AppDeps {
   readonly portalHttp: HttpClient;
   /** Inicio de sesión con Google; por omisión, el OIDC real. */
   readonly google?: GoogleLogin;
-  /** Proveedores de IA para el ranking; por omisión, Claude, ChatGPT y Gemini. */
+  /** Proveedores de IA para el ranking y el estudio; por omisión, Claude, ChatGPT, Gemini y OpenRouter. */
   readonly aiProviders?: ReadonlyMap<AiProvider, RankingProvider>;
   /** Adaptadores de portales; por omisión, los seis del catálogo. */
   readonly portalAdapters?: readonly PortalAdapter[];
@@ -168,6 +169,14 @@ export function createApp(deps: AppDeps): App {
   // El detalle técnico de cada error de un proveedor de IA queda en el registro, nunca la llave.
   const reportProviderError = (detail: ProviderErrorDetail) =>
     logger.warn("ranking.provider_error", { ...detail });
+  // 004: OpenRouter, con el modelo que elige cada persona. La misma instancia valida en Conectar y rankea, y comparte
+  // en memoria las listas de servidores privados.
+  const openRouter = createOpenRouterProvider({
+    http,
+    clock,
+    siteUrl: config.publicBaseUrl.toString(),
+    report: reportProviderError,
+  });
   const rankDeps: RankDeps = {
     clock,
     searches,
@@ -187,6 +196,7 @@ export function createApp(deps: AppDeps): App {
           "gemini",
           createGeminiProvider({ http, model: config.geminiRankingModel, report: reportProviderError }),
         ],
+        ["openrouter", openRouter],
       ]),
   };
   registerCvRoutes(router, { cvs, consents, audit });
@@ -217,6 +227,8 @@ export function createApp(deps: AppDeps): App {
     sheetsAuth,
     apify: createApifyClient(http, clock),
     aiProviders: rankDeps.providers,
+    // 004: validar la llave y el modelo de OpenRouter no cuesta.
+    modelCatalog: openRouter,
   });
 
   // Búsquedas en segundo plano (FR-016a): la cola vive en el proceso y se recupera al reiniciar.
