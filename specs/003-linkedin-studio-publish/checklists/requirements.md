@@ -33,6 +33,7 @@
 
 - Los requisitos hablan del "servicio de publicación" y del "servicio de lectura"; los nombres Publora y Apify solo
   aparecen en Supuestos, porque la persona los eligió y el plan los necesita.
-- Decisiones tomadas por omisión, buenas candidatas para `/speckit-clarify`: retención de datos de terceros (30 días),
-  meta semanal de interacciones (15), margen mínimo para programar (10 minutos), solo perfil personal (sin páginas de
-  empresa), sin reacciones a posts ajenos, y ampliar el consentimiento del estudio con una nueva versión del texto.
+- Aclaraciones del 2026-11-29 (5 de 5): consentimiento en nueva versión del del estudio (FR-026a), datos de terceros
+  30 días (FR-028), permiso aparte "Publicar en LinkedIn" (FR-001a), Comunidad en modo copiar y pegar sin ese permiso
+  (FR-013a) y meta semanal de 15 editable (FR-016). Siguen por omisión, de bajo impacto: margen mínimo de 10 minutos
+  para programar, solo perfil personal y sin reacciones a posts ajenos.

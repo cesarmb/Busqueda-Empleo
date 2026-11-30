@@ -13,6 +13,23 @@ por uno; (3) la fase 5 Métricas: reacciones, comentarios, compartidos e impresi
 contra la fórmula y el pilar; (4) quién interactuó: traer con Apify quién reaccionó o comentó y clasificarlo. Todo gasto
 y toda acción visible para terceros requiere aprobación explícita y una prueba de que sin ella no ocurre."
 
+## Clarifications
+
+### Session 2026-11-29
+
+- Q: ¿Cómo se pide el consentimiento para que la IA redacte comentarios y respuestas y clasifique a quienes
+  interactuaron? → A: Nueva versión del consentimiento del estudio de la 002 que incluye esos usos; quien ya lo aceptó
+  lo vuelve a aceptar una vez. Un solo consentimiento para todo el estudio.
+- Q: ¿Cuánto tiempo se guardan los datos de otras personas que trae el estudio? → A: 30 días desde que se traen;
+  lo que la persona agrega a sus cuentas del plan pasa a ser dato del plan y sigue su retención.
+- Q: ¿Quién puede publicar, comentar y responder en LinkedIn desde el portal? → A: Un permiso aparte, "Publicar en
+  LinkedIn", en Administrar usuarios; sin él, la persona sigue en modo copiar y pegar.
+- Q: Sin el permiso de publicar (o sin el servicio conectado), ¿sirve la fase Comunidad? → A: Sí, en modo copiar y
+  pegar: la IA redacta y el humanizador califica igual; al aprobar se copia el texto y se abre el post en LinkedIn, y
+  la persona lo marca como hecho para que cuente en el indicador.
+- Q: ¿Cuál es la meta semanal de interacciones? → A: 15 por omisión (comentarios en posts ajenos más respuestas a
+  comentarios propios), editable por cada persona entre 1 y 100.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Programar un post aprobado (Priority: P1)
@@ -165,6 +182,11 @@ clasificación, corregir una persona, clasificar las dudosas con la IA y mover a
 
 - **FR-001**: La persona MUST poder conectar en Conectar su llave del servicio de publicación, guardada cifrada como
   las demás llaves, comprobada al guardarla y retirable cuando quiera.
+- **FR-001a**: Conectar el servicio de publicación, programar posts y publicar comentarios y respuestas MUST requerir el
+  permiso "Publicar en LinkedIn", que se asigna en Administrar usuarios aparte de la sección LinkedIn. Al publicar esta
+  entrega lo reciben los administradores existentes; a los demás se les asigna a mano. Sin el permiso, esas opciones no
+  se muestran, sus rutas responden 403 y la persona sigue copiando y pegando (FR-013a). Métricas y quién interactuó solo leen y
+  quedan disponibles con la sección LinkedIn.
 - **FR-002**: Tras conectar, la persona MUST elegir cuál de sus cuentas de LinkedIn conectadas en ese servicio usa el
   estudio; el sitio muestra a qué cuenta publicará en cada confirmación.
 
@@ -195,12 +217,17 @@ clasificación, corregir una persona, clasificar las dudosas con la IA y mover a
   uno; esto usa el servicio de lectura y muestra su costo antes de confirmar.
 - **FR-013**: Un comentario MUST publicarse solo tras la aprobación explícita de ese comentario; aprobar con nota menor
   a 70 o con algún indicador menor a 55 requiere un motivo, como en Calidad.
+- **FR-013a**: Sin el permiso de publicar o sin el servicio de publicación conectado, Comunidad MUST funcionar en modo
+  copiar y pegar: redactar y calificar igual; al aprobar, copiar el texto y abrir el post en LinkedIn; la persona marca
+  la interacción como hecha y cuenta en el indicador (FR-016). Traer los comentarios de los posts propios usa entonces
+  el servicio de lectura, con su costo confirmado antes.
 - **FR-014**: La persona MUST poder traer los comentarios de sus posts publicados, ver cuáles ya respondió y pedir una
   respuesta propuesta por su IA para cada uno.
 - **FR-015**: Una respuesta MUST publicarse solo tras su aprobación explícita, en el hilo del comentario al que
   responde.
 - **FR-016**: La barra de fases MUST mostrar en Comunidad "N de M interacciones" de la semana, contando comentarios y
-  respuestas publicados; la meta M la define la persona (por omisión, 15).
+  respuestas publicados o marcados como hechos (FR-013a); la meta M es 15 por omisión y cada persona la cambia entre 1 y
+  100.
 
 **Métricas (historia 3)**
 
@@ -231,11 +258,15 @@ clasificación, corregir una persona, clasificar las dudosas con la IA y mover a
 - **FR-026**: Toda acción visible para terceros (programar un post, publicar un comentario o una respuesta) y toda
   acción con costo (llamadas a la IA y al servicio de lectura) MUST requerir una acción explícita de la persona para
   ese caso concreto, y MUST tener una prueba que demuestre que sin ella no ocurre.
+- **FR-026a**: El consentimiento del estudio MUST tener una nueva versión cuyo texto incluya redactar comentarios y
+  respuestas con el texto de posts y comentarios de otras personas, y clasificar a quienes interactuaron. Una persona que
+  aceptó la versión anterior MUST aceptar la nueva antes de usar la IA en el estudio (también para escribir posts); la
+  anterior deja de valer y retirarla sigue sin afectar al ranking.
 - **FR-027**: Los botones que gastan saldo MUST marcarse con 💲 y los que publican algo visible para terceros con un
   aviso de "se publica en LinkedIn".
 - **FR-028**: Los datos de terceros (nombres, cargos, empresas, perfiles y textos de comentarios) MUST guardarse
-  cifrados y borrarse solos 30 días después de traídos; las métricas propias se conservan hasta que la persona las
-  borre.
+  cifrados y borrarse solos 30 días después de traídos; una persona agregada a las cuentas del plan (FR-025) sigue la
+  retención del plan. Las métricas propias se conservan hasta que la persona las borre.
 - **FR-029**: Las llaves, los textos de posts, comentarios y respuestas, y los datos de terceros MUST NOT aparecer en
   los registros.
 - **FR-030**: Toda la interfaz nueva MUST estar en español, seguir el diseño actual del sitio y usarse completa en un
@@ -285,8 +316,7 @@ clasificación, corregir una persona, clasificar las dudosas con la IA y mover a
   gusta") a posts de otros queda fuera de esta entrega.
 - La confirmación de que un post salió se revisa periódicamente con el servicio de publicación, sin costo; no se
   necesita que el servicio avise al sitio.
-- La IA es la de Conectar y su uso exige el consentimiento del estudio de la 002, que se amplía en su texto para cubrir
-  comentarios, respuestas y clasificación de personas (nueva versión del texto que se vuelve a aceptar).
+- La IA es la de Conectar y su uso exige el consentimiento del estudio de la 002 en su nueva versión (FR-026a).
 - El humanizador, el perfil de voz, el Story Bank, el plan semanal y el tablero son los de la 002, sin cambios de
   comportamiento salvo los estados Programado y la columna Medido que ya existía.
 - La meta semanal de interacciones por omisión es 15 (las 10 cuentas del plan más respuestas a comentarios propios) y
