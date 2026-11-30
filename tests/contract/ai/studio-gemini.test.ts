@@ -2,9 +2,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { createGeminiProvider } from "../../../src/adapters/ai/gemini.js";
-import { POST_DRAFT_SCHEMA } from "../../../src/domain/studio/writer-port.js";
+import { INTERVIEW_SCHEMA, POST_DRAFT_SCHEMA } from "../../../src/domain/studio/writer-port.js";
 import { FakeHttpClient, response } from "../../helpers/fakes.js";
-import { DRAFT_REQUEST, IDEA, VALID_DRAFT } from "./studio-fixtures.js";
+import { DRAFT_REQUEST, IDEA, INTERVIEW_REQUEST, VALID_DRAFT, VALID_QUESTION } from "./studio-fixtures.js";
 
 const URL_GENERATE = "https://generativelanguage.googleapis.com/v1beta/models/modelo-config:generateContent";
 const reply = (text: string, finishReason = "STOP") =>
@@ -56,5 +56,37 @@ describe("Gemini en el estudio", () => {
     const logged = JSON.stringify(reports);
     assert.doesNotMatch(logged, /AIza-usuario/);
     assert.doesNotMatch(logged, /aplicar a ciegas/);
+  });
+
+  it("la siguiente pregunta de la entrevista lleva los temas cubiertos y pide su esquema", async () => {
+    const http = new FakeHttpClient().on(URL_GENERATE, response(200, reply(VALID_QUESTION)));
+    const p = createGeminiProvider({ http, model: "modelo-config" });
+    const outcome = await p.nextQuestion("AIza-usuario", INTERVIEW_REQUEST, new AbortController().signal);
+    assert.deepEqual(outcome, {
+      ok: true,
+      value: { topic: "turning_point", question: "¿Cuál fue el momento en que decidiste dejar la banca?" },
+    });
+    const body = JSON.parse(http.requests[0]?.body ?? "{}");
+    assert.deepEqual(body.generationConfig.responseJsonSchema, INTERVIEW_SCHEMA);
+    assert.ok(
+      String(body.contents[0].parts[0].text).includes("¿Qué lograste?"),
+      "lleva las últimas preguntas",
+    );
+  });
+
+  it("una pregunta repetida o de tema desconocido es invalid_output", async () => {
+    const p = (text: string) =>
+      createGeminiProvider({
+        http: new FakeHttpClient().on(URL_GENERATE, response(200, reply(text))),
+        model: "modelo-config",
+      }).nextQuestion("k", INTERVIEW_REQUEST, new AbortController().signal);
+    assert.deepEqual(await p(JSON.stringify({ topic: "role", question: "¿Qué lograste?" })), {
+      ok: false,
+      error: "invalid_output",
+    });
+    assert.deepEqual(await p(JSON.stringify({ topic: "hobby", question: "¿Qué te gusta hacer?" })), {
+      ok: false,
+      error: "invalid_output",
+    });
   });
 });

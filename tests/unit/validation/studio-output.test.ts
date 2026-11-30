@@ -1,7 +1,7 @@
 // 002, contracts/studio-writer.md: la salida de la IA para un borrador se valida antes de guardar nada.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { validatePostDraft } from "../../../src/validation/studio-output.js";
+import { validateInterviewQuestion, validatePostDraft } from "../../../src/validation/studio-output.js";
 
 const ok = (over: Record<string, unknown> = {}) =>
   JSON.stringify({
@@ -35,5 +35,26 @@ describe("salida de la IA para un borrador", () => {
       ok({ hooks: ["a", 2, "c"] }),
     ];
     for (const text of bad) assert.equal(validatePostDraft(text).ok, false, text.slice(0, 40));
+  });
+});
+
+describe("salida de la IA para la entrevista", () => {
+  const q = (topic: string, question: string) => JSON.stringify({ topic, question });
+  it("acepta un tema válido y una pregunta de 10 a 500 caracteres", () => {
+    assert.deepEqual(validateInterviewQuestion(q("lesson", "  ¿Qué aprendiste al migrar a la nube?  "), []), {
+      ok: true,
+      value: { topic: "lesson", question: "¿Qué aprendiste al migrar a la nube?" },
+    });
+  });
+  it("rechaza temas desconocidos, preguntas cortas o largas, repetidas y JSON roto", () => {
+    assert.equal(validateInterviewQuestion(q("hobby", "¿Qué te gusta hacer?"), []).ok, false);
+    assert.equal(validateInterviewQuestion(q("role", "¿Rol?"), []).ok, false);
+    assert.equal(validateInterviewQuestion(q("role", "x".repeat(501)), []).ok, false);
+    assert.equal(
+      validateInterviewQuestion(q("role", "¿Cuál era tu rol?"), [" ¿cuál era tu ROL? "]).ok,
+      false,
+    );
+    assert.equal(validateInterviewQuestion("{", []).ok, false);
+    assert.equal(validateInterviewQuestion("[]", []).ok, false);
   });
 });

@@ -7,9 +7,13 @@ import type {
   RankingError,
   RankingOutcome,
 } from "../../domain/ranking-provider.js";
-import type { PostDraft, StudioOutcome } from "../../domain/studio/writer-port.js";
+import type { InterviewQuestion, PostDraft, StudioOutcome } from "../../domain/studio/writer-port.js";
 import { validateRankingOutput } from "../../validation/ranking-output.js";
-import { validatePostDraft } from "../../validation/studio-output.js";
+import {
+  type OutputValidation,
+  validateInterviewQuestion,
+  validatePostDraft,
+} from "../../validation/studio-output.js";
 
 /**
  * Esquema sin `minimum`/`maximum`: no todos los modos estrictos de los proveedores aceptan límites numéricos
@@ -79,15 +83,33 @@ export type TextOutcome =
   | { readonly ok: true; readonly text: string }
   | { readonly ok: false; readonly error: RankingError };
 
-/** Valida el borrador del estudio; si no cumple, deja el motivo en el registro (sin el contenido) y es invalid_output. */
+/** Valida una salida del estudio; si no cumple, deja el motivo en el registro (sin el contenido) y es invalid_output. */
+function studioOutcome<T>(
+  provider: AiProvider,
+  outcome: TextOutcome,
+  validate: (text: string) => OutputValidation<T>,
+  report?: (detail: ProviderErrorDetail) => void,
+): StudioOutcome<T> {
+  if (!outcome.ok) return outcome;
+  const validation = validate(outcome.text);
+  if (validation.ok) return validation;
+  report?.({ provider, message: `salida inválida del estudio: ${validation.reason}` });
+  return { ok: false, error: "invalid_output" };
+}
+
 export function draftOutcome(
   provider: AiProvider,
   outcome: TextOutcome,
   report?: (detail: ProviderErrorDetail) => void,
 ): StudioOutcome<PostDraft> {
-  if (!outcome.ok) return outcome;
-  const validation = validatePostDraft(outcome.text);
-  if (validation.ok) return validation;
-  report?.({ provider, message: `salida inválida del estudio: ${validation.reason}` });
-  return { ok: false, error: "invalid_output" };
+  return studioOutcome(provider, outcome, validatePostDraft, report);
+}
+
+export function interviewOutcome(
+  provider: AiProvider,
+  outcome: TextOutcome,
+  recent: readonly string[],
+  report?: (detail: ProviderErrorDetail) => void,
+): StudioOutcome<InterviewQuestion> {
+  return studioOutcome(provider, outcome, (text) => validateInterviewQuestion(text, recent), report);
 }

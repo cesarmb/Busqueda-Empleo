@@ -5,11 +5,13 @@ import Anthropic from "@anthropic-ai/sdk";
 import type { ProviderErrorDetail, RankingError, RankingProvider } from "../../domain/ranking-provider.js";
 import {
   buildDraftInstructions,
+  buildInterviewInstructions,
+  INTERVIEW_SCHEMA,
   POST_DRAFT_SCHEMA,
   type StudioWriter,
 } from "../../domain/studio/writer-port.js";
 import { validateRankingOutput } from "../../validation/ranking-output.js";
-import { draftOutcome, PORTABLE_RANKING_SCHEMA, type TextOutcome } from "./common.js";
+import { draftOutcome, interviewOutcome, PORTABLE_RANKING_SCHEMA, type TextOutcome } from "./common.js";
 
 export const CLAUDE_MODEL = "claude-opus-5-5";
 const FALLBACK_BETA = "server-side-fallback-2026-07-01";
@@ -157,6 +159,16 @@ export function createClaudeProvider(
         signal,
       );
       return draftOutcome("anthropic", outcome, report);
+    },
+
+    async nextQuestion(apiKey, request, signal) {
+      const outcome = await ask(
+        apiKey,
+        [{ type: "text", text: buildInterviewInstructions(request) }],
+        INTERVIEW_SCHEMA as unknown as Record<string, unknown>,
+        signal,
+      );
+      return interviewOutcome("anthropic", outcome, request.recentQuestions, report);
     },
   };
 }

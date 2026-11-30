@@ -1,6 +1,6 @@
 // Datos comunes de las pruebas de contrato del estudio (002, contracts/studio-writer.md).
 import { formulaById } from "../../../src/domain/studio/hook-formulas.js";
-import type { DraftRequest } from "../../../src/domain/studio/writer-port.js";
+import type { DraftRequest, InterviewRequest } from "../../../src/domain/studio/writer-port.js";
 
 const formula = formulaById("F4");
 if (formula === undefined) throw new Error("Falta la fórmula F4");
@@ -38,4 +38,16 @@ export const VALID_DRAFT = JSON.stringify({
     "Cero respuestas en octubre.",
   ],
   body: "Armé un portal que lee vacantes y las compara con mi CV.",
+});
+
+export const INTERVIEW_REQUEST: InterviewRequest = {
+  language: "es",
+  voice: DRAFT_REQUEST.voice,
+  coveredTopics: ["number"],
+  recentQuestions: ["¿Qué lograste?"],
+};
+
+export const VALID_QUESTION = JSON.stringify({
+  topic: "turning_point",
+  question: "¿Cuál fue el momento en que decidiste dejar la banca?",
 });

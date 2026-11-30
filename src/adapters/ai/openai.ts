@@ -5,6 +5,8 @@ import type { HttpClient, HttpResponse } from "../../domain/ports.js";
 import type { ProviderErrorDetail, RankingError, RankingProvider } from "../../domain/ranking-provider.js";
 import {
   buildDraftInstructions,
+  buildInterviewInstructions,
+  INTERVIEW_SCHEMA,
   POST_DRAFT_SCHEMA,
   type StudioWriter,
 } from "../../domain/studio/writer-port.js";
@@ -14,6 +16,7 @@ import {
   base64,
   draftOutcome,
   httpErrorDetail,
+  interviewOutcome,
   networkErrorDetail,
   PORTABLE_RANKING_SCHEMA,
   parseJson,
@@ -122,6 +125,16 @@ export function createOpenAiProvider(deps: {
         signal,
       );
       return draftOutcome("openai", outcome, deps.report);
+    },
+
+    async nextQuestion(apiKey, request, signal) {
+      const outcome = await respond(
+        apiKey,
+        [{ type: "input_text", text: buildInterviewInstructions(request) }],
+        { name: "interview_question", value: INTERVIEW_SCHEMA },
+        signal,
+      );
+      return interviewOutcome("openai", outcome, request.recentQuestions, deps.report);
     },
   };
 }

@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import Anthropic from "@anthropic-ai/sdk";
 import { type ClaudeClient, createClaudeProvider } from "../../../src/adapters/ai/claude.js";
-import { POST_DRAFT_SCHEMA } from "../../../src/domain/studio/writer-port.js";
-import { DRAFT_REQUEST, IDEA, VALID_DRAFT } from "./studio-fixtures.js";
+import { INTERVIEW_SCHEMA, POST_DRAFT_SCHEMA } from "../../../src/domain/studio/writer-port.js";
+import { DRAFT_REQUEST, IDEA, INTERVIEW_REQUEST, VALID_DRAFT, VALID_QUESTION } from "./studio-fixtures.js";
 
 type Message = Awaited<ReturnType<ClaudeClient["beta"]["messages"]["create"]>>;
 
@@ -58,6 +58,16 @@ describe("Claude en el estudio", () => {
     assert.deepEqual(await failing.p.draftPost("k", DRAFT_REQUEST, new AbortController().signal), {
       ok: false,
       error: "invalid_key",
+    });
+  });
+
+  it("la siguiente pregunta pide su esquema y devuelve tema y pregunta", async () => {
+    const { p, calls } = provider(() => message(VALID_QUESTION));
+    const outcome = await p.nextQuestion("sk-ant-usuario", INTERVIEW_REQUEST, new AbortController().signal);
+    assert.equal(outcome.ok ? outcome.value.topic : "", "turning_point");
+    assert.deepEqual((calls[0]?.output_config as { format: unknown } | undefined)?.format, {
+      type: "json_schema",
+      schema: INTERVIEW_SCHEMA,
     });
   });
 });

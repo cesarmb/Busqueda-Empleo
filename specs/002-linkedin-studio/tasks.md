@@ -181,19 +181,19 @@ borradores usan sin inventar datos.
 
 ### Pruebas (primero, en rojo)
 
-- [ ] T073 [P] [US4] Pruebas en tests/unit/domain/studio/markdown/voice-md.test.ts: ida y vuelta al 100 % (SC-005) y lista de lo ignorado
-- [ ] T074 [P] [US4] Pruebas en tests/unit/validation/studio-voice.test.ts: límites de data-model.md para voz e historias
-- [ ] T075 [P] [US4] Pruebas de contrato de `nextQuestion` en tests/contract/ai/studio-claude.test.ts, studio-openai.test.ts y studio-gemini.test.ts: tema válido, pregunta de 10–500, distinta de las últimas 5
-- [ ] T076 [US4] Pruebas en tests/integration/studio-voice.test.ts: guardar, importar y exportar la voz; `interview` sin consentimiento del estudio → 409 y cero llamadas; con él → una llamada; guardar, editar y borrar historias; `generate` envía la voz y las historias al `StudioWriter` falso; si la IA falla al pedir la siguiente pregunta, la pregunta anterior y la respuesta en curso no se pierden
+- [X] T073 [P] [US4] Pruebas en tests/unit/domain/studio/markdown/voice-md.test.ts: ida y vuelta al 100 % (SC-005) y lista de lo ignorado
+- [X] T074 [P] [US4] Pruebas en tests/unit/validation/studio-voice.test.ts: límites de data-model.md para voz e historias
+- [X] T075 [P] [US4] Pruebas de contrato de `nextQuestion` en tests/contract/ai/studio-claude.test.ts, studio-openai.test.ts y studio-gemini.test.ts: tema válido, pregunta de 10–500, distinta de las últimas 5
+- [X] T076 [US4] Pruebas en tests/integration/studio-voice.test.ts: guardar, importar y exportar la voz; `interview` sin consentimiento del estudio → 409 y cero llamadas; con él → una llamada; guardar, editar y borrar historias; `generate` envía la voz y las historias al `StudioWriter` falso; si la IA falla al pedir la siguiente pregunta, la pregunta anterior y la respuesta en curso no se pierden
 
 ### Implementación
 
-- [ ] T077 [P] [US4] Crear src/domain/studio/markdown/voice-md.ts
-- [ ] T078 [P] [US4] Crear src/validation/studio-voice.ts
-- [ ] T079 [US4] Implementar `nextQuestion` en src/adapters/ai/claude.ts, openai.ts y gemini.ts
-- [ ] T080 [US4] Agregar a src/web/handlers/linkedin.ts las rutas `voice`, `voice/import`, `voice.md`, `interview`, `stories`, `stories/:id` y `stories/:id/delete`, y pasar voz e historias a `draftPost`
-- [ ] T081 [US4] Crear la vista de Estrategia en src/web/views/linkedin-strategy.ts (voz, entrevista y lista de historias, junto al plan)
-- [ ] T082 [US4] Estilos de voz y entrevista en public/css/app.css para escritorio y 375 px
+- [X] T077 [P] [US4] Crear src/domain/studio/markdown/voice-md.ts
+- [X] T078 [P] [US4] Crear src/validation/studio-voice.ts
+- [X] T079 [US4] Implementar `nextQuestion` en src/adapters/ai/claude.ts, openai.ts y gemini.ts
+- [X] T080 [US4] Agregar a src/web/handlers/linkedin.ts las rutas `voice`, `voice/import`, `voice.md`, `interview`, `stories`, `stories/:id` y `stories/:id/delete`, y pasar voz e historias a `draftPost`
+- [X] T081 [US4] Crear la vista de Estrategia en src/web/views/linkedin-strategy.ts (voz, entrevista y lista de historias, junto al plan)
+- [X] T082 [US4] Estilos de voz y entrevista en public/css/app.css para escritorio y 375 px
 
 **Checkpoint**: las cuatro historias funcionan de forma independiente.
 

@@ -7,11 +7,12 @@ import type { AiProvider } from "../../domain/ranking-provider.js";
 import { syncPlanCards } from "../../domain/studio/board.js";
 import { formulaById } from "../../domain/studio/hook-formulas.js";
 import { exportPlanMd, importPlanMd } from "../../domain/studio/markdown/plan-md.js";
+import { exportVoiceMd, importVoiceMd } from "../../domain/studio/markdown/voice-md.js";
 import { studioErrorMessage } from "../../domain/studio/messages.js";
 import type { Draft, DraftPatch, StudioLanguage, WeekPlan } from "../../domain/studio/types.js";
 import { findUnsupported } from "../../domain/studio/unsupported-facts.js";
 import { isWeekStart, weekOf } from "../../domain/studio/week.js";
-import { MAX_STORIES, type StudioWriter } from "../../domain/studio/writer-port.js";
+import { MAX_STORIES, RECENT_QUESTIONS, type StudioWriter } from "../../domain/studio/writer-port.js";
 import { callWithRetries } from "../../jobs/ai-call.js";
 import { cleanMechanical } from "../../shared/humanizer/clean.js";
 import { type Score, scoreText } from "../../shared/humanizer/score.js";
@@ -30,12 +31,13 @@ import {
   parseText,
 } from "../../validation/studio-forms.js";
 import { parsePlanForm } from "../../validation/studio-plan.js";
+import { checkVoice, isStoryTopic, parseStoryForm, parseVoiceForm } from "../../validation/studio-voice.js";
 import { parseMultipart } from "../multipart.js";
 import type { AppResponse, AuthedRouteContext, Router } from "../router.js";
 import { STUDIO_PHASES, type StudioPhase, studioPage } from "../views/linkedin.js";
 import { createPhase } from "../views/linkedin-create.js";
-import { strategyPhase } from "../views/linkedin-plan.js";
 import { QUALITY_SCRIPT, qualityPhase } from "../views/linkedin-quality.js";
+import { type PendingQuestion, strategyView } from "../views/linkedin-strategy.js";
 import { STUDIO_CONSENT_TEXTS } from "../views/studio-consent-texts.js";
 import { htmlResponse } from "./auth.js";
 
@@ -108,6 +110,7 @@ export function registerLinkedinRoutes(router: Router, deps: StudioDeps): void {
     status: number,
     message?: string,
     forced?: { readonly phase: StudioPhase; readonly draft: Draft },
+    interview?: PendingQuestion,
   ): AppResponse => {
     const userId = ctx.session.user.id;
     const params = ctx.req.url.searchParams;
@@ -127,7 +130,15 @@ export function registerLinkedinRoutes(router: Router, deps: StudioDeps): void {
         ? qualityPhase(ctx.session, draft)
         : phase === "create"
           ? createPhase(ctx.session, draft, { canGenerate: provider !== null && consented })
-          : strategyPhase(ctx.session, week, deps.weeks.get(userId, week));
+          : strategyView({
+              session: ctx.session,
+              week,
+              plan: deps.weeks.get(userId, week),
+              voice: deps.voices.get(userId),
+              stories: deps.stories.list(userId),
+              canInterview: provider !== null && consented,
+              ...(interview === undefined ? {} : { interview }),
+            });
     return htmlResponse(
       status,
       studioPage({
@@ -162,7 +173,7 @@ export function registerLinkedinRoutes(router: Router, deps: StudioDeps): void {
       target: userId,
       details: { provider, textVersion: version, purpose: "studio" },
     });
-    return back("create");
+    return back(ctx.req.form.get("phase") === "strategy" ? "strategy" : "create");
   });
 
   router.post("/linkedin/consent/revoke", "linkedin", (ctx) => {
@@ -176,7 +187,7 @@ export function registerLinkedinRoutes(router: Router, deps: StudioDeps): void {
         details: { provider, purpose: "studio" },
       });
     }
-    return back("create");
+    return back(ctx.req.form.get("phase") === "strategy" ? "strategy" : "create");
   });
   // ---------- Fase 3: Calidad (historia 1). Nada de esto llama a la IA ni publica. ----------
 
@@ -508,5 +519,150 @@ export function registerLinkedinRoutes(router: Router, deps: StudioDeps): void {
       200,
       `Plan importado: ${posts} ${posts === 1 ? "día" : "días"} con post y ${imported.plan.accounts.length} cuentas.${ignored}`,
     );
+  });
+  // ---------- Fase 1: Estrategia, voz y Story Bank (historia 4). Solo "Siguiente pregunta" llama a la IA (💲). ----------
+
+  const toStrategy: AppResponse = {
+    status: 303,
+    headers: { location: "/linkedin?phase=strategy" },
+    body: "",
+  };
+
+  router.post("/linkedin/voice", "linkedin", (ctx) => {
+    const voice = parseVoiceForm(ctx.req.form);
+    if (!voice.ok) return render(ctx, 422, voice.message);
+    deps.voices.save(ctx.session.user.id, voice.value);
+    return toStrategy;
+  });
+
+  router.get("/linkedin/voice.md", "linkedin", (ctx) => {
+    const voice = deps.voices.get(ctx.session.user.id);
+    if (voice === undefined) return htmlResponse(404, "<p>Todavía no tienes perfil de voz.</p>");
+    return {
+      status: 200,
+      headers: {
+        "content-type": "text/markdown; charset=utf-8",
+        "content-disposition": 'attachment; filename="voice.md"',
+        "cache-control": "no-store",
+      },
+      body: exportVoiceMd(voice),
+    };
+  });
+
+  router.post("/linkedin/voice/import", "linkedin", (ctx) => {
+    const form = parseMultipart(ctx.req.rawBody, ctx.req.headers.get("content-type") ?? "");
+    const file = form?.files.get("file");
+    if (file === undefined || file.data.byteLength === 0)
+      return render(ctx, 422, "Elige un archivo voice.md.");
+    if (file.data.byteLength > MAX_PLAN_BYTES)
+      return render(ctx, 413, "El voice.md no puede pasar de 100 KB.");
+    const imported = importVoiceMd(new TextDecoder().decode(file.data));
+    const voice = checkVoice(imported.voice);
+    if (!voice.ok) return render(ctx, 422, voice.message);
+    deps.voices.save(ctx.session.user.id, voice.value);
+    const skipped = imported.ignored.length;
+    const ignored =
+      skipped === 0
+        ? ""
+        : ` No reconocimos ${skipped === 1 ? "1 línea" : `${skipped} líneas`}: ${imported.ignored.slice(0, 3).join(" · ")}${skipped > 3 ? " …" : ""}`;
+    return render(ctx, 200, `Voz importada.${ignored}`);
+  });
+
+  /** La pregunta y la respuesta que venían en el formulario, para no perderlas si algo falla (FR-007). */
+  const pendingFrom = (ctx: AuthedRouteContext): PendingQuestion | undefined => {
+    const topic = ctx.req.form.get("topic") ?? "";
+    const question = (ctx.req.form.get("question") ?? "").trim();
+    if (!isStoryTopic(topic) || question === "") return undefined;
+    return {
+      topic,
+      question: question.slice(0, 500),
+      answer: (ctx.req.form.get("answer") ?? "").slice(0, 4000),
+    };
+  };
+
+  router.post("/linkedin/interview", "linkedin", async (ctx) => {
+    const userId = ctx.session.user.id;
+    const pending = pendingFrom(ctx);
+    const preferred = deps.connections.preferredAi(userId);
+    const writer = preferred === undefined ? undefined : deps.writers.get(preferred.provider);
+    if (preferred === undefined || writer === undefined) {
+      return render(
+        ctx,
+        409,
+        "Conecta tu llave de Claude, ChatGPT o Gemini en Conectar para usar la IA.",
+        undefined,
+        pending,
+      );
+    }
+    // Sin el consentimiento del estudio no sale nada de tus datos (FR-015a), aunque tengas el del ranking.
+    if (deps.consents.active(userId, preferred.provider, "studio") === undefined) {
+      return render(
+        ctx,
+        409,
+        "Acepta el consentimiento del estudio para que la IA te entreviste.",
+        undefined,
+        pending,
+      );
+    }
+    // La respuesta en curso se guarda solo si la IA responde; si falla, queda en el formulario (sin duplicarse).
+    const answer =
+      pending !== undefined && pending.answer.trim() !== "" ? parseStoryForm(ctx.req.form) : undefined;
+    if (answer !== undefined && !answer.ok) return render(ctx, 422, answer.message, undefined, pending);
+    const stories = deps.stories.list(userId);
+    const recentQuestions = [
+      ...(pending === undefined ? [] : [pending.question]),
+      ...stories.map((s) => s.question),
+    ]
+      .filter((q) => q !== "")
+      .slice(0, RECENT_QUESTIONS);
+    const coveredTopics = [...(answer?.ok ? [answer.value.topic] : []), ...stories.map((s) => s.topic)];
+    const outcome = await callWithRetries(
+      (signal) =>
+        writer.nextQuestion(
+          preferred.apiKey,
+          {
+            language: parseLanguage(ctx.req.form.get("language")) ?? "es",
+            voice: deps.voices.get(userId) ?? null,
+            coveredTopics,
+            recentQuestions,
+          },
+          signal,
+        ),
+      { clock: deps.clock, signal: new AbortController().signal },
+    );
+    if (!outcome.ok) {
+      if (outcome.error === "invalid_key") deps.connections.markExpired(userId, aiTool(preferred.provider));
+      return render(ctx, 503, studioErrorMessage(preferred.provider, outcome.error), undefined, pending);
+    }
+    if (answer?.ok) deps.stories.create(userId, answer.value);
+    return render(ctx, 200, undefined, undefined, { ...outcome.value, answer: "" });
+  });
+
+  router.post("/linkedin/stories", "linkedin", (ctx) => {
+    const story = parseStoryForm(ctx.req.form);
+    if (!story.ok) return render(ctx, 422, story.message, undefined, pendingFrom(ctx));
+    deps.stories.create(ctx.session.user.id, story.value);
+    return toStrategy;
+  });
+
+  const withStory = (path: string, act: (ctx: AuthedRouteContext, id: string) => AppResponse): void => {
+    router.post(path, "linkedin", (ctx) => {
+      const id = ctx.params.id ?? "";
+      return deps.stories.get(ctx.session.user.id, id) === undefined
+        ? htmlResponse(404, "<p>No encontramos esa historia.</p>")
+        : act(ctx, id);
+    });
+  };
+
+  withStory("/linkedin/stories/:id", (ctx, id) => {
+    const story = parseStoryForm(ctx.req.form);
+    if (!story.ok) return render(ctx, 422, story.message);
+    deps.stories.update(ctx.session.user.id, id, story.value);
+    return toStrategy;
+  });
+
+  withStory("/linkedin/stories/:id/delete", (ctx, id) => {
+    deps.stories.remove(ctx.session.user.id, id);
+    return toStrategy;
   });
 }

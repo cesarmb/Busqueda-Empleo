@@ -5,6 +5,8 @@ import type { HttpClient, HttpResponse } from "../../domain/ports.js";
 import type { ProviderErrorDetail, RankingError, RankingProvider } from "../../domain/ranking-provider.js";
 import {
   buildDraftInstructions,
+  buildInterviewInstructions,
+  INTERVIEW_SCHEMA,
   POST_DRAFT_SCHEMA,
   type StudioWriter,
 } from "../../domain/studio/writer-port.js";
@@ -14,6 +16,7 @@ import {
   base64,
   draftOutcome,
   httpErrorDetail,
+  interviewOutcome,
   networkErrorDetail,
   PORTABLE_RANKING_SCHEMA,
   parseJson,
@@ -116,6 +119,16 @@ export function createGeminiProvider(deps: {
         signal,
       );
       return draftOutcome("gemini", outcome, deps.report);
+    },
+
+    async nextQuestion(apiKey, request, signal) {
+      const outcome = await generate(
+        apiKey,
+        [{ text: buildInterviewInstructions(request) }],
+        INTERVIEW_SCHEMA,
+        signal,
+      );
+      return interviewOutcome("gemini", outcome, request.recentQuestions, deps.report);
     },
   };
 }

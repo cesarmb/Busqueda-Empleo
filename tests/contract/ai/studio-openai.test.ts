@@ -2,9 +2,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { createOpenAiProvider } from "../../../src/adapters/ai/openai.js";
-import { POST_DRAFT_SCHEMA } from "../../../src/domain/studio/writer-port.js";
+import { INTERVIEW_SCHEMA, POST_DRAFT_SCHEMA } from "../../../src/domain/studio/writer-port.js";
 import { FakeHttpClient, response } from "../../helpers/fakes.js";
-import { DRAFT_REQUEST, IDEA, VALID_DRAFT } from "./studio-fixtures.js";
+import { DRAFT_REQUEST, IDEA, INTERVIEW_REQUEST, VALID_DRAFT, VALID_QUESTION } from "./studio-fixtures.js";
 
 const URL_RESPONSES = "https://api.openai.com/v1/responses";
 const reply = (text: string) =>
@@ -52,5 +52,22 @@ describe("ChatGPT en el estudio", () => {
       const http = new FakeHttpClient().on(URL_RESPONSES, response(status, body));
       assert.deepEqual(await draft(http), { ok: false, error }, `${status}`);
     }
+  });
+
+  it("la siguiente pregunta pide el esquema estricto interview_question", async () => {
+    const http = new FakeHttpClient().on(URL_RESPONSES, response(200, reply(VALID_QUESTION)));
+    const outcome = await createOpenAiProvider({ http, model: "m" }).nextQuestion(
+      "sk-usuario",
+      INTERVIEW_REQUEST,
+      new AbortController().signal,
+    );
+    assert.equal(outcome.ok ? outcome.value.topic : "", "turning_point");
+    const body = JSON.parse(http.requests[0]?.body ?? "{}");
+    assert.deepEqual(body.text.format, {
+      type: "json_schema",
+      name: "interview_question",
+      schema: INTERVIEW_SCHEMA,
+      strict: true,
+    });
   });
 });

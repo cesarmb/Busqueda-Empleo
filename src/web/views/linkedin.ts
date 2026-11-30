@@ -75,12 +75,14 @@ export function studioConsent(input: StudioPageInput): SafeHtml {
   if (input.consented) {
     return html`<form method="post" action="/linkedin/consent/revoke" class="consent-inline">
       <input type="hidden" name="_csrf" value="${input.session.csrfToken}">
+      <input type="hidden" name="phase" value="${input.phase}">
       <span>El estudio usa ${name}.</span> <button type="submit" class="secondary">Retirar consentimiento</button>
     </form>`;
   }
   const consent = STUDIO_CONSENT_TEXTS[input.provider];
   return html`<form method="post" action="/linkedin/consent" class="consent">
     <input type="hidden" name="_csrf" value="${input.session.csrfToken}">
+      <input type="hidden" name="phase" value="${input.phase}">
     <p>${consent.text}</p>
     <p class="note">Versión ${consent.version}</p>
     <button type="submit">Aceptar y usar ${name}</button>
@@ -128,7 +130,7 @@ export function studioPage(input: StudioPageInput): SafeHtml {
       ${phaseSteps(input)}
       <section class="phase" aria-labelledby="phase-title">
         <h2 id="phase-title">${PHASE_NAMES[input.phase]}</h2>
-        ${input.phase === "create" ? studioConsent(input) : ""}
+        ${input.phase === "quality" ? "" : studioConsent(input)}
         ${input.phaseContent ?? ""}
       </section>
     </div>
