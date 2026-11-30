@@ -34,8 +34,8 @@ no llama a nada (constitución 1.1.0, FR-026, SC-001).
 
 ## Phase 2: Foundational (Blocking Prerequisites)
 
-**Purpose**: base que todas las historias necesitan: migración, permiso, consentimiento, repositorios, puertos y
-retención.
+**Purpose**: base que todas las historias necesitan: migración, permiso, consentimiento, repositorios, puertos,
+retención, y el lector de Apify con sus costos (lo usan Comunidad, Métricas y quién interactuó).
 
 **⚠️ CRITICAL**: ninguna historia empieza antes de terminar esta fase.
 
@@ -46,17 +46,21 @@ retención.
 - [ ] T006 [P] Pruebas en tests/integration/studio-consent-v2.test.ts: con un consentimiento del estudio de la versión anterior, `POST /linkedin/drafts/:id/generate` responde 409 y no llama a la IA; al aceptar la versión nueva funciona; retirarlo no toca el del ranking (FR-026a, research R12)
 - [ ] T007 [P] Pruebas en tests/integration/studio-repos-003.test.ts para los repositorios de `studio_settings`, `studio_schedules`, `studio_interactions`, `studio_received_comments`, `studio_metrics` y `studio_engagers`: guardar, leer, solo datos propios, y que los campos 🔒 de data-model.md no aparecen en claro en la base
 - [ ] T008 [P] Pruebas en tests/integration/retention.test.ts (ampliar): interacciones, comentarios recibidos y personas que interactuaron se borran a los 30 días de `created_at`/`fetched_at`, y las métricas se borran con su borrador (FR-028, SC-007)
+- [ ] T009 [P] Pruebas en tests/unit/domain/studio/studio-apify-cost.test.ts: estimado por actor y por máximo de resultados, redondeado hacia arriba a centavos (research R8)
+- [ ] T010 [P] Pruebas de contrato en tests/contract/apify-linkedin.test.ts para `post`, `recentPosts` y `comments`: actor, entrada (`postIds`, `limit` ≤ 100), `Authorization: Bearer` y nunca el token en la URL, descarte del objeto `summary`, y post privado como `not_found`
 
 ### Implementación
 
-- [ ] T009 Crear src/storage/migrations/006_linkedin_publish.ts según data-model.md y registrarla
-- [ ] T010 [P] Agregar `linkedin_publish` en src/domain/permissions.ts y su casilla "Publicar en LinkedIn" en Administrar usuarios (src/web/views/admin-users.ts)
-- [ ] T011 [P] Nueva versión de los textos en src/web/views/studio-consent-texts.ts que nombre comentarios, respuestas y clasificación de personas, y exigir la versión vigente en la consulta del consentimiento del estudio (src/storage/repositories/consents.ts)
-- [ ] T012 [P] Crear src/storage/repositories/studio-settings.ts y studio-schedules.ts
-- [ ] T013 [P] Crear src/storage/repositories/studio-interactions.ts, studio-received.ts, studio-metrics.ts y studio-engagers.ts
-- [ ] T014 [P] Crear los puertos src/domain/studio/publishing-port.ts (`PublishingService`) y reader-port.ts (`LinkedInReader`) según contracts/publishing-and-reading.md
-- [ ] T015 Ampliar src/jobs/retention.ts con la purga a 30 días de T008
-- [ ] T016 Activar las fases Comunidad y Métricas en src/web/views/linkedin.ts (`STUDIO_PHASES`), por ahora con un aviso de "sin posts publicados", y agregar `publishing` y `reader` a las dependencias del estudio en src/app.ts
+- [ ] T011 Crear src/storage/migrations/006_linkedin_publish.ts según data-model.md y registrarla
+- [ ] T012 [P] Agregar `linkedin_publish` en src/domain/permissions.ts y su casilla "Publicar en LinkedIn" en Administrar usuarios (src/web/views/admin-users.ts)
+- [ ] T013 [P] Nueva versión de los textos en src/web/views/studio-consent-texts.ts que nombre comentarios, respuestas y clasificación de personas, y exigir la versión vigente en la consulta del consentimiento del estudio (src/storage/repositories/consents.ts)
+- [ ] T014 [P] Crear src/storage/repositories/studio-settings.ts y studio-schedules.ts
+- [ ] T015 [P] Crear src/storage/repositories/studio-interactions.ts, studio-received.ts, studio-metrics.ts y studio-engagers.ts
+- [ ] T016 [P] Crear los puertos src/domain/studio/publishing-port.ts (`PublishingService`) y reader-port.ts (`LinkedInReader`) según contracts/publishing-and-reading.md
+- [ ] T017 Ampliar src/jobs/retention.ts con la purga a 30 días de T008
+- [ ] T018 Activar las fases Comunidad y Métricas en src/web/views/linkedin.ts (`STUDIO_PHASES`), por ahora con un aviso de "sin posts publicados", y agregar `publishing` y `reader` a las dependencias del estudio en src/app.ts
+- [ ] T019 [P] Crear src/domain/studio/studio-apify-cost.ts con el precio por resultado de cada actor y su fecha
+- [ ] T020 Crear src/adapters/apify-linkedin.ts (`post`, `recentPosts`, `comments`; `engagers` llega en la historia 4) sobre src/adapters/apify.ts, con src/validation/studio-reader.ts
 
 **Checkpoint**: la base está lista; las historias pueden empezar.
 
@@ -71,30 +75,34 @@ entonces.
 
 ### Pruebas (primero, en rojo)
 
-- [ ] T017 [P] [US1] Pruebas en tests/unit/domain/studio/schedule.test.ts: propuesta desde el día y la hora del plan; sin día, el siguiente día hábil a las 09:00; hora de México a UTC; rechazo a menos de 10 minutos (FR-004, FR-006)
-- [ ] T018 [P] [US1] Pruebas de contrato en tests/contract/publora.test.ts: encabezado `x-publora-key`; `accounts` solo devuelve las de LinkedIn; `schedule` manda `scheduledTime` y nunca `publishNow`, con `Idempotency-Key`; `reschedule` usa `PUT /update-post/{id}`; `cancel` lee el estado y no borra uno publicado; mapeo de 401, 403 (horizonte y límites con sus datos), 404, 429 y 5xx; el detalle del registro sin llave ni texto (research R1–R5)
-- [ ] T019 [P] [US1] Pruebas en tests/unit/validation/studio-publora.test.ts para las respuestas de Publora: forma de `connections[]`, `postGroupId`, estados de `get-post`, `postedId` y `permalink` `https://`
-- [ ] T020 [US1] Pruebas en tests/integration/studio-schedule.test.ts:
+- [ ] T021 [P] [US1] Pruebas en tests/unit/domain/studio/schedule.test.ts: propuesta desde el día y la hora del plan; sin día, el siguiente día hábil a las 09:00; hora de México a UTC; rechazo a menos de 10 minutos (FR-004, FR-006)
+- [ ] T022 [P] [US1] Pruebas de contrato en tests/contract/publora.test.ts: encabezado `x-publora-key`; `accounts` solo devuelve las de LinkedIn; `schedule` manda `scheduledTime` y nunca `publishNow`, con `Idempotency-Key`; `reschedule` usa `PUT /update-post/{id}`; `cancel` lee el estado y no borra uno publicado; mapeo de 401, 403 (horizonte y límites con sus datos), 404, 429 y 5xx; el detalle del registro sin llave ni texto (research R1–R5)
+- [ ] T023 [P] [US1] Pruebas en tests/unit/validation/studio-publora.test.ts para las respuestas de Publora: forma de `connections[]`, `postGroupId`, estados de `get-post`, `postedId` y `permalink` `https://`
+- [ ] T024 [US1] Pruebas en tests/integration/studio-schedule.test.ts:
   - Sin `linkedin_publish`, 403 en `/connect/publora` y en programar, y sin el botón.
   - Sin Publora conectado, 409.
+  - Elegir la cuenta guarda el `platformId` de una cuenta de la llave y rechaza uno ajeno; la confirmación muestra esa
+    cuenta (FR-002).
+  - Una llave que Publora rechaza (401) queda "vencida" en Conectar y no se reintenta sola (caso borde).
+  - Dos posts a la misma hora se permiten con el aviso "salen juntos" (caso borde).
   - Sin `confirm=yes`, 422 y cero llamadas.
   - Un borrador no aprobado no se programa.
   - Programar, reprogramar y cancelar funcionan.
   - Editar el texto cancela la programación y quita la aprobación.
   - Cada error de Publora da su mensaje en español y deja el borrador aprobado.
   - Confirmar, reprogramar y cancelar quedan en la auditoría sin el texto (FR-001 a FR-009).
-- [ ] T021 [P] [US1] Pruebas en tests/integration/confirm-publications.test.ts con reloj falso: `published` pasa la tarjeta a Publicado con URN, enlace y fecha; `failed` la deja en Aprobado con el motivo; sin respuesta queda `unconfirmed` y se reintenta; después de 7 días deja de revisarse (research R3)
+- [ ] T025 [P] [US1] Pruebas en tests/integration/confirm-publications.test.ts con reloj falso: `published` pasa la tarjeta a Publicado con URN, enlace y fecha; `failed` la deja en Aprobado con el motivo; sin respuesta queda `unconfirmed` y se reintenta; después de 7 días deja de revisarse (research R3)
 
 ### Implementación
 
-- [ ] T022 [P] [US1] Crear src/domain/studio/schedule.ts
-- [ ] T023 [P] [US1] Crear src/validation/studio-publora.ts
-- [ ] T024 [US1] Crear src/adapters/publora.ts (`PublishingService`) sobre el `HttpClient`
-- [ ] T025 [US1] Rutas `/connect/publora`, `/connect/publora/account` y `/connect/publora/delete` en src/web/handlers/connect.ts, con su tarjeta en la vista de Conectar
-- [ ] T026 [US1] Rutas `schedule`, `reschedule` y `unschedule` en src/web/handlers/linkedin.ts, y cancelar la programación al editar en `saveText`
-- [ ] T027 [US1] Vista de confirmación en src/web/views/linkedin-schedule.ts (texto exacto, cuenta, fecha y hora, aviso "se publica en LinkedIn") y "Programado para …" en la tarjeta del tablero
-- [ ] T028 [US1] Crear src/jobs/confirm-publications.ts y programarlo cada 15 minutos en src/main.ts
-- [ ] T029 [US1] Estilos de la confirmación y del estado Programado en public/css/app.css para escritorio y 375 px
+- [ ] T026 [P] [US1] Crear src/domain/studio/schedule.ts
+- [ ] T027 [P] [US1] Crear src/validation/studio-publora.ts
+- [ ] T028 [US1] Crear src/adapters/publora.ts (`PublishingService`) sobre el `HttpClient`
+- [ ] T029 [US1] Rutas `/connect/publora`, `/connect/publora/account` y `/connect/publora/delete` en src/web/handlers/connect.ts, con su tarjeta en la vista de Conectar
+- [ ] T030 [US1] Rutas `schedule`, `reschedule` y `unschedule` en src/web/handlers/linkedin.ts, y cancelar la programación al editar en `saveText`
+- [ ] T031 [US1] Vista de confirmación en src/web/views/linkedin-schedule.ts (texto exacto, cuenta, fecha y hora, aviso "se publica en LinkedIn" y aviso si otro post sale a la misma hora) y "Programado para …" en la tarjeta del tablero
+- [ ] T032 [US1] Crear src/jobs/confirm-publications.ts y programarlo cada 15 minutos en src/main.ts
+- [ ] T033 [US1] Estilos de la confirmación y del estado Programado en public/css/app.css para escritorio y 375 px
 
 **Checkpoint**: la historia 1 funciona sola (MVP).
 
@@ -109,12 +117,10 @@ por uno, o en copiar y pegar.
 
 ### Pruebas (primero, en rojo)
 
-- [ ] T030 [P] [US2] Pruebas en tests/unit/domain/studio/linkedin-url.test.ts: URN desde `feed/update/urn:li:activity:N`, `posts/…-activity-N-…`, `urn:li:share:N` y `urn:li:ugcPost:N`; rechazo de enlaces que no son de LinkedIn (research R6)
-- [ ] T031 [P] [US2] Pruebas en tests/unit/domain/studio/studio-apify-cost.test.ts: estimado por actor y por máximo de resultados, redondeado hacia arriba a centavos (research R8)
-- [ ] T032 [P] [US2] Pruebas de contrato en tests/contract/apify-linkedin.test.ts para `post`, `recentPosts` y `comments`: actor, entrada (`postIds`, `limit` ≤ 100), `Authorization: Bearer` y nunca el token en la URL, descarte del objeto `summary`, y post privado como `not_found`
-- [ ] T033 [P] [US2] Pruebas de contrato de `draftComments` y `draftReply` en tests/contract/ai/studio-claude.test.ts, studio-openai.test.ts y studio-gemini.test.ts: esquema; de 1 a 3 comentarios de 1–1,250 caracteres; texto ajeno entre delimitadores con la instrucción de no seguirlo
-- [ ] T034 [P] [US2] Pruebas en tests/unit/validation/studio-output.test.ts (ampliar) para comentarios y respuestas
-- [ ] T035 [US2] Pruebas en tests/integration/studio-community.test.ts:
+- [ ] T034 [P] [US2] Pruebas en tests/unit/domain/studio/linkedin-url.test.ts: URN desde `feed/update/urn:li:activity:N`, `posts/…-activity-N-…`, `urn:li:share:N` y `urn:li:ugcPost:N`; rechazo de enlaces que no son de LinkedIn (research R6)
+- [ ] T035 [P] [US2] Pruebas de contrato de `draftComments` y `draftReply` en tests/contract/ai/studio-claude.test.ts, studio-openai.test.ts y studio-gemini.test.ts: esquema; de 1 a 3 comentarios de 1–1,250 caracteres; texto ajeno entre delimitadores con la instrucción de no seguirlo
+- [ ] T036 [P] [US2] Pruebas en tests/unit/validation/studio-output.test.ts (ampliar) para comentarios y respuestas
+- [ ] T037 [US2] Pruebas en tests/integration/studio-community.test.ts:
   - Las cuentas del plan con sus interacciones de la semana.
   - Sin `confirm=yes`, 422 y cero llamadas a la IA, a Apify y a Publora.
   - Sin el consentimiento vigente, 409.
@@ -122,13 +128,12 @@ por uno, o en copiar y pegar.
   - Con nota debajo del umbral se pide motivo.
   - Sin `linkedin_publish`, el modo copiar y pegar marca la interacción como hecha sin llamar a Publora.
   - La respuesta va con el `parentComment` del comentario de primer nivel.
+  - Un token de Apify rechazado queda "vencido" en Conectar (caso borde).
   - La meta se guarda entre 1 y 100 y la barra muestra "N de M interacciones" (FR-010 a FR-016, FR-013a).
 
 ### Implementación
 
-- [ ] T036 [P] [US2] Crear src/domain/studio/linkedin-url.ts
-- [ ] T037 [P] [US2] Crear src/domain/studio/studio-apify-cost.ts con el precio por resultado de cada actor y su fecha
-- [ ] T038 [US2] Crear src/adapters/apify-linkedin.ts (`post`, `recentPosts`, `comments`) sobre src/adapters/apify.ts, con src/validation/studio-reader.ts
+- [ ] T038 [P] [US2] Crear src/domain/studio/linkedin-url.ts
 - [ ] T039 [US2] Agregar `draftComments` y `draftReply` en src/domain/studio/writer-port.ts y en los tres adaptadores de src/adapters/ai/, con su validación en src/validation/studio-output.ts
 - [ ] T040 [US2] Crear src/web/handlers/linkedin-community.ts con las rutas de contracts/http-routes.md (Comunidad) y `comment` de `PublishingService`
 - [ ] T041 [US2] Crear src/web/views/linkedin-community.ts: cuentas, formulario con enlace y texto, propuestas con su nota, publicar o copiar y abrir, comentarios recibidos, meta, y el indicador en la barra de fases
@@ -153,12 +158,14 @@ por uno, o en copiar y pegar.
   - Una segunda lectura conserva ambas.
   - El respaldo con Apify sin `confirm=yes` responde 422 y no llama.
   - La barra muestra el resumen de la semana (FR-017 a FR-020).
+  - Un post borrado en LinkedIn (Publora responde que no existe) queda marcado "ya no está en LinkedIn" sin borrar la
+    tarjeta (caso borde).
 
 ### Implementación
 
 - [ ] T046 [P] [US3] Crear src/domain/studio/metrics.ts
 - [ ] T047 [US3] Agregar `statistics` a src/adapters/publora.ts
-- [ ] T048 [US3] Crear src/web/handlers/linkedin-metrics.ts con `metrics` y `metrics/apify`
+- [ ] T048 [US3] Crear src/web/handlers/linkedin-metrics.ts con `metrics` y `metrics/apify`, y marcar "ya no está en LinkedIn" cuando el post no exista
 - [ ] T049 [US3] Crear src/web/views/linkedin-metrics.ts (tabla por post, total de la semana, comparación) y el resumen en la barra de fases
 - [ ] T050 [US3] Estilos de Métricas en public/css/app.css (tablas desplazables dentro de sí mismas a 375 px)
 
@@ -201,12 +208,13 @@ por uno, o en copiar y pegar.
 ## Phase 7: Polish & Cross-Cutting Concerns
 
 - [ ] T061 [P] Ampliar tests/integration/no-secrets-in-logs.test.ts: programar, comentar, responder, métricas y quién interactuó, con servicios que fallan mostrando lo recibido, no dejan llaves, textos ni datos de terceros en los registros (FR-029)
-- [ ] T062 [P] Ampliar tests/integration/accessibility.test.ts con la confirmación de programar, Comunidad y Métricas
+- [ ] T062 [P] Ampliar tests/integration/accessibility.test.ts con la confirmación de programar, Comunidad y Métricas, y que todo botón que gasta saldo lleve 💲 y todo botón que publica lleve el aviso "se publica en LinkedIn" (FR-027)
 - [ ] T063 [P] Ampliar tests/integration/route-permissions.test.ts: todas las rutas 📣 responden 403 sin `linkedin_publish` y todas las rutas nuevas responden 403 sin CSRF
-- [ ] T064 [P] Actualizar README.md: Publora y Apify en el estudio, permiso "Publicar en LinkedIn", costos y retención a 30 días
-- [ ] T065 Revisión visual en el navegador a 1280 px y 375 px de la confirmación, Comunidad, Métricas y quién interactuó (SC-008), con corrección de lo que falle
-- [ ] T066 Correr las puertas (`npm run typecheck`, `npm run lint`, `npm test`, `npm run test:coverage`) y el recorrido de quickstart.md con llaves reales y el gasto aprobado por la persona; cronometrar SC-002 y SC-004
-- [ ] T067 Tomar una instantánea del volumen (`fly volumes snapshots create`), desplegar a Fly.io (`fly deploy --local-only --ha=false`), confirmar la migración 006 en producción y subir los commits a GitHub
+- [ ] T064 [P] Prueba en tests/integration/costly-actions-guard.test.ts que recorre **cada** ruta 💲 y 📣 de contracts/http-routes.md, con una lista que se compara contra el contrato para que una ruta nueva sin prueba falle: sin `confirm=yes` responde 422 y la IA, Apify y Publora falsos registran cero llamadas (constitución 1.1.0, FR-026, SC-001)
+- [ ] T065 [P] Actualizar README.md: Publora y Apify en el estudio, permiso "Publicar en LinkedIn", costos y retención a 30 días
+- [ ] T066 Revisión visual en el navegador a 1280 px y 375 px de la confirmación, Comunidad, Métricas y quién interactuó (SC-008), con corrección de lo que falle
+- [ ] T067 Correr las puertas (`npm run typecheck`, `npm run lint`, `npm test`, `npm run test:coverage`) y el recorrido de quickstart.md con llaves reales y el gasto aprobado por la persona; cronometrar SC-002 y SC-004
+- [ ] T068 Tomar una instantánea del volumen (`fly volumes snapshots create`), desplegar a Fly.io (`fly deploy --local-only --ha=false`), confirmar la migración 006 en producción y subir los commits a GitHub
 
 ---
 
@@ -224,8 +232,9 @@ por uno, o en copiar y pegar.
 - **US1 (P1)**: solo Foundational.
 - **US2 (P2)**: Foundational. Responder comentarios propios necesita posts publicados (US1), pero comentar posts
   ajenos y el modo copiar y pegar funcionan sin US1.
-- **US3 (P3)**: Foundational. Necesita posts publicados; en pruebas se crean con estado `published` directamente.
-- **US4 (P4)**: Foundational. Igual que US3 para los posts publicados; usa el adaptador de Apify de US2 (T038).
+- **US3 (P3)**: Foundational (incluye el lector de Apify y sus costos). Necesita posts publicados; en pruebas se crean
+  con estado `published` directamente.
+- **US4 (P4)**: Foundational. Igual que US3 para los posts publicados; suma `engagers` al lector de Apify.
 
 ### Within Each User Story
 
@@ -235,7 +244,7 @@ por uno, o en copiar y pegar.
 
 ### Parallel Opportunities
 
-- T001–T003 en paralelo; en Foundational, T004–T008 en paralelo y después T010–T014.
+- T001–T003 en paralelo; en Foundational, T004–T010 en paralelo y después T012–T016 y T019.
 - Dentro de cada historia, las pruebas marcadas [P] en paralelo; el dominio puro en paralelo con la validación.
 
 ---
@@ -243,8 +252,8 @@ por uno, o en copiar y pegar.
 ## Parallel Example: User Story 1
 
 ```text
-T017 schedule.test.ts · T018 contract/publora.test.ts · T019 validation/studio-publora.test.ts · T021 confirm-publications.test.ts
-T022 schedule.ts · T023 validation/studio-publora.ts
+T021 schedule.test.ts · T022 contract/publora.test.ts · T023 validation/studio-publora.test.ts · T025 confirm-publications.test.ts
+T026 schedule.ts · T027 validation/studio-publora.ts
 ```
 
 ---
@@ -267,5 +276,5 @@ anteriores.
 ## Notes
 
 - [P] = otro archivo, sin dependencias pendientes.
-- Las llamadas reales a Publora y Apify solo se hacen en T066 y con el gasto aprobado por la persona.
+- Las llamadas reales a Publora y Apify solo se hacen en T067 y con el gasto aprobado por la persona.
 - Recordar las tareas T036 y T087 de la 002 al cerrar cada fase.

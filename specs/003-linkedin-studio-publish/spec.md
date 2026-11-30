@@ -266,7 +266,9 @@ clasificación, corregir una persona, clasificar las dudosas con la IA y mover a
   aviso de "se publica en LinkedIn".
 - **FR-028**: Los datos de terceros (nombres, cargos, empresas, perfiles y textos de comentarios) MUST guardarse
   cifrados y borrarse solos 30 días después de traídos; una persona agregada a las cuentas del plan (FR-025) sigue la
-  retención del plan. Las métricas propias se conservan hasta que la persona las borre.
+  retención del plan. Los comentarios y respuestas propios también se borran a los 30 días, porque guardan junto el texto
+  ajeno al que responden; lo publicado sigue en LinkedIn y el indicador semanal no se afecta. Las métricas propias se
+  conservan hasta que la persona las borre.
 - **FR-029**: Las llaves, los textos de posts, comentarios y respuestas, y los datos de terceros MUST NOT aparecer en
   los registros.
 - **FR-030**: Toda la interfaz nueva MUST estar en español, seguir el diseño actual del sitio y usarse completa en un

@@ -58,7 +58,7 @@ texto del borrador cancela una programación `scheduled` y le quita la aprobaci�
 | exception_reason | TEXT | 5–200, si se aprobó debajo del umbral |
 | status | TEXT | `draft`, `published`, `done_manual`, `failed` |
 | published_urn | TEXT | `commentUrn` de Publora |
-| created_at, updated_at | TEXT ISO | se borra 30 días después de `created_at` (FR-028) |
+| created_at, updated_at | TEXT ISO | se borra 30 días después de `created_at`: guarda el texto ajeno (FR-028) |
 
 ### `studio_received_comments`: comentarios en los posts propios
 | Campo | Tipo | Reglas |
