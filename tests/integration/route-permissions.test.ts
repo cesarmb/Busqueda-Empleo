@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
-import { maxSections, type Section } from "../../src/domain/permissions.js";
+import { adjustSectionsForRole, type Section } from "../../src/domain/permissions.js";
 import type { AppResponse } from "../../src/web/router.js";
 import { appRequest } from "../helpers/app.js";
 import { ADMIN_EMAIL, fullApp } from "../helpers/full-app.js";
@@ -16,6 +16,8 @@ interface RouteRow {
 const CONTRACT = "specs/001-job-search-portal/contracts/http-routes.md";
 /** 002: todas sus rutas son de la sección linkedin; la tabla no tiene columna de sección. */
 const STUDIO_CONTRACT = "specs/002-linkedin-studio/contracts/http-routes.md";
+/** 003: las que publican (📣) y Conectar Publora piden el permiso linkedin_publish; las demás, la sección linkedin. */
+const PUBLISH_CONTRACT = "specs/003-linkedin-studio-publish/contracts/http-routes.md";
 /** La atiende el servidor antes del enrutador (se prueba en server-headers.test.ts). */
 const SERVED_BY_SERVER = new Set(["/robots.txt"]);
 const PARAMS: Readonly<Record<string, string>> = { id: "no-existe", provider: "anthropic", tool: "apify" };
@@ -30,6 +32,14 @@ function contractRoutes(): RouteRow[] {
   for (const line of readFileSync(STUDIO_CONTRACT, "utf8").split("\n")) {
     const m = /^\| (GET|POST) \| `([^`]+)`/.exec(line);
     if (m !== null) rows.push({ method: m[1] as "GET" | "POST", path: m[2] ?? "", access: "linkedin" });
+  }
+  for (const line of readFileSync(PUBLISH_CONTRACT, "utf8").split("\n")) {
+    const m = /^\| (GET|POST) \| `([^`]+)`( 📣)?/.exec(line);
+    if (m === null) continue;
+    const path = m[2] ?? "";
+    const access: RouteRow["access"] =
+      m[3] !== undefined || path.startsWith("/connect/publora") ? "linkedin_publish" : "linkedin";
+    rows.push({ method: m[1] as "GET" | "POST", path, access });
   }
   return rows;
 }
@@ -116,7 +126,8 @@ describe("permisos de todas las rutas del contrato", () => {
 
   it("con rol usuario: entra a sus secciones y recibe 403 en las de administración", async () => {
     const { w, built } = await setup();
-    const userMax = maxSections("user");
+    // Una cuenta nueva de usuario recibe las secciones de su rol, salvo Publicar en LinkedIn, que se asigna a mano.
+    const userMax = adjustSectionsForRole("user");
     for (const r of routes.filter((x) => built(x) && x.access !== "pública")) {
       const ana = await w.login("ana@b.mx"); // sesión nueva en cada ruta: /logout la cierra
       const res = await send(ana, r);

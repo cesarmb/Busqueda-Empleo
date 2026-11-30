@@ -181,7 +181,8 @@ consentimiento y las conexiones quedan hasta que la persona los borre o un admin
 
 En el estudio de LinkedIn, la purga diaria borra los planes semanales y los borradores no aprobados 90 días
 después de que termina su semana. El perfil de voz y las historias del Story Bank quedan hasta que la persona los
-borre.
+borre. Los datos de otras personas que trae el estudio (quién interactuó, comentarios recibidos y los comentarios y
+respuestas propios, que guardan el texto ajeno) se borran a los 30 días; las métricas, junto con su post.
 
 ## Estudio de LinkedIn
 
@@ -195,15 +196,27 @@ debajo (Plan → Borrador → Calidad → Aprobado → Publicado → Medido):
    ganchos y un borrador con tu voz y tus historias; la vista previa marca dónde LinkedIn corta con "…ver más".
 3. **Calidad**: el humanizador califica de 0 a 100 con cinco indicadores (Ritmo, Datos concretos, Frases de
    relleno, Huella tipográfica y Naturalidad), sin IA y sin costo. Se aprueba con 70 o más y ningún indicador
-   debajo de 55, o con una excepción explicada.
+   debajo de 55, o con una excepción explicada. Un post aprobado se **programa** en LinkedIn con Publora: primero
+   se ve el texto exacto, la cuenta y la fecha y hora (las del plan, en hora de México); se puede mover o cancelar
+   hasta que salga. Cada 15 minutos el sitio revisa si ya salió y lo pasa a Publicado con su enlace.
+4. **Comunidad**: comentar posts de las cuentas del plan y responder los comentarios de tus posts. La IA propone de 1
+   a 3 textos con tu voz y su nota (comentarios sin mínimo de frases); publicas solo el que eliges, o lo copias y lo
+   marcas como hecho. Una meta semanal (15 por omisión) se ve en la barra.
+5. **Métricas**: impresiones, reacciones, comentarios y compartidos de cada post publicado, el total de la semana y
+   la comparación por fórmula y por tipo de contenido. Incluye **quién interactuó**, clasificado por su titular
+   (reclutador, posible cliente, colega), con un seguimiento sugerido y "Agregar a mis cuentas" del plan siguiente.
 
-Comunidad y Métricas llegan en una entrega posterior.
-
-- **Costo**: solo los botones marcados con 💲 ("Generar" y "Siguiente pregunta") llaman a tu IA y gastan tu saldo.
-  Antes hay que aceptar el consentimiento propio del estudio, aparte del del ranking.
-- **Nada se publica solo**: el texto aprobado se copia y se pega en LinkedIn.
-- **Privacidad**: la voz, las historias, los planes y los borradores se guardan cifrados, igual que el CV, y no
-  aparecen en los registros.
+- **Publicar en LinkedIn** es un permiso aparte en Administrar usuarios (lo tienen los administradores). Sin él, todo
+  funciona en copiar y pegar. Se conecta en Conectar con tu llave de Publora y eligiendo tu cuenta de LinkedIn; el
+  plan gratuito de Publora permite 15 posts al mes, 3 programados a la vez y hasta 7 días hacia adelante.
+- **Costo**: solo los botones marcados con 💲 gastan saldo: tu IA ("Generar", "Siguiente pregunta", "Proponer
+  comentarios", "Proponer respuesta", "Clasificar con IA") o tu cuenta de Apify (traer un post, posts recientes,
+  comentarios, métricas de respaldo y quién interactuó, con el costo aproximado en el botón). Antes de usar la IA hay
+  que aceptar el consentimiento del estudio, aparte del del ranking.
+- **Nada sale sin tu confirmación**: los botones que publican lo avisan ("se publica en LinkedIn"). Una prueba
+  recorre cada ruta que cuesta o publica y comprueba que sin confirmación no llama a nada.
+- **Privacidad**: la voz, las historias, los planes, los borradores y los datos de otras personas se guardan cifrados,
+  igual que el CV, y no aparecen en los registros. A la IA, el texto ajeno le llega marcado como dato.
 
 ### Atribución
 
@@ -211,4 +224,6 @@ Las fórmulas de gancho F1 a F20 son una adaptación al español, resumida y tra
 de la skill [linkedin-marketing](https://github.com/sergebulaev/linkedin-skills) de Sergey Bulaev, publicada con
 licencia MIT (Copyright (c) 2026 Sergey Bulaev; ver el
 [LICENSE](https://github.com/sergebulaev/linkedin-skills/blob/main/LICENSE) de ese repositorio). F21, los ejemplos,
-el detector del humanizador y su lista de frases de relleno se escribieron para este proyecto.
+el detector del humanizador y su lista de frases de relleno se escribieron para este proyecto. De la misma skill solo se
+tomó como referencia la forma de las API públicas de Publora y Apify, sin copiar su código; las reglas para clasificar
+a quien interactuó y los 50 titulares de prueba también son propios.

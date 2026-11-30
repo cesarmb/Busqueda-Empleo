@@ -5,6 +5,8 @@ import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { type HTMLElement, parse } from "node-html-parser";
+import { FakeHttpClient, response } from "../helpers/fakes.js";
+import { fixtureText } from "../helpers/fixture.js";
 import { ADMIN_EMAIL, fullApp } from "../helpers/full-app.js";
 
 function problems(page: string, body: string): string[] {
@@ -123,6 +125,58 @@ describe("accesibilidad básica de las pantallas", () => {
     ] as const) {
       const ratio = contrast(String(vars[fg]), String(vars[bg]));
       assert.ok(ratio >= 4.5, `${fg} sobre ${bg}: ${ratio.toFixed(2)}`);
+    }
+  });
+
+  it("003: confirmar programación, Comunidad y Métricas pasan la revisión; lo que cuesta lleva 💲 y lo que publica lo avisa (FR-027)", async () => {
+    const PUBLORA = "https://api.publora.com/api/v1";
+    const http = new FakeHttpClient().on(
+      `${PUBLORA}/platform-connections`,
+      response(200, fixtureText("publora/platform-connections.json")),
+    );
+    const w = fullApp({ http });
+    const admin = await w.login(ADMIN_EMAIL);
+    await admin.post("/connect/publora", { key: "sk_publora_prueba" });
+    await admin.post("/connect/publora/account", { platformId: "linkedin-Ab12Cd34" });
+    const text = "Hace 30 días dejé de aplicar a ciegas. Armé un portal que compara 215 vacantes con mi CV.";
+    const created = await admin.post("/linkedin/drafts", { destination: "quality", text });
+    const id = new URL(String(created.headers.location), "http://x").searchParams.get("draft") ?? "";
+    await admin.post(`/linkedin/drafts/${id}/approve-exception`, { text, reason: "Lo reviso yo, va así." });
+    const confirm = String((await admin.get(`/linkedin?phase=quality&draft=${id}&schedule=1`)).body);
+
+    // Un post publicado con su URN, con una persona que interactuó y un comentario recibido.
+    const now = w.clock.now().toISOString();
+    w.db
+      .prepare(
+        `INSERT INTO studio_schedules (id, user_id, draft_id, post_group_id, scheduled_at, status, idempotency_key, posted_urn, permalink, published_at, created_at, updated_at)
+         SELECT 'sch1', user_id, id, 'pg', ?, 'published', 'k', 'urn:li:share:7300000000000000001', 'https://www.linkedin.com/feed/update/urn:li:share:7300000000000000001/', ?, ?, ? FROM studio_drafts WHERE id = ?`,
+      )
+      .run(now, now, now, now, id);
+    w.db.prepare("UPDATE studio_drafts SET status = 'published' WHERE id = ?").run(id);
+    const pages: [string, string][] = [
+      ["confirmar programación", confirm],
+      ["Comunidad", String((await admin.get("/linkedin?phase=community")).body)],
+      ["Métricas", String((await admin.get("/linkedin?phase=metrics")).body)],
+    ];
+    assert.deepEqual(
+      pages.flatMap(([name, body]) => problems(name, body)),
+      [],
+    );
+
+    const COSTLY =
+      /\/linkedin\/(community\/(draft|fetch-post|account-posts)|drafts\/[^/]+\/(comments|metrics\/apify|engagers(\/classify)?|generate)|received\/[^/]+\/reply|interview)$/;
+    const PUBLISHES = /\/linkedin\/(drafts\/[^/]+\/schedule|interactions\/[^/]+\/publish)$/;
+    for (const [name, body] of pages) {
+      const root = parse(body);
+      for (const form of root.querySelectorAll("form")) {
+        for (const button of form.querySelectorAll("button")) {
+          const action = button.getAttribute("formaction") ?? form.getAttribute("action") ?? "";
+          if (COSTLY.test(action))
+            assert.match(button.text, /💲/, `${name}: "${button.text.trim()}" cuesta y no lo dice`);
+          if (PUBLISHES.test(action))
+            assert.match(body, /se publica en LinkedIn/, `${name}: publica sin avisar`);
+        }
+      }
     }
   });
 });

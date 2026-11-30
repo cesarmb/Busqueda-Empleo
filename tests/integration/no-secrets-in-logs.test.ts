@@ -8,6 +8,7 @@ import type { RankingProvider } from "../../src/domain/ranking-provider.js";
 import type { StudioWriter } from "../../src/domain/studio/writer-port.js";
 import { createAppServer } from "../../src/web/server.js";
 import { FakeHttpClient, response } from "../helpers/fakes.js";
+import { fixtureText } from "../helpers/fixture.js";
 import { ADMIN_EMAIL, fullApp } from "../helpers/full-app.js";
 import { multipartBody } from "../helpers/multipart.js";
 
@@ -100,7 +101,7 @@ async function start(ai: RankingProvider = leakyClaude) {
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-  return { w, server, base };
+  return { w, server, base, http };
 }
 
 function browser(base: string) {
@@ -229,6 +230,70 @@ describe("registros sin datos sensibles", () => {
       assert.ok(w.logs.length > 0, "hubo registros que revisar");
       const all = w.logs.join("\n");
       for (const secret of [...STUDIO_SECRETS, AI_KEY, ADMIN_EMAIL])
+        assert.ok(!all.includes(secret), `se filtró ${secret.slice(0, 12)}…`);
+    } finally {
+      server.close();
+    }
+  });
+
+  it("003: programar, comentar, métricas y quién interactuó, con servicios que fallan repitiendo lo recibido", async () => {
+    const { w, server, base, http } = await start(leakyStudio);
+    const PUBLORA_KEY = "sk_publora_LLAVESECRETA1234567890";
+    const THIRD = "PERSONA-AJENA-PRIVADA";
+    const echo = (status: number) => () =>
+      response(status, JSON.stringify({ error: `fallo con ${PUBLORA_KEY} ${DRAFT_TEXT} ${THIRD}` }));
+    const API = "https://api.publora.com/api/v1";
+    http
+      .on(`${API}/platform-connections`, response(200, fixtureText("publora/platform-connections.json")))
+      .on(`${API}/create-post`, echo(400))
+      .on(`${API}/linkedin-post-statistics`, echo(500))
+      .onPrefix("https://api.apify.com/v2/acts/", echo(500));
+    try {
+      const admin = browser(base);
+      await admin.login(ADMIN_EMAIL);
+      await admin.post("/connect/ai/anthropic", { key: AI_KEY });
+      await admin.post("/linkedin/consent", {});
+      await admin.post("/connect/apify", { token: APIFY_TOKEN });
+      await admin.post("/connect/publora", { key: PUBLORA_KEY });
+      await admin.post("/connect/publora/account", { platformId: "linkedin-Ab12Cd34" });
+
+      const text = `${DRAFT_TEXT}. Ayer cerré 3 entrevistas en Acme. Hoy pruebo otra cosa.`;
+      const created = await admin.post("/linkedin/drafts", { destination: "quality", text });
+      const id = new URL(created.headers.get("location") ?? "", base).searchParams.get("draft") ?? "";
+      await admin.post(`/linkedin/drafts/${id}/approve-exception`, {
+        text,
+        reason: "Lo apruebo así, está bien.",
+      });
+      // Programar: Publora rechaza repitiendo la llave y el texto.
+      const scheduled = await admin.post(`/linkedin/drafts/${id}/schedule`, {
+        date: "2026-11-27",
+        time: "09:00",
+        confirm: "yes",
+      });
+      assert.equal(scheduled.status, 503);
+      // Comentar: la IA revienta con el texto ajeno; Apify revienta al traer el post.
+      const url = "https://www.linkedin.com/feed/update/urn:li:activity:7300000000000000555/";
+      await admin.post("/linkedin/community/draft", { url, sourceText: `Post de ${THIRD}`, confirm: "yes" });
+      await admin.post("/linkedin/community/fetch-post", { url, confirm: "yes" });
+      // Métricas y quién interactuó sobre un post publicado.
+      const now = w.clock.now().toISOString();
+      w.db
+        .prepare(
+          `INSERT INTO studio_schedules (id, user_id, draft_id, post_group_id, scheduled_at, status, idempotency_key, posted_urn, permalink, published_at, created_at, updated_at)
+           SELECT 'sch1', user_id, id, 'pg', ?, 'published', 'k', 'urn:li:share:7300000000000000001', NULL, ?, ?, ? FROM studio_drafts WHERE id = ?`,
+        )
+        .run(now, now, now, now, id);
+      w.db.prepare("UPDATE studio_drafts SET status = 'published' WHERE id = ?").run(id);
+      await admin.post(`/linkedin/drafts/${id}/metrics`, {});
+      await admin.post(`/linkedin/drafts/${id}/engagers`, { confirm: "yes" });
+      await admin.get("/linkedin?phase=metrics");
+
+      assert.ok(
+        w.logs.some((l) => l.includes("publora.error")),
+        "Publora sí dejó registro, sin los datos",
+      );
+      const all = w.logs.join("\n");
+      for (const secret of [PUBLORA_KEY, AI_KEY, APIFY_TOKEN, DRAFT_TEXT, THIRD, ADMIN_EMAIL])
         assert.ok(!all.includes(secret), `se filtró ${secret.slice(0, 12)}…`);
     } finally {
       server.close();

@@ -207,12 +207,12 @@ por uno, o en copiar y pegar.
 
 ## Phase 7: Polish & Cross-Cutting Concerns
 
-- [ ] T061 [P] Ampliar tests/integration/no-secrets-in-logs.test.ts: programar, comentar, responder, métricas y quién interactuó, con servicios que fallan mostrando lo recibido, no dejan llaves, textos ni datos de terceros en los registros (FR-029)
-- [ ] T062 [P] Ampliar tests/integration/accessibility.test.ts con la confirmación de programar, Comunidad y Métricas, y que todo botón que gasta saldo lleve 💲 y todo botón que publica lleve el aviso "se publica en LinkedIn" (FR-027)
-- [ ] T063 [P] Ampliar tests/integration/route-permissions.test.ts: todas las rutas 📣 responden 403 sin `linkedin_publish` y todas las rutas nuevas responden 403 sin CSRF
-- [ ] T064 [P] Prueba en tests/integration/costly-actions-guard.test.ts que recorre **cada** ruta 💲 y 📣 de contracts/http-routes.md, con una lista que se compara contra el contrato para que una ruta nueva sin prueba falle: sin `confirm=yes` responde 422 y la IA, Apify y Publora falsos registran cero llamadas (constitución 1.1.0, FR-026, SC-001)
-- [ ] T065 [P] Actualizar README.md: Publora y Apify en el estudio, permiso "Publicar en LinkedIn", costos y retención a 30 días
-- [ ] T066 Revisión visual en el navegador a 1280 px y 375 px de la confirmación, Comunidad, Métricas y quién interactuó (SC-008), con corrección de lo que falle
+- [X] T061 [P] Ampliar tests/integration/no-secrets-in-logs.test.ts: programar, comentar, responder, métricas y quién interactuó, con servicios que fallan mostrando lo recibido, no dejan llaves, textos ni datos de terceros en los registros (FR-029)
+- [X] T062 [P] Ampliar tests/integration/accessibility.test.ts con la confirmación de programar, Comunidad y Métricas, y que todo botón que gasta saldo lleve 💲 y todo botón que publica lleve el aviso "se publica en LinkedIn" (FR-027)
+- [X] T063 [P] Ampliar tests/integration/route-permissions.test.ts: todas las rutas 📣 responden 403 sin `linkedin_publish` y todas las rutas nuevas responden 403 sin CSRF
+- [X] T064 [P] Prueba en tests/integration/costly-actions-guard.test.ts que recorre **cada** ruta 💲 y 📣 de contracts/http-routes.md, con una lista que se compara contra el contrato para que una ruta nueva sin prueba falle: sin `confirm=yes` responde 422 y la IA, Apify y Publora falsos registran cero llamadas (constitución 1.1.0, FR-026, SC-001)
+- [X] T065 [P] Actualizar README.md: Publora y Apify en el estudio, permiso "Publicar en LinkedIn", costos y retención a 30 días
+- [X] T066 Revisión visual en el navegador a 1280 px y 375 px de la confirmación, Comunidad, Métricas y quién interactuó (SC-008), con corrección de lo que falle
 - [ ] T067 Correr las puertas (`npm run typecheck`, `npm run lint`, `npm test`, `npm run test:coverage`) y el recorrido de quickstart.md con llaves reales y el gasto aprobado por la persona; cronometrar SC-002 y SC-004
 - [ ] T068 Tomar una instantánea del volumen (`fly volumes snapshots create`), desplegar a Fly.io (`fly deploy --local-only --ha=false`), confirmar la migración 006 en producción y subir los commits a GitHub
 

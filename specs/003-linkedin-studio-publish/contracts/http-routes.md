@@ -18,7 +18,9 @@ de que sin confirmación no hay llamada (FR-026, SC-001).
 |---|---|---|
 | POST | `/connect/publora` | Guarda la llave cifrada tras validarla con `GET /platform-connections` (FR-001). Requiere `linkedin_publish` |
 | POST | `/connect/publora/account` | Elige la cuenta de LinkedIn (`platformId`) entre las de la llave (FR-002) |
-| POST | `/connect/publora/delete` | Retira la llave; las programaciones vigentes se mantienen en Publora y se avisa |
+
+Para retirar la llave se usa la ruta de siempre, `POST /connect/:tool/disconnect` con `tool=publora`; las programaciones
+vigentes siguen en Publora.
 
 ## Programar (historia 1)
 
