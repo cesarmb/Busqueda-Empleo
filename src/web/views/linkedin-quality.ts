@@ -1,6 +1,7 @@
 // Centro de calidad del estudio (002, historia 1, FR-020 a FR-026). Funciona sin JavaScript (el servidor califica
 // al guardar); con JavaScript, la nota y el resaltado se actualizan mientras se escribe.
 import type { Draft } from "../../domain/studio/types.js";
+import { findings } from "../../shared/humanizer/findings.js";
 import { PARTS, type Score, scoreText } from "../../shared/humanizer/score.js";
 import type { SessionContext } from "../router.js";
 import { escapeHtml, html, raw, type SafeHtml } from "./html.js";
@@ -22,7 +23,15 @@ function marksLayer(text: string, score: Score): SafeHtml {
   return raw(`${out}${escapeHtml(text.slice(at))}\n`);
 }
 
-function scorePanel(score: Score | null): SafeHtml {
+/** La lista de lo marcado, leída por lectores de pantalla y visible en el celular. */
+export function findingsList(text: string, score: Score | null): SafeHtml {
+  const found = score === null ? { items: [], more: 0 } : findings(text, score.marks);
+  return html`<ul id="quality-findings" class="findings" aria-live="polite" aria-label="Lo que encontramos">${found.items.map(
+    (f) => html`<li><q>${f.fragment}</q> ${f.reason}. <span class="note">${f.suggestion}</span></li>`,
+  )}${found.more === 0 ? "" : html`<li class="note">y ${found.more} más</li>`}</ul>`;
+}
+
+function scorePanel(score: Score | null, text: string): SafeHtml {
   const value = (n: number | undefined) => (score === null || n === undefined ? "0" : String(n));
   return html`<aside class="score-panel" aria-label="Puntuación humana">
     <p class="score-total"><span class="lb">Puntuación humana</span>
@@ -37,6 +46,7 @@ function scorePanel(score: Score | null): SafeHtml {
       )}
     </ul>
     <ul id="quality-missing" class="missing" aria-live="polite">${(score?.missing ?? []).map((m) => html`<li>${m}</li>`)}</ul>
+    ${findingsList(text, score)}
   </aside>`;
 }
 
@@ -85,7 +95,7 @@ export function qualityPhase(session: SessionContext, draft: Draft | undefined):
     <form method="post" action="/linkedin/drafts" class="quality-form">${csrf(session)}
       <input type="hidden" name="destination" value="quality">
       ${editor("", null, "es")}
-      ${scorePanel(null)}
+      ${scorePanel(null, "")}
       <p class="actions"><button type="submit">Guardar y revisar</button></p>
     </form>`;
   }
@@ -96,7 +106,7 @@ export function qualityPhase(session: SessionContext, draft: Draft | undefined):
     ${unsupportedNotice(draft)}
     <form method="post" action="${action("")}" class="quality-form">${csrf(session)}
       ${editor(draft.content.text, score, draft.language)}
-      ${scorePanel(score)}
+      ${scorePanel(score, draft.content.text)}
       <p class="actions">
         <button type="submit" class="secondary">Guardar cambios</button>
         <button type="submit" class="secondary" formaction="${action("/clean")}">Limpiar lo mecánico</button>

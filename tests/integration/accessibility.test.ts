@@ -1,7 +1,9 @@
 // T129: accesibilidad básica de todas las pantallas: idioma, un solo h1, salto al contenido, campos con
 // etiqueta, botones con texto y menú lateral navegable con teclado (enlaces reales).
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
+import { fileURLToPath } from "node:url";
 import { type HTMLElement, parse } from "node-html-parser";
 import { ADMIN_EMAIL, fullApp } from "../helpers/full-app.js";
 
@@ -68,10 +70,72 @@ describe("accesibilidad básica de las pantallas", () => {
       ["/admin/users", String((await admin.get("/admin/users")).body)],
       ["/admin/users/:id/erase", String((await admin.get(`/admin/users/${ana}/erase`)).body)],
     ];
+    // 002: las tres fases del estudio, con voz, historias, plan y un borrador en Creación y otro en Calidad.
+    await admin.post("/linkedin/voice", { whoIAm: "Desarrollador Java", wordsIUse: "Java" });
+    await admin.post("/linkedin/stories", { topic: "number", answer: "45 a 6 minutos" });
+    const idea = await admin.post("/linkedin/drafts", { idea: "Mi idea", formula: "F4", language: "es" });
+    const inQuality = await admin.post("/linkedin/drafts", {
+      destination: "quality",
+      text: "En el mundo actual, la sinergia lo es todo — sin duda. Hoy cerré 3 entrevistas.",
+    });
+    pages.push(
+      ["/linkedin (Estrategia)", String((await admin.get("/linkedin?phase=strategy")).body)],
+      ["/linkedin (Creación)", String((await admin.get(String(idea.headers.location))).body)],
+      ["/linkedin (Calidad)", String((await admin.get(String(inQuality.headers.location))).body)],
+    );
     const anaClient = await w.login("ana@b.mx");
     pages.push(["403", String((await anaClient.get("/admin/users")).body)]);
 
     const all = pages.flatMap(([name, body]) => problems(name, body));
     assert.deepEqual(all, []);
   });
+
+  it("estudio: foco visible, resaltado leído como texto y contraste de los colores nuevos", async () => {
+    const css = readFileSync(fileURLToPath(new URL("../../../public/css/app.css", import.meta.url)), "utf8");
+    for (const target of ["button", "a", "input", "select", "textarea", "summary"])
+      assert.match(css, new RegExp(`(^|[,\\s])${target}:focus-visible`, "m"), `foco visible en ${target}`);
+
+    const w = fullApp();
+    const admin = await w.login(ADMIN_EMAIL);
+    const res = await admin.post("/linkedin/drafts", {
+      destination: "quality",
+      text: "En el mundo actual, la sinergia lo es todo — sin duda. Hoy cerré 3 entrevistas.",
+    });
+    const root = parse(String((await admin.get(String(res.headers.location))).body));
+    const layer = root.querySelector("#quality-marks");
+    assert.equal(layer?.getAttribute("aria-hidden"), "true", "la capa de color es decorativa");
+    const list = root.querySelector("#quality-findings");
+    assert.ok(list !== null, "hay una lista de hallazgos");
+    assert.equal(list?.getAttribute("aria-live"), "polite");
+    assert.ok((list?.querySelectorAll("li").length ?? 0) > 0, "la lista trae lo marcado");
+    assert.match(list?.text ?? "", /—|raya/i, "nombra la raya larga");
+
+    // Contraste WCAG AA (4.5:1) de los colores de texto nuevos sobre las superficies del sitio.
+    const vars = Object.fromEntries(
+      [...css.matchAll(/--([a-z0-9-]+):\s*(#[0-9a-f]{6})/gi)].map((m) => [m[1], m[2]]),
+    );
+    for (const [fg, bg] of [
+      ["accent", "surface"],
+      ["accent", "bg"],
+      ["muted", "surface"],
+      ["muted", "surface-2"],
+      ["text", "surface-2"],
+    ] as const) {
+      const ratio = contrast(String(vars[fg]), String(vars[bg]));
+      assert.ok(ratio >= 4.5, `${fg} sobre ${bg}: ${ratio.toFixed(2)}`);
+    }
+  });
 });
+
+function luminance(hex: string): number {
+  const [r, g, b] = [1, 3, 5].map((i) => {
+    const c = Number.parseInt(hex.slice(i, i + 2), 16) / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * (r ?? 0) + 0.7152 * (g ?? 0) + 0.0722 * (b ?? 0);
+}
+
+function contrast(a: string, b: string): number {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return ((hi ?? 0) + 0.05) / ((lo ?? 0) + 0.05);
+}

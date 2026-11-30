@@ -201,10 +201,10 @@ borradores usan sin inventar datos.
 
 ## Phase 7: Polish & Cross-Cutting Concerns
 
-- [ ] T083 [P] Prueba en tests/integration/no-secrets-in-logs.test.ts: generar, entrevistar, calificar y aprobar no dejan voz, historias, ideas, borradores ni llaves en los registros (FR-028)
-- [ ] T084 [P] Prueba en tests/integration/accessibility.test.ts para la pantalla del estudio: un solo h1, etiquetas en todos los campos, foco visible, marcas del resaltado anunciadas y contraste de los nuevos colores
-- [ ] T085 [P] Agregar a README.md la sección del estudio y la atribución de `linkedin-marketing` (MIT, autor y enlace a su licencia)
-- [ ] T086 Revisión visual en el navegador a 1280 px y 375 px de las tres fases y el tablero (SC-006), con corrección de lo que falle
+- [X] T083 [P] Prueba en tests/integration/no-secrets-in-logs.test.ts: generar, entrevistar, calificar y aprobar no dejan voz, historias, ideas, borradores ni llaves en los registros (FR-028)
+- [X] T084 [P] Prueba en tests/integration/accessibility.test.ts para la pantalla del estudio: un solo h1, etiquetas en todos los campos, foco visible, marcas del resaltado anunciadas y contraste de los nuevos colores
+- [X] T085 [P] Agregar a README.md la sección del estudio y la atribución de `linkedin-marketing` (MIT, autor y enlace a su licencia)
+- [X] T086 Revisión visual en el navegador a 1280 px y 375 px de las tres fases y el tablero (SC-006), con corrección de lo que falle
 - [ ] T087 Correr las puertas (`npm run typecheck`, `npm run lint`, `npm test`, `npm run test:coverage`) y el recorrido manual de quickstart.md; correr `npm run bench` (SC-001) y cronometrar de idea a borrador aprobado y copiado (SC-003, menos de 10 min)
 - [ ] T088 Desplegar a Fly.io (`fly deploy --local-only --ha=false`), confirmar la migración 005 en producción y subir los commits a GitHub
 

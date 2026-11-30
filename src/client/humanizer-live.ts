@@ -3,7 +3,7 @@
 // el servidor vuelve a calificar al aprobar. Recibe el DOM y los temporizadores por parámetro para probarla.
 import { scoreText } from "../shared/humanizer/score.js";
 import type { HumanizerLanguage } from "../shared/humanizer/types.js";
-import { highlightHtml, missingHtml, scoreView } from "./humanizer-live-model.js";
+import { findingsHtml, highlightHtml, missingHtml, scoreView } from "./humanizer-live-model.js";
 
 export const LIVE_DELAY_MS = 150;
 
@@ -43,6 +43,8 @@ export function startHumanizerLive(deps: LiveDeps): boolean {
     const view = scoreView(score);
     const marks = $("#quality-marks");
     if (marks !== null) marks.innerHTML = highlightHtml(text, score.marks);
+    const found = $("#quality-findings");
+    if (found !== null) found.innerHTML = findingsHtml(text, score.marks);
     const total = $('[data-score="total"]');
     if (total !== null) total.textContent = view.total;
     for (const bar of view.bars) {

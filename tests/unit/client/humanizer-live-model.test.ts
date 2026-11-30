@@ -1,7 +1,7 @@
 // 002, FR-021 y FR-023: lógica pura de la calificación en vivo (resaltado y lo que se pinta).
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { highlightHtml, scoreView } from "../../../src/client/humanizer-live-model.js";
+import { findingsHtml, highlightHtml, scoreView } from "../../../src/client/humanizer-live-model.js";
 import { scoreText } from "../../../src/shared/humanizer/score.js";
 
 describe("modelo del humanizador en vivo", () => {
@@ -35,5 +35,22 @@ describe("modelo del humanizador en vivo", () => {
     for (const bar of view.bars) assert.ok(bar.low === bar.value < 55);
     assert.ok(view.missing.length > 0);
     assert.match(view.total, /^\d{1,3}$/);
+  });
+});
+
+describe("lista de hallazgos en vivo", () => {
+  it("escapa lo que escribió la persona y cuenta lo que no cabe", () => {
+    const text = "<b>hola</b> mundo";
+    const marks = Array.from({ length: 10 }, (_, i) => ({
+      start: 0,
+      end: 11,
+      kind: "cliche" as const,
+      reason: `motivo ${i}`,
+      suggestion: "<script>",
+    }));
+    const out = findingsHtml(text, marks);
+    assert.ok(!out.includes("<b>") && !out.includes("<script>"), "no inyecta HTML");
+    assert.ok(out.includes("&lt;b&gt;hola&lt;/b&gt;"));
+    assert.match(out, /y 2 más/);
   });
 });

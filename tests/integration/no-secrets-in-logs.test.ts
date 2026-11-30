@@ -5,6 +5,7 @@ import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import type { PortalAdapter } from "../../src/adapters/portals/types.js";
 import type { RankingProvider } from "../../src/domain/ranking-provider.js";
+import type { StudioWriter } from "../../src/domain/studio/writer-port.js";
 import { createAppServer } from "../../src/web/server.js";
 import { FakeHttpClient, response } from "../helpers/fakes.js";
 import { ADMIN_EMAIL, fullApp } from "../helpers/full-app.js";
@@ -50,13 +51,32 @@ const leakyClaude: RankingProvider = {
   },
 };
 
-async function start() {
+// 002, FR-028: lo que la persona escribe en el estudio tampoco llega a los registros.
+const VOICE_TEXT = "VOZ-PRIVADA-DE-ANA";
+const STORY_TEXT = "HISTORIA-PRIVADA-DE-ANA";
+const IDEA_TEXT = "IDEA-PRIVADA-DE-ANA";
+const DRAFT_TEXT = "BORRADOR-PRIVADO-DE-ANA";
+const STUDIO_SECRETS = [VOICE_TEXT, STORY_TEXT, IDEA_TEXT, DRAFT_TEXT];
+
+/** IA del estudio que revienta con todo lo que recibió, como haría un SDK descuidado. */
+const leakyStudio: RankingProvider & StudioWriter = {
+  ...leakyClaude,
+  draftPost: async (apiKey, request) => {
+    throw new Error(`fallo ${apiKey} ${request.idea} ${request.voice?.whoIAm} ${request.stories[0]?.answer}`);
+  },
+  nextQuestion: async () => ({
+    ok: true,
+    value: { topic: "lesson", question: "¿Qué aprendiste en tu último proyecto?" },
+  }),
+};
+
+async function start(ai: RankingProvider = leakyClaude) {
   const http = new FakeHttpClient()
     .on("https://api.apify.com/v2/users/me", response(200, JSON.stringify({ data: { id: "u1" } })))
     .on("https://oauth2.googleapis.com/token", response(200, JSON.stringify({ access_token: ACCESS_TOKEN })));
   const w = fullApp({
     http,
-    aiProviders: new Map([["anthropic", leakyClaude]]),
+    aiProviders: new Map([["anthropic", ai]]),
     portalAdapters: [fakeLinkedIn],
   });
   // Una ruta que revienta con datos sensibles, para probar el registro de errores no atrapados.
@@ -153,6 +173,54 @@ describe("registros sin datos sensibles", () => {
       const all = w.logs.join("\n");
       for (const secret of SECRETS) assert.ok(!all.includes(secret), `se filtró ${secret.slice(0, 12)}…`);
       assert.match(all, /http\.unhandled/);
+    } finally {
+      server.close();
+    }
+  });
+
+  it("estudio: voz, entrevista, generar con IA que falla, calificar y aprobar", async () => {
+    const { w, server, base } = await start(leakyStudio);
+    try {
+      const admin = browser(base);
+      await admin.login(ADMIN_EMAIL);
+      await admin.post("/connect/ai/anthropic", { key: AI_KEY });
+      await admin.post("/linkedin/consent", {});
+      await admin.post("/linkedin/voice", { whoIAm: VOICE_TEXT, tone: "Directo" });
+      assert.equal((await admin.post("/linkedin/interview", {})).status, 200);
+      const next = await admin.post("/linkedin/interview", {
+        topic: "lesson",
+        question: "¿Qué aprendiste en tu último proyecto?",
+        answer: STORY_TEXT,
+      });
+      assert.equal(next.status, 200);
+      const created = await admin.post("/linkedin/drafts", {
+        idea: IDEA_TEXT,
+        formula: "F4",
+        language: "es",
+      });
+      const id = new URL(created.headers.get("location") ?? "", base).searchParams.get("draft") ?? "";
+      assert.equal((await admin.post(`/linkedin/drafts/${id}/generate`, {})).status, 503);
+      const text = `${DRAFT_TEXT}. Ayer cerré 3 entrevistas en Acme. Hoy pruebo otra cosa.`;
+      await admin.post(`/linkedin/drafts/${id}/to-quality`, { text });
+      assert.equal((await admin.post("/linkedin/score", { text })).status, 200);
+      await admin.post(`/linkedin/drafts/${id}/approve-exception`, {
+        text,
+        reason: `Lo apruebo: ${DRAFT_TEXT}`,
+      });
+      assert.equal((await admin.get(`/linkedin?phase=quality&draft=${id}`)).status, 200);
+      const row = w.db.prepare("SELECT status FROM studio_drafts WHERE id = ?").get(id);
+      assert.equal(row?.status, "approved", "el flujo llegó a la aprobación");
+      assert.equal(
+        w.db.prepare("SELECT COUNT(*) AS n FROM studio_stories").get()?.n,
+        1,
+        "guardó la historia",
+      );
+      // Una falla sin atrapar a mitad del flujo tampoco deja nada privado.
+      assert.equal((await fetch(`${base}/revienta`)).status, 500);
+      assert.ok(w.logs.length > 0, "hubo registros que revisar");
+      const all = w.logs.join("\n");
+      for (const secret of [...STUDIO_SECRETS, AI_KEY, ADMIN_EMAIL])
+        assert.ok(!all.includes(secret), `se filtró ${secret.slice(0, 12)}…`);
     } finally {
       server.close();
     }

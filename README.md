@@ -178,3 +178,37 @@ restauración una vez antes de abrir el sitio a invitados.
 Una purga diaria borra búsquedas, vacantes y exportaciones de más de 30 días, eventos de salud de portales de
 más de 30 días, sesiones vencidas y estados de OAuth caducados. La auditoría se conserva. El CV, el
 consentimiento y las conexiones quedan hasta que la persona los borre o un administrador elimine sus datos.
+
+En el estudio de LinkedIn, la purga diaria borra los planes semanales y los borradores no aprobados 90 días
+después de que termina su semana. El perfil de voz y las historias del Story Bank quedan hasta que la persona los
+borre.
+
+## Estudio de LinkedIn
+
+La sección **LinkedIn** (permiso propio en Administrar usuarios) organiza la semana en fases, con un tablero
+debajo (Plan → Borrador → Calidad → Aprobado → Publicado → Medido):
+
+1. **Estrategia**: perfil de voz (importa y exporta `voice.md`), entrevista con la IA que guarda historias en el
+   Story Bank, y plan semanal de 7 días con 10 cuentas para interactuar (importa y exporta `plan.md`). Cada día
+   con post crea una tarjeta en el tablero.
+2. **Creación**: un post a partir de una idea o de una tarjeta, con una de 21 fórmulas de gancho. La IA propone 3
+   ganchos y un borrador con tu voz y tus historias; la vista previa marca dónde LinkedIn corta con "…ver más".
+3. **Calidad**: el humanizador califica de 0 a 100 con cinco indicadores (Ritmo, Datos concretos, Frases de
+   relleno, Huella tipográfica y Naturalidad), sin IA y sin costo. Se aprueba con 70 o más y ningún indicador
+   debajo de 55, o con una excepción explicada.
+
+Comunidad y Métricas llegan en una entrega posterior.
+
+- **Costo**: solo los botones marcados con 💲 ("Generar" y "Siguiente pregunta") llaman a tu IA y gastan tu saldo.
+  Antes hay que aceptar el consentimiento propio del estudio, aparte del del ranking.
+- **Nada se publica solo**: el texto aprobado se copia y se pega en LinkedIn.
+- **Privacidad**: la voz, las historias, los planes y los borradores se guardan cifrados, igual que el CV, y no
+  aparecen en los registros.
+
+### Atribución
+
+Las fórmulas de gancho F1 a F20 son una adaptación al español, resumida y traducida, de `references/hook-formulas.md`
+de la skill [linkedin-marketing](https://github.com/sergebulaev/linkedin-skills) de Sergey Bulaev, publicada con
+licencia MIT (Copyright (c) 2026 Sergey Bulaev; ver el
+[LICENSE](https://github.com/sergebulaev/linkedin-skills/blob/main/LICENSE) de ese repositorio). F21, los ejemplos,
+el detector del humanizador y su lista de frases de relleno se escribieron para este proyecto.

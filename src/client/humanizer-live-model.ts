@@ -1,4 +1,6 @@
 // Lógica pura del humanizador en vivo (002, FR-021, FR-023): el HTML de la capa de resaltado y lo que se pinta.
+
+import { findings } from "../shared/humanizer/findings.js";
 import { PARTS, type Score } from "../shared/humanizer/score.js";
 import type { Mark } from "../shared/humanizer/types.js";
 
@@ -54,4 +56,15 @@ export function scoreView(score: Score): ScoreView {
 
 export function missingHtml(missing: readonly string[]): string {
   return missing.map((m) => `<li>${escapeHtml(m)}</li>`).join("");
+}
+
+/** La misma lista de hallazgos que pinta el servidor (findingsList), para actualizarla mientras se escribe. */
+export function findingsHtml(text: string, marks: readonly Mark[]): string {
+  const found = findings(text, marks);
+  const items = found.items.map(
+    (f) =>
+      `<li><q>${escapeHtml(f.fragment)}</q> ${escapeHtml(f.reason)}. <span class="note">${escapeHtml(f.suggestion)}</span></li>`,
+  );
+  if (found.more > 0) items.push(`<li class="note">y ${found.more} más</li>`);
+  return items.join("");
 }
