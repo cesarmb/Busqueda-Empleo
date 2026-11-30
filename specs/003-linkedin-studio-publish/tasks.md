@@ -151,9 +151,9 @@ por uno, o en copiar y pegar.
 
 ### Pruebas (primero, en rojo)
 
-- [ ] T043 [P] [US3] Pruebas en tests/unit/domain/studio/metrics.test.ts: última lectura por post, total de la semana, promedio por fórmula y por tipo de contenido con cuántos posts respaldan cada promedio, y datos faltantes (FR-019)
-- [ ] T044 [P] [US3] Pruebas de contrato de `statistics` en tests/contract/publora.test.ts (`queryTypes: "ALL"`, métricas nulas, 403) y de las métricas con `post` en tests/contract/apify-linkedin.test.ts
-- [ ] T045 [US3] Pruebas en tests/integration/studio-metrics.test.ts:
+- [X] T043 [P] [US3] Pruebas en tests/unit/domain/studio/metrics.test.ts: última lectura por post, total de la semana, promedio por fórmula y por tipo de contenido con cuántos posts respaldan cada promedio, y datos faltantes (FR-019)
+- [X] T044 [P] [US3] Pruebas de contrato de `statistics` en tests/contract/publora.test.ts (`queryTypes: "ALL"`, métricas nulas, 403) y de las métricas con `post` en tests/contract/apify-linkedin.test.ts
+- [X] T045 [US3] Pruebas en tests/integration/studio-metrics.test.ts:
   - La lectura sin costo con Publora guarda fecha y fuente y pasa la tarjeta a Medido.
   - Una segunda lectura conserva ambas.
   - El respaldo con Apify sin `confirm=yes` responde 422 y no llama.
@@ -163,11 +163,11 @@ por uno, o en copiar y pegar.
 
 ### Implementación
 
-- [ ] T046 [P] [US3] Crear src/domain/studio/metrics.ts
-- [ ] T047 [US3] Agregar `statistics` a src/adapters/publora.ts
-- [ ] T048 [US3] Crear src/web/handlers/linkedin-metrics.ts con `metrics` y `metrics/apify`, y marcar "ya no está en LinkedIn" cuando el post no exista
-- [ ] T049 [US3] Crear src/web/views/linkedin-metrics.ts (tabla por post, total de la semana, comparación) y el resumen en la barra de fases
-- [ ] T050 [US3] Estilos de Métricas en public/css/app.css (tablas desplazables dentro de sí mismas a 375 px)
+- [X] T046 [P] [US3] Crear src/domain/studio/metrics.ts
+- [X] T047 [US3] Agregar `statistics` a src/adapters/publora.ts
+- [X] T048 [US3] Crear src/web/handlers/linkedin-metrics.ts con `metrics` y `metrics/apify`, y marcar "ya no está en LinkedIn" cuando el post no exista
+- [X] T049 [US3] Crear src/web/views/linkedin-metrics.ts (tabla por post, total de la semana, comparación) y el resumen en la barra de fases
+- [X] T050 [US3] Estilos de Métricas en public/css/app.css (tablas desplazables dentro de sí mismas a 375 px)
 
 **Checkpoint**: las historias 1 a 3 funcionan cada una por su lado.
 

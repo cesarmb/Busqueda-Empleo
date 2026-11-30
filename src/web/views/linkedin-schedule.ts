@@ -123,6 +123,8 @@ export function publishingMessage(failure: PublishingError): {
       return { status: 409, text: "Publora ya no deja cambiar ese post: está publicándose o ya salió." };
     case "not_found":
       return { status: 409, text: "Publora ya no tiene ese post." };
+    case "not_supported":
+      return { status: 422, text: "Tu plan de Publora no incluye esa función." };
     case "too_long":
       return { status: 422, text: "El texto es más largo de lo que LinkedIn permite." };
     case "rate_limited":

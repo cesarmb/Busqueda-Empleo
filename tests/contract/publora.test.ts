@@ -205,4 +205,32 @@ describe("Publora", () => {
       queryTypes: "ALL",
     });
   });
+
+  it("estadísticas: las que LinkedIn no da quedan nulas; un post que ya no existe es not_found", async () => {
+    const empty = new FakeHttpClient().on(
+      `${API}/linkedin-post-statistics`,
+      response(200, '{"success":true,"metrics":null}'),
+    );
+    assert.deepEqual(await service(empty).statistics(KEY, "linkedin-Ab12Cd34", "urn:li:share:1", signal()), {
+      ok: true,
+      value: { impressions: null, membersReached: null, reactions: null, comments: null, reshares: null },
+    });
+    const gone = new FakeHttpClient().on(
+      `${API}/linkedin-post-statistics`,
+      response(404, '{"error":"Post not found"}'),
+    );
+    assert.deepEqual(await service(gone).statistics(KEY, "linkedin-Ab12Cd34", "urn:li:share:1", signal()), {
+      ok: false,
+      error: "not_found",
+    });
+    const denied = new FakeHttpClient().on(
+      `${API}/linkedin-post-statistics`,
+      response(403, '{"error":"API access is not enabled for this account"}'),
+    );
+    // Un 403 aquí es el plan de Publora sin estadísticas, no una llave mala: no debe vencer la conexión.
+    assert.deepEqual(await service(denied).statistics(KEY, "linkedin-Ab12Cd34", "urn:li:share:1", signal()), {
+      ok: false,
+      error: "not_supported",
+    });
+  });
 });

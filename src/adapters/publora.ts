@@ -70,6 +70,9 @@ export function createPubloraService(deps: {
   const report = deps.report ?? (() => {});
   /** Fallas de red o 5xx: las únicas que vale la pena reintentar. */
   const transient = new WeakSet<object>();
+  /** Fallas que vinieron de un 401: la llave sí es mala. */
+  const unauthorized = new WeakSet<object>();
+  const isUnauthorized = (failure: object) => unauthorized.has(failure);
   const passing = (failure: Failure): Failure => {
     transient.add(failure);
     return failure;
@@ -112,7 +115,9 @@ export function createPubloraService(deps: {
       status: res.status,
       ...(/^[A-Z][A-Z_]{2,60}$/.test(code) ? { code } : {}),
     });
-    return res.status >= 500 ? passing(mapError(res)) : mapError(res);
+    const failure = res.status >= 500 ? passing(mapError(res)) : mapError(res);
+    if (res.status === 401) unauthorized.add(failure);
+    return failure;
   }
 
   const invalid = (operation: string): Failure => {
@@ -227,7 +232,11 @@ export function createPubloraService(deps: {
         },
         signal,
       );
-      return out.ok ? { ok: true, value: parseMetrics(out.res.body) } : out;
+      if (out.ok) return { ok: true, value: parseMetrics(out.res.body) };
+      // Aquí un 403 genérico es el plan sin estadísticas, no una llave mala: la conexión no debe vencer.
+      return out.error === "invalid_key" && !isUnauthorized(out)
+        ? { ok: false, error: "not_supported" }
+        : out;
     },
   };
   return service;

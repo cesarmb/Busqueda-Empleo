@@ -1263,6 +1263,8 @@ main:focus {
 
 /* La tabla de cuentas se desplaza dentro de sí misma en celular. */
 .table-wrap {
+  /* Contiene el texto oculto (position: absolute) de sus celdas: si no, se sale y desplaza la página. */
+  position: relative;
   overflow-x: auto;
 }
 
@@ -1612,6 +1614,68 @@ main:focus {
   gap: var(--space-2);
   align-items: baseline;
   font-size: var(--text-sm);
+}
+
+/* 003, Métricas: tabla por post con el total de la semana y las comparaciones. Se desplaza dentro de sí misma. */
+.metrics-table {
+  width: 100%;
+  min-width: 40rem;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+
+.metrics-table th,
+.metrics-table td {
+  padding: var(--space-2);
+  text-align: right;
+  vertical-align: top;
+  border-bottom: 1px solid var(--border);
+}
+
+.metrics-table th[scope="row"],
+.metrics-table thead th:first-child {
+  text-align: left;
+  font-weight: 500;
+}
+
+.metrics-table th[scope="row"] {
+  min-width: 13rem;
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--text);
+}
+
+.metrics-table th[scope="row"] small {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.metrics-table td {
+  font-family: var(--font-mono);
+}
+
+.metrics-table tfoot th,
+.metrics-table tfoot td {
+  font-weight: 600;
+  border-top: 2px solid var(--text);
+  border-bottom: 0;
+}
+
+.metrics-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  font-family: var(--font-sans);
+}
+
+.metrics-actions button {
+  white-space: nowrap;
 }
 
 /* Centro de calidad: el editor con su capa de resaltado detrás, y la nota a un lado. */

@@ -9,6 +9,8 @@ export type PublishingError =
   | { readonly error: "not_editable" }
   | { readonly error: "not_found" }
   | { readonly error: "too_long" }
+  /** El plan de Publora no da esta función (por ejemplo, estadísticas). */
+  | { readonly error: "not_supported" }
   | { readonly error: "rate_limited"; readonly retryAfter?: number }
   | { readonly error: "unavailable" };
 

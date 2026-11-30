@@ -83,15 +83,6 @@ function phaseSteps(input: StudioPageInput): SafeHtml {
   </ol></nav>`;
 }
 
-/** Comunidad y Métricas trabajan sobre posts publicados; mientras su historia no llegue, dicen qué harán. */
-export function upcomingPhase(phase: "community" | "metrics"): SafeHtml {
-  return phase === "community"
-    ? html`<p class="note">Aquí vas a comentar los posts de tus cuentas del plan y responder los comentarios de tus
-      posts, aprobando cada texto antes de que salga.</p>`
-    : html`<p class="note">Aquí vas a ver las reacciones, comentarios, compartidos e impresiones de tus posts
-      publicados, y qué fórmula te funciona mejor.</p>`;
-}
-
 /** Aviso para aceptar el consentimiento del estudio antes de cualquier llamada a la IA (FR-015a). */
 export function studioConsent(input: StudioPageInput): SafeHtml {
   if (input.provider === null) {

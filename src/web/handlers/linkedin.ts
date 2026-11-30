@@ -24,6 +24,7 @@ import { aiTool, type ConnectionsRepo } from "../../storage/repositories/connect
 import type { ConsentsRepo } from "../../storage/repositories/consents.js";
 import type { StudioDraftsRepo } from "../../storage/repositories/studio-drafts.js";
 import type { StudioInteractionsRepo } from "../../storage/repositories/studio-interactions.js";
+import type { StudioMetricsRepo } from "../../storage/repositories/studio-metrics.js";
 import type { StudioReceivedRepo } from "../../storage/repositories/studio-received.js";
 import type { StudioSchedulesRepo } from "../../storage/repositories/studio-schedules.js";
 import type { StudioSettingsRepo } from "../../storage/repositories/studio-settings.js";
@@ -41,7 +42,7 @@ import { parsePlanForm } from "../../validation/studio-plan.js";
 import { checkVoice, isStoryTopic, parseStoryForm, parseVoiceForm } from "../../validation/studio-voice.js";
 import { parseMultipart } from "../multipart.js";
 import type { AppResponse, AuthedRouteContext, Router } from "../router.js";
-import { STUDIO_PHASES, type StudioPhase, studioPage, upcomingPhase } from "../views/linkedin.js";
+import { STUDIO_PHASES, type StudioPhase, studioPage } from "../views/linkedin.js";
 import { createPhase } from "../views/linkedin-create.js";
 import { QUALITY_SCRIPT, qualityPhase } from "../views/linkedin-quality.js";
 import { publishingMessage, publishPanel } from "../views/linkedin-schedule.js";
@@ -54,6 +55,7 @@ import {
   communityIndicator,
   registerCommunityRoutes,
 } from "./linkedin-community.js";
+import { metricsContent, metricsIndicator, registerMetricsRoutes } from "./linkedin-metrics.js";
 import { hasStudioConsent } from "./studio-consent.js";
 
 /** Lo que una ruta impone al pintar: la fase, el borrador abierto y lo ya escrito en Comunidad. */
@@ -81,6 +83,7 @@ export interface StudioDeps {
   readonly schedules: StudioSchedulesRepo;
   readonly interactions: StudioInteractionsRepo;
   readonly received: StudioReceivedRepo;
+  readonly metrics: StudioMetricsRepo;
   /** Llaves de idempotencia de cada programación (research R5). */
   readonly newKey: () => string;
 }
@@ -191,7 +194,7 @@ export function registerLinkedinRoutes(router: Router, deps: StudioDeps): void {
       phase === "community"
         ? communityContent(ctx, communityDeps, week, forced?.community)
         : phase === "metrics"
-          ? upcomingPhase(phase)
+          ? metricsContent(ctx, deps, week)
           : phase === "quality"
             ? qualityPhase(ctx.session, draft, publishFor(ctx, draft, scheduleForm))
             : phase === "create"
@@ -221,6 +224,7 @@ export function registerLinkedinRoutes(router: Router, deps: StudioDeps): void {
         ),
         today: mexicoToday(deps.clock.now()),
         community: communityIndicator(communityDeps, userId, week),
+        metricsNote: metricsIndicator(deps, userId, week),
         provider,
         consented,
         ...(message === undefined ? {} : { message }),
@@ -926,4 +930,6 @@ export function registerLinkedinRoutes(router: Router, deps: StudioDeps): void {
   });
   // ---------- 003, historia 2: Comunidad (linkedin-community.ts). ----------
   registerCommunityRoutes(router, communityDeps, render);
+  // ---------- 003, historia 3: Métricas (linkedin-metrics.ts). ----------
+  registerMetricsRoutes(router, deps, render);
 }
