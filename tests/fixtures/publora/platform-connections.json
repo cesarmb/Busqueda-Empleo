@@ -1,0 +1,23 @@
+{
+  "success": true,
+  "connections": [
+    {
+      "platformId": "linkedin-Ab12Cd34",
+      "username": "cesar-ejemplo",
+      "displayName": "Cesar Ejemplo",
+      "tokenStatus": "valid"
+    },
+    {
+      "platformId": "linkedin-Zz99Yy88",
+      "username": "otra-cuenta",
+      "displayName": "Otra cuenta",
+      "tokenStatus": "expiring_soon"
+    },
+    {
+      "platformId": "x-Qq11",
+      "username": "cesar_x",
+      "displayName": "Cesar en X",
+      "tokenStatus": "valid"
+    }
+  ]
+}

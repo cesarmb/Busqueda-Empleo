@@ -1,0 +1,19 @@
+{
+  "success": true,
+  "postGroupId": "pg_001",
+  "status": "failed",
+  "scheduledTime": "2026-12-01T14:15:00.000Z",
+  "platforms": [
+    "linkedin-Ab12Cd34"
+  ],
+  "posts": [
+    {
+      "platform": "linkedin",
+      "platformId": "Ab12Cd34",
+      "status": "failed",
+      "postedId": null,
+      "permalink": null,
+      "error": "LinkedIn rejected the post"
+    }
+  ]
+}

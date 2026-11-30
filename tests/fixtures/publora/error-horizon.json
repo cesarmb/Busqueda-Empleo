@@ -1,0 +1,7 @@
+{
+  "success": false,
+  "error": "SCHEDULE_HORIZON_REACHED",
+  "code": "SCHEDULE_HORIZON_REACHED",
+  "maxScheduledDate": "2026-12-06T18:00:00.000Z",
+  "planName": "Starter"
+}

@@ -23,10 +23,10 @@ describe("repositorio de usuarios", () => {
     assert.deepEqual(users.sections(u.id), ["home", "search", "portals", "connect", "linkedin"]);
   });
 
-  it("un administrador nuevo recibe las siete secciones", () => {
+  it("un administrador nuevo recibe las ocho secciones (003 suma Publicar en LinkedIn)", () => {
     const { users } = setup();
     const u = users.create({ email: "root@example.com", name: "Root", role: "admin" });
-    assert.equal(users.sections(u.id).length, 7);
+    assert.equal(users.sections(u.id).length, 8);
   });
 
   it("rechaza un correo repetido aunque cambien las mayúsculas", () => {

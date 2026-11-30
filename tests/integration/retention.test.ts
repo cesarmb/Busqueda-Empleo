@@ -8,6 +8,10 @@ import { createExportsRepo } from "../../src/storage/repositories/exports.js";
 import { createHealthRepo } from "../../src/storage/repositories/health.js";
 import { createSearchesRepo } from "../../src/storage/repositories/searches.js";
 import { createStudioDraftsRepo } from "../../src/storage/repositories/studio-drafts.js";
+import { createStudioEngagersRepo } from "../../src/storage/repositories/studio-engagers.js";
+import { createStudioInteractionsRepo } from "../../src/storage/repositories/studio-interactions.js";
+import { createStudioMetricsRepo } from "../../src/storage/repositories/studio-metrics.js";
+import { createStudioReceivedRepo } from "../../src/storage/repositories/studio-received.js";
 import { createStudioStoriesRepo } from "../../src/storage/repositories/studio-stories.js";
 import { createStudioVoicesRepo } from "../../src/storage/repositories/studio-voices.js";
 import { createStudioWeeksRepo } from "../../src/storage/repositories/studio-weeks.js";
@@ -84,6 +88,9 @@ describe("purga diaria", () => {
       oauthStates: 0,
       studioWeeks: 0,
       studioDrafts: 0,
+      studioInteractions: 0,
+      studioReceived: 0,
+      studioEngagers: 0,
     });
     assert.equal(count(db, "search_jobs"), 1);
     assert.equal(count(db, "vacancies"), 1);
@@ -125,6 +132,9 @@ describe("purga diaria", () => {
       oauthStates: 1,
       studioWeeks: 0,
       studioDrafts: 0,
+      studioInteractions: 0,
+      studioReceived: 0,
+      studioEngagers: 0,
     });
     assert.equal(count(db, "sessions"), 1);
   });
@@ -183,5 +193,79 @@ describe("purga diaria", () => {
     assert.ok(weeks.get(ana, "2026-08-10"));
     assert.equal(count(db, "studio_voices"), 1);
     assert.equal(count(db, "studio_stories"), 1);
+  });
+
+  it("borra interacciones, comentarios recibidos y quién interactuó a los 30 días; las métricas se quedan (003, FR-028)", () => {
+    const db = freshDb();
+    const clock = new FakeClock("2026-12-01T12:00:00.000Z");
+    const ids = new SequentialIdGenerator();
+    const cipher = createCipher(Buffer.alloc(32, 7), new FakeRandom());
+    const ana = createUsersRepo(db, clock, ids).create({ email: "ana@b.mx", name: "Ana", role: "user" }).id;
+    const draft = createStudioDraftsRepo(db, clock, ids, cipher).create(ana, {
+      weekStart: "2026-11-30",
+      dayIndex: 1,
+      status: "published",
+      language: "es",
+      formulaId: "F4",
+      content: { idea: "", hooks: [], chosenHook: null, text: "Post", unsupported: [] },
+    });
+    const interactions = createStudioInteractionsRepo(db, clock, ids, cipher);
+    const received = createStudioReceivedRepo(db, clock, ids, cipher);
+    const engagers = createStudioEngagersRepo(db, clock, ids, cipher);
+    const metrics = createStudioMetricsRepo(db, clock, ids);
+    const addAll = (n: number) => {
+      interactions.create(ana, {
+        weekStart: "2026-11-30",
+        kind: "comment",
+        targetUrn: `urn:li:activity:${n}`,
+        parentCommentUrn: null,
+        accountIndex: null,
+        content: { sourceText: "x", options: [], text: "y" },
+      });
+      received.upsertMany(ana, draft.id, [
+        {
+          commentUrn: `urn:li:comment:(urn:li:activity:1,${n})`,
+          authorName: "Marta",
+          authorHeadline: "",
+          authorUrl: null,
+          text: "Hola",
+          commentedAt: clock.now().toISOString(),
+          replied: false,
+        },
+      ]);
+      engagers.replace(ana, draft.id, [
+        {
+          name: `Persona ${n}`,
+          headline: "",
+          company: null,
+          profileUrl: null,
+          kind: "liker",
+          class: "unknown",
+          classReason: "",
+          classSource: "rules",
+        },
+      ]);
+      metrics.add(ana, draft.id, {
+        source: "publora",
+        impressions: n,
+        membersReached: null,
+        reactions: 0,
+        comments: 0,
+        reshares: 0,
+      });
+    };
+    addAll(1);
+    clock.advance(31 * DAY);
+    const result = purgeExpired(db, clock.now());
+    assert.equal(result.studioInteractions, 1);
+    assert.equal(result.studioReceived, 1);
+    assert.equal(result.studioEngagers, 1);
+    assert.equal(count(db, "studio_metrics"), 1, "las métricas propias se quedan");
+    addAll(2);
+    clock.advance(29 * DAY);
+    purgeExpired(db, clock.now());
+    assert.equal(count(db, "studio_interactions"), 1, "lo de hace 29 días se queda");
+    assert.equal(count(db, "studio_received_comments"), 1);
+    assert.equal(count(db, "studio_engagers"), 1);
   });
 });

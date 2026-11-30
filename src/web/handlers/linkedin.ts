@@ -34,12 +34,13 @@ import { parsePlanForm } from "../../validation/studio-plan.js";
 import { checkVoice, isStoryTopic, parseStoryForm, parseVoiceForm } from "../../validation/studio-voice.js";
 import { parseMultipart } from "../multipart.js";
 import type { AppResponse, AuthedRouteContext, Router } from "../router.js";
-import { STUDIO_PHASES, type StudioPhase, studioPage } from "../views/linkedin.js";
+import { STUDIO_PHASES, type StudioPhase, studioPage, upcomingPhase } from "../views/linkedin.js";
 import { createPhase } from "../views/linkedin-create.js";
 import { QUALITY_SCRIPT, qualityPhase } from "../views/linkedin-quality.js";
 import { type PendingQuestion, strategyView } from "../views/linkedin-strategy.js";
 import { STUDIO_CONSENT_TEXTS } from "../views/studio-consent-texts.js";
 import { htmlResponse } from "./auth.js";
+import { hasStudioConsent } from "./studio-consent.js";
 
 export interface StudioDeps {
   readonly clock: Clock;
@@ -124,21 +125,23 @@ export function registerLinkedinRoutes(router: Router, deps: StudioDeps): void {
     const draft = draftId === null ? undefined : deps.drafts.get(userId, draftId);
     if (draftId !== null && draft === undefined) return notFound();
     const provider = providerOf(userId);
-    const consented = provider !== null && deps.consents.active(userId, provider, "studio") !== undefined;
+    const consented = provider !== null && hasStudioConsent(deps.consents, userId, provider);
     const phaseContent =
-      phase === "quality"
-        ? qualityPhase(ctx.session, draft)
-        : phase === "create"
-          ? createPhase(ctx.session, draft, { canGenerate: provider !== null && consented })
-          : strategyView({
-              session: ctx.session,
-              week,
-              plan: deps.weeks.get(userId, week),
-              voice: deps.voices.get(userId),
-              stories: deps.stories.list(userId),
-              canInterview: provider !== null && consented,
-              ...(interview === undefined ? {} : { interview }),
-            });
+      phase === "community" || phase === "metrics"
+        ? upcomingPhase(phase)
+        : phase === "quality"
+          ? qualityPhase(ctx.session, draft)
+          : phase === "create"
+            ? createPhase(ctx.session, draft, { canGenerate: provider !== null && consented })
+            : strategyView({
+                session: ctx.session,
+                week,
+                plan: deps.weeks.get(userId, week),
+                voice: deps.voices.get(userId),
+                stories: deps.stories.list(userId),
+                canInterview: provider !== null && consented,
+                ...(interview === undefined ? {} : { interview }),
+              });
     return htmlResponse(
       status,
       studioPage({
@@ -401,7 +404,7 @@ export function registerLinkedinRoutes(router: Router, deps: StudioDeps): void {
       );
     }
     // Sin el consentimiento del estudio no sale nada de tus datos (FR-015a), aunque tengas el del ranking.
-    if (deps.consents.active(userId, preferred.provider, "studio") === undefined) {
+    if (!hasStudioConsent(deps.consents, userId, preferred.provider)) {
       return render(
         ctx,
         409,
@@ -595,7 +598,7 @@ export function registerLinkedinRoutes(router: Router, deps: StudioDeps): void {
       );
     }
     // Sin el consentimiento del estudio no sale nada de tus datos (FR-015a), aunque tengas el del ranking.
-    if (deps.consents.active(userId, preferred.provider, "studio") === undefined) {
+    if (!hasStudioConsent(deps.consents, userId, preferred.provider)) {
       return render(
         ctx,
         409,

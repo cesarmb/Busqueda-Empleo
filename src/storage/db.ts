@@ -6,6 +6,7 @@ import { MIGRATION_002 } from "./migrations/002_vacancy_description.js";
 import { MIGRATION_003 } from "./migrations/003_occ_via_apify.js";
 import { MIGRATION_004 } from "./migrations/004_ranking_started_at.js";
 import { MIGRATION_005 } from "./migrations/005_linkedin_studio.js";
+import { MIGRATION_006 } from "./migrations/006_linkedin_publish.js";
 
 export type Database = DatabaseSync;
 
@@ -16,6 +17,7 @@ const MIGRATIONS: readonly (readonly [number, string])[] = [
   [3, MIGRATION_003],
   [4, MIGRATION_004],
   [5, MIGRATION_005],
+  [6, MIGRATION_006],
 ];
 
 export function openDatabase(path: string): Database {

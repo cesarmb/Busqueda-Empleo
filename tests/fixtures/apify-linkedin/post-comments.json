@@ -1,0 +1,41 @@
+[
+  {
+    "comment_id": "7300000000000000777",
+    "text": "¿Qué usaste para las pruebas de carga?",
+    "posted_at": {
+      "date": "2026-12-01 16:00:00"
+    },
+    "author": {
+      "name": "Luis Ejemplo",
+      "headline": "Backend Developer",
+      "profile_url": "https://www.linkedin.com/in/luis-ejemplo"
+    },
+    "replies": []
+  },
+  {
+    "comment_id": "7300000000000000778",
+    "text": "Excelente, gracias por compartir.",
+    "posted_at": {
+      "date": "2026-12-01 17:00:00"
+    },
+    "author": {
+      "name": "Marta Ejemplo",
+      "headline": "Technical Recruiter",
+      "profile_url": "https://www.linkedin.com/in/marta-ejemplo"
+    },
+    "replies": [
+      {
+        "author": {
+          "name": "Cesar Ejemplo",
+          "profile_url": "https://www.linkedin.com/in/cesar-ejemplo"
+        },
+        "text": "Gracias, Marta."
+      }
+    ]
+  },
+  {
+    "summary": {
+      "total_comments": 2
+    }
+  }
+]

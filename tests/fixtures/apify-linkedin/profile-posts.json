@@ -1,0 +1,22 @@
+[
+  {
+    "url": "https://www.linkedin.com/posts/ana-ejemplo_activity-7300000000000000555-AbCd",
+    "urn": {
+      "activity_urn": "7300000000000000555"
+    },
+    "text": "Hoy migramos el último servicio a la nube.",
+    "posted_at": {
+      "date": "2026-11-30 10:00:00"
+    }
+  },
+  {
+    "url": "https://www.linkedin.com/posts/ana-ejemplo_activity-7300000000000000444-EfGh",
+    "urn": {
+      "activity_urn": "7300000000000000444"
+    },
+    "text": "Buscamos dos personas para el equipo de pagos.",
+    "posted_at": {
+      "date": "2026-11-27 09:00:00"
+    }
+  }
+]

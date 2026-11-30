@@ -1,0 +1,19 @@
+{
+  "success": true,
+  "postGroupId": "pg_001",
+  "status": "published",
+  "scheduledTime": "2026-12-01T14:15:00.000Z",
+  "platforms": [
+    "linkedin-Ab12Cd34"
+  ],
+  "posts": [
+    {
+      "platform": "linkedin",
+      "platformId": "Ab12Cd34",
+      "status": "published",
+      "postedId": "urn:li:share:7300000000000000001",
+      "permalink": "https://www.linkedin.com/feed/update/urn:li:share:7300000000000000001/",
+      "publishedAt": "2026-12-01T14:15:04.000Z"
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "success": true,
+  "comment": {
+    "id": "7300000000000000999",
+    "commentUrn": "urn:li:comment:(urn:li:activity:7300000000000000555,7300000000000000999)",
+    "message": "Buen punto",
+    "created": {
+      "time": 1764600000000
+    }
+  }
+}

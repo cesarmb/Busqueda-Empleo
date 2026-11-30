@@ -26,9 +26,9 @@ no llama a nada (constitución 1.1.0, FR-026, SC-001).
 
 **Purpose**: datos de prueba compartidos.
 
-- [ ] T001 [P] Crear tests/fixtures/classify/headlines.json con 50 titulares escritos para el proyecto (español e inglés), cada uno con su clase esperada `peer`, `recruiter`, `buyer` u `other` (research R10, SC-006); nada copiado de `li-*` ni de `linkedin-engager-analytics`
-- [ ] T002 [P] Crear tests/fixtures/publora/ con respuestas de ejemplo propias de `GET /platform-connections`, `POST /create-post`, `PUT /update-post`, `GET /get-post` (scheduled, published, failed), `POST /linkedin-comments`, `POST /linkedin-post-statistics` y los errores 401, 403 `SCHEDULE_HORIZON_REACHED`, 403 `SCHEDULED_POST_LIMIT_REACHED`, 404 y 429 (research R1, contracts/http-routes.md)
-- [ ] T003 [P] Crear tests/fixtures/apify-linkedin/ con respuestas de ejemplo propias de los actores `apimaestro/linkedin-post-detail`, `apimaestro/linkedin-profile-posts`, `apimaestro/linkedin-post-comments-replies-engagements-scraper-no-cookies` (con su objeto `summary`) y `scraping_solutions/linkedin-posts-engagers-likers-and-commenters-no-cookies` (research R8)
+- [X] T001 [P] Crear tests/fixtures/classify/headlines.json con 50 titulares escritos para el proyecto (español e inglés), cada uno con su clase esperada `peer`, `recruiter`, `buyer` u `other` (research R10, SC-006); nada copiado de `li-*` ni de `linkedin-engager-analytics`
+- [X] T002 [P] Crear tests/fixtures/publora/ con respuestas de ejemplo propias de `GET /platform-connections`, `POST /create-post`, `PUT /update-post`, `GET /get-post` (scheduled, published, failed), `POST /linkedin-comments`, `POST /linkedin-post-statistics` y los errores 401, 403 `SCHEDULE_HORIZON_REACHED`, 403 `SCHEDULED_POST_LIMIT_REACHED`, 404 y 429 (research R1, contracts/http-routes.md)
+- [X] T003 [P] Crear tests/fixtures/apify-linkedin/ con respuestas de ejemplo propias de los actores `apimaestro/linkedin-post-detail`, `apimaestro/linkedin-profile-posts`, `apimaestro/linkedin-post-comments-replies-engagements-scraper-no-cookies` (con su objeto `summary`) y `scraping_solutions/linkedin-posts-engagers-likers-and-commenters-no-cookies` (research R8)
 
 ---
 
@@ -41,26 +41,26 @@ retención, y el lector de Apify con sus costos (lo usan Comunidad, Métricas y 
 
 ### Pruebas (primero, en rojo)
 
-- [ ] T004 [P] Pruebas en tests/integration/migration-006.test.ts: `connections` acepta `publora` y conserva sus filas; `user_sections` acepta `linkedin_publish`, conserva sus filas y la da a los administradores existentes; las 6 tablas nuevas existen con sus CHECK (`studio_schedules.status` en `scheduled`, `unconfirmed`, `published`, `failed`, `cancelled`; `studio_settings.weekly_goal` 1–100 con 15 por omisión; `studio_interactions.kind` en `comment`, `reply`; `studio_engagers.class` en `peer`, `recruiter`, `buyer`, `other`, `unknown`)
-- [ ] T005 [P] Pruebas en tests/unit/domain/permissions.test.ts: `linkedin_publish` existe, es asignable al rol usuario y no viene por omisión para usuarios nuevos (FR-001a)
-- [ ] T006 [P] Pruebas en tests/integration/studio-consent-v2.test.ts: con un consentimiento del estudio de la versión anterior, `POST /linkedin/drafts/:id/generate` responde 409 y no llama a la IA; al aceptar la versión nueva funciona; retirarlo no toca el del ranking (FR-026a, research R12)
-- [ ] T007 [P] Pruebas en tests/integration/studio-repos-003.test.ts para los repositorios de `studio_settings`, `studio_schedules`, `studio_interactions`, `studio_received_comments`, `studio_metrics` y `studio_engagers`: guardar, leer, solo datos propios, y que los campos 🔒 de data-model.md no aparecen en claro en la base
-- [ ] T008 [P] Pruebas en tests/integration/retention.test.ts (ampliar): interacciones, comentarios recibidos y personas que interactuaron se borran a los 30 días de `created_at`/`fetched_at`, y las métricas se borran con su borrador (FR-028, SC-007)
-- [ ] T009 [P] Pruebas en tests/unit/domain/studio/studio-apify-cost.test.ts: estimado por actor y por máximo de resultados, redondeado hacia arriba a centavos (research R8)
-- [ ] T010 [P] Pruebas de contrato en tests/contract/apify-linkedin.test.ts para `post`, `recentPosts` y `comments`: actor, entrada (`postIds`, `limit` ≤ 100), `Authorization: Bearer` y nunca el token en la URL, descarte del objeto `summary`, y post privado como `not_found`
+- [X] T004 [P] Pruebas en tests/integration/migration-006.test.ts: `connections` acepta `publora` y conserva sus filas; `user_sections` acepta `linkedin_publish`, conserva sus filas y la da a los administradores existentes; las 6 tablas nuevas existen con sus CHECK (`studio_schedules.status` en `scheduled`, `unconfirmed`, `published`, `failed`, `cancelled`; `studio_settings.weekly_goal` 1–100 con 15 por omisión; `studio_interactions.kind` en `comment`, `reply`; `studio_engagers.class` en `peer`, `recruiter`, `buyer`, `other`, `unknown`)
+- [X] T005 [P] Pruebas en tests/unit/domain/permissions.test.ts: `linkedin_publish` existe, es asignable al rol usuario y no viene por omisión para usuarios nuevos (FR-001a)
+- [X] T006 [P] Pruebas en tests/integration/studio-consent-v2.test.ts: con un consentimiento del estudio de la versión anterior, `POST /linkedin/drafts/:id/generate` responde 409 y no llama a la IA; al aceptar la versión nueva funciona; retirarlo no toca el del ranking (FR-026a, research R12)
+- [X] T007 [P] Pruebas en tests/integration/studio-repos-003.test.ts para los repositorios de `studio_settings`, `studio_schedules`, `studio_interactions`, `studio_received_comments`, `studio_metrics` y `studio_engagers`: guardar, leer, solo datos propios, y que los campos 🔒 de data-model.md no aparecen en claro en la base
+- [X] T008 [P] Pruebas en tests/integration/retention.test.ts (ampliar): interacciones, comentarios recibidos y personas que interactuaron se borran a los 30 días de `created_at`/`fetched_at`, y las métricas se borran con su borrador (FR-028, SC-007)
+- [X] T009 [P] Pruebas en tests/unit/domain/studio/studio-apify-cost.test.ts: estimado por actor y por máximo de resultados, redondeado hacia arriba a centavos (research R8)
+- [X] T010 [P] Pruebas de contrato en tests/contract/apify-linkedin.test.ts para `post`, `recentPosts` y `comments`: actor, entrada (`postIds`, `limit` ≤ 100), `Authorization: Bearer` y nunca el token en la URL, descarte del objeto `summary`, y post privado como `not_found`
 
 ### Implementación
 
-- [ ] T011 Crear src/storage/migrations/006_linkedin_publish.ts según data-model.md y registrarla
-- [ ] T012 [P] Agregar `linkedin_publish` en src/domain/permissions.ts y su casilla "Publicar en LinkedIn" en Administrar usuarios (src/web/views/admin-users.ts)
-- [ ] T013 [P] Nueva versión de los textos en src/web/views/studio-consent-texts.ts que nombre comentarios, respuestas y clasificación de personas, y exigir la versión vigente en la consulta del consentimiento del estudio (src/storage/repositories/consents.ts)
-- [ ] T014 [P] Crear src/storage/repositories/studio-settings.ts y studio-schedules.ts
-- [ ] T015 [P] Crear src/storage/repositories/studio-interactions.ts, studio-received.ts, studio-metrics.ts y studio-engagers.ts
-- [ ] T016 [P] Crear los puertos src/domain/studio/publishing-port.ts (`PublishingService`) y reader-port.ts (`LinkedInReader`) según contracts/publishing-and-reading.md
-- [ ] T017 Ampliar src/jobs/retention.ts con la purga a 30 días de T008
+- [X] T011 Crear src/storage/migrations/006_linkedin_publish.ts según data-model.md y registrarla
+- [X] T012 [P] Agregar `linkedin_publish` en src/domain/permissions.ts y su casilla "Publicar en LinkedIn" en Administrar usuarios (src/web/views/admin-users.ts)
+- [X] T013 [P] Nueva versión de los textos en src/web/views/studio-consent-texts.ts que nombre comentarios, respuestas y clasificación de personas, y exigir la versión vigente en la consulta del consentimiento del estudio (src/storage/repositories/consents.ts)
+- [X] T014 [P] Crear src/storage/repositories/studio-settings.ts y studio-schedules.ts
+- [X] T015 [P] Crear src/storage/repositories/studio-interactions.ts, studio-received.ts, studio-metrics.ts y studio-engagers.ts
+- [X] T016 [P] Crear los puertos src/domain/studio/publishing-port.ts (`PublishingService`) y reader-port.ts (`LinkedInReader`) según contracts/publishing-and-reading.md
+- [X] T017 Ampliar src/jobs/retention.ts con la purga a 30 días de T008
 - [ ] T018 Activar las fases Comunidad y Métricas en src/web/views/linkedin.ts (`STUDIO_PHASES`), por ahora con un aviso de "sin posts publicados", y agregar `publishing` y `reader` a las dependencias del estudio en src/app.ts
-- [ ] T019 [P] Crear src/domain/studio/studio-apify-cost.ts con el precio por resultado de cada actor y su fecha
-- [ ] T020 Crear src/adapters/apify-linkedin.ts (`post`, `recentPosts`, `comments`; `engagers` llega en la historia 4) sobre src/adapters/apify.ts, con src/validation/studio-reader.ts
+- [X] T019 [P] Crear src/domain/studio/studio-apify-cost.ts con el precio por resultado de cada actor y su fecha
+- [X] T020 Crear src/adapters/apify-linkedin.ts (`post`, `recentPosts`, `comments`; `engagers` llega en la historia 4) sobre src/adapters/apify.ts, con src/validation/studio-reader.ts
 
 **Checkpoint**: la base está lista; las historias pueden empezar.
 

@@ -3,13 +3,35 @@ import { describe, it } from "node:test";
 import {
   ALL_SECTIONS,
   adjustSectionsForRole,
+  MENU_SECTIONS,
   maxSections,
   validateSections,
 } from "../../../src/domain/permissions.js";
 
 describe("permisos por sección", () => {
-  it("el rol usuario tiene como máximo home, search, portals, connect y linkedin", () => {
-    assert.deepEqual(maxSections("user"), ["home", "search", "portals", "connect", "linkedin"]);
+  it("el rol usuario tiene como máximo home, search, portals, connect, linkedin y linkedin_publish", () => {
+    assert.deepEqual(maxSections("user"), [
+      "home",
+      "search",
+      "portals",
+      "connect",
+      "linkedin",
+      "linkedin_publish",
+    ]);
+  });
+
+  it("publicar en LinkedIn se asigna a mano: una cuenta nueva de usuario no lo recibe (003, FR-001a)", () => {
+    assert.ok(!adjustSectionsForRole("user").includes("linkedin_publish"));
+    assert.ok(adjustSectionsForRole("admin").includes("linkedin_publish"));
+    assert.deepEqual(validateSections("user", ["linkedin", "linkedin_publish"]), {
+      ok: true,
+      sections: ["linkedin", "linkedin_publish"],
+    });
+  });
+
+  it("publicar en LinkedIn es un permiso, no una entrada del menú", () => {
+    assert.ok(!MENU_SECTIONS.includes("linkedin_publish"));
+    assert.ok(MENU_SECTIONS.includes("linkedin"));
   });
 
   it("una cuenta nueva recibe la sección LinkedIn con las demás de su rol (002, FR-001a)", () => {
@@ -24,6 +46,7 @@ describe("permisos por sección", () => {
       "portals",
       "connect",
       "linkedin",
+      "linkedin_publish",
       "admin_portals",
       "admin_users",
     ]);
@@ -52,7 +75,10 @@ describe("permisos por sección", () => {
 
   it("al cambiar de rol las secciones pasan al máximo del nuevo rol", () => {
     assert.deepEqual(adjustSectionsForRole("admin"), maxSections("admin"));
-    assert.deepEqual(adjustSectionsForRole("user"), maxSections("user"));
+    assert.deepEqual(
+      adjustSectionsForRole("user"),
+      maxSections("user").filter((s) => s !== "linkedin_publish"),
+    );
   });
 
   it("ALL_SECTIONS sigue el orden del menú", () => {

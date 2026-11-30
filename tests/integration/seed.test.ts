@@ -12,7 +12,7 @@ describe("sembrado del administrador", () => {
     const admin = users.findByEmail("root@example.com");
     assert.equal(admin?.role, "admin");
     assert.equal(admin?.status, "active");
-    assert.equal(users.sections(admin?.id ?? "").length, 7);
+    assert.equal(users.sections(admin?.id ?? "").length, 8);
   });
 
   it("no duplica al correr dos veces", () => {
@@ -33,6 +33,6 @@ describe("sembrado del administrador", () => {
     const admin = users.findById(id);
     assert.equal(admin?.role, "admin");
     assert.equal(admin?.status, "active");
-    assert.equal(users.sections(id).length, 7);
+    assert.equal(users.sections(id).length, 8);
   });
 });

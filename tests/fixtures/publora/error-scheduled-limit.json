@@ -1,0 +1,8 @@
+{
+  "success": false,
+  "error": "SCHEDULED_POST_LIMIT_REACHED",
+  "code": "SCHEDULED_POST_LIMIT_REACHED",
+  "limit": 3,
+  "used": 3,
+  "planName": "Starter"
+}

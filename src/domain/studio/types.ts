@@ -103,3 +103,130 @@ export type DraftPatch = Partial<{
   readonly approvedAt: string | null;
   readonly exceptionReason: string | null;
 }>;
+
+// ---------- 003: publicar, comunidad, métricas y quién interactuó (data-model.md) ----------
+
+export interface StudioSettings {
+  /** La cuenta de LinkedIn conectada en Publora que usa el estudio (`linkedin-…`). */
+  readonly publoraPlatformId: string | null;
+  readonly publoraAccountName: string | null;
+  /** Meta semanal de interacciones, 1–100 (FR-016). */
+  readonly weeklyGoal: number;
+}
+
+export type ScheduleStatus = "scheduled" | "unconfirmed" | "published" | "failed" | "cancelled";
+
+export interface Schedule {
+  readonly id: string;
+  readonly userId: string;
+  readonly draftId: string;
+  readonly postGroupId: string;
+  /** ISO en UTC. */
+  readonly scheduledAt: string;
+  readonly status: ScheduleStatus;
+  readonly idempotencyKey: string;
+  readonly postedUrn: string | null;
+  readonly permalink: string | null;
+  readonly publishedAt: string | null;
+  readonly lastCheckedAt: string | null;
+  readonly lastError: string | null;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+}
+
+export type SchedulePatch = Partial<
+  Pick<
+    Schedule,
+    "status" | "scheduledAt" | "postedUrn" | "permalink" | "publishedAt" | "lastCheckedAt" | "lastError"
+  >
+>;
+
+export type InteractionKind = "comment" | "reply";
+export type InteractionStatus = "draft" | "published" | "done_manual" | "failed";
+
+export interface InteractionContent {
+  /** Texto ajeno al que se responde (post o comentario), ≤ 3,000. */
+  readonly sourceText: string;
+  /** Las propuestas de la IA, de 1 a 3. */
+  readonly options: readonly string[];
+  /** El texto elegido y editado, ≤ 1,250. */
+  readonly text: string;
+}
+
+export interface InteractionInput {
+  readonly weekStart: string;
+  readonly kind: InteractionKind;
+  readonly targetUrn: string;
+  readonly parentCommentUrn: string | null;
+  /** Cuenta del plan relacionada (0–9). */
+  readonly accountIndex: number | null;
+  readonly content: InteractionContent;
+}
+
+export interface Interaction extends InteractionInput {
+  readonly id: string;
+  readonly userId: string;
+  readonly scoreTotal: number | null;
+  readonly exceptionReason: string | null;
+  readonly status: InteractionStatus;
+  readonly publishedUrn: string | null;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+}
+
+export type InteractionPatch = Partial<
+  Pick<Interaction, "content" | "scoreTotal" | "exceptionReason" | "status" | "publishedUrn" | "weekStart">
+>;
+
+export interface ReceivedCommentInput {
+  readonly commentUrn: string;
+  readonly authorName: string;
+  readonly authorHeadline: string;
+  readonly authorUrl: string | null;
+  readonly text: string;
+  readonly commentedAt: string;
+  readonly replied: boolean;
+}
+
+export interface ReceivedComment extends ReceivedCommentInput {
+  readonly id: string;
+  readonly draftId: string;
+  readonly fetchedAt: string;
+}
+
+export type MetricsSource = "publora" | "apify";
+
+export interface MetricsInput {
+  readonly source: MetricsSource;
+  readonly impressions: number | null;
+  readonly membersReached: number | null;
+  readonly reactions: number | null;
+  readonly comments: number | null;
+  readonly reshares: number | null;
+}
+
+export interface MetricsReading extends MetricsInput {
+  readonly id: string;
+  readonly draftId: string;
+  readonly readAt: string;
+}
+
+export type EngagerClass = "peer" | "recruiter" | "buyer" | "other" | "unknown";
+export type ClassSource = "rules" | "ai" | "user";
+
+export interface EngagerInput {
+  readonly name: string;
+  readonly headline: string;
+  readonly company: string | null;
+  readonly profileUrl: string | null;
+  readonly kind: "liker" | "commenter" | "both";
+  readonly class: EngagerClass;
+  readonly classReason: string;
+  readonly classSource: ClassSource;
+}
+
+export interface Engager extends EngagerInput {
+  readonly id: string;
+  readonly draftId: string;
+  readonly fetchedAt: string;
+}

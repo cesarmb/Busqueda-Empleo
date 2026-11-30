@@ -80,7 +80,7 @@ describe("administrar usuarios", () => {
     await w.http.post(`/admin/users/${ana.id}/sections`, { sections: ["home"] });
     assert.equal((await w.http.post(`/admin/users/${ana.id}/role`, { role: "admin" })).status, 303);
     assert.equal(w.users.findById(ana.id)?.role, "admin");
-    assert.equal(w.users.sections(ana.id).length, 7);
+    assert.equal(w.users.sections(ana.id).length, 8);
     await w.http.post(`/admin/users/${ana.id}/role`, { role: "user" });
     assert.deepEqual(w.users.sections(ana.id), ["home", "search", "portals", "connect", "linkedin"]);
     assert.equal((await w.http.post(`/admin/users/${ana.id}/role`, { role: "jefe" })).status, 422);

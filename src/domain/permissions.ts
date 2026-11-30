@@ -6,21 +6,30 @@ export type Section =
   | "portals"
   | "connect"
   | "linkedin"
+  /** Permiso para publicar en LinkedIn desde el estudio (003, FR-001a). No es una entrada del menú. */
+  | "linkedin_publish"
   | "admin_portals"
   | "admin_users";
 
-/** Orden del menú lateral. */
+/** Orden del menú lateral y de las casillas de Administrar usuarios. */
 export const ALL_SECTIONS: readonly Section[] = [
   "home",
   "search",
   "portals",
   "connect",
   "linkedin",
+  "linkedin_publish",
   "admin_portals",
   "admin_users",
 ];
 
-const USER_MAX: readonly Section[] = ["home", "search", "portals", "connect", "linkedin"];
+const USER_MAX: readonly Section[] = ["home", "search", "portals", "connect", "linkedin", "linkedin_publish"];
+
+/** Los permisos que no son una pantalla: se asignan, pero no aparecen en el menú lateral. */
+const PERMISSION_ONLY: ReadonlySet<Section> = new Set<Section>(["linkedin_publish"]);
+
+/** Las secciones que son una entrada del menú lateral, en su orden. */
+export const MENU_SECTIONS: readonly Section[] = ALL_SECTIONS.filter((s) => !PERMISSION_ONLY.has(s));
 
 /** FR-032a: el rol fija el máximo de secciones posibles. */
 export function maxSections(role: Role): Section[] {
@@ -44,9 +53,12 @@ export function validateSections(role: Role, requested: readonly Section[]): Sec
   return { ok: true, sections: ALL_SECTIONS.filter((s) => wanted.has(s)) };
 }
 
-/** FR-032b: al dar de alta o cambiar de rol, las secciones son el máximo del rol. */
+/**
+ * FR-032b: al dar de alta o cambiar de rol, las secciones son el máximo del rol. Publicar en LinkedIn es visible para
+ * terceros: a un usuario se le asigna a mano (003, FR-001a); un administrador lo recibe con su rol.
+ */
 export function adjustSectionsForRole(role: Role): Section[] {
-  return maxSections(role);
+  return role === "admin" ? maxSections(role) : maxSections(role).filter((s) => s !== "linkedin_publish");
 }
 
 export function isSection(value: string): value is Section {

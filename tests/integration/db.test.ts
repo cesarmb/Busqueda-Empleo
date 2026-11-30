@@ -122,7 +122,7 @@ describe("migración 005: estudio de LinkedIn", () => {
 
   it("conserva los permisos, acepta 'linkedin' y se la da solo a los administradores activos (FR-001a)", () => {
     const db = preStudioDb();
-    migrate(db);
+    migrate(db, { until: 5 });
     assert.deepEqual(sectionsOf(db, "a1"), ["admin_users", "home", "linkedin", "search"]);
     assert.deepEqual(sectionsOf(db, "a2"), ["home"], "un administrador dado de baja no la recibe");
     assert.deepEqual(sectionsOf(db, "u1"), ["connect", "home"], "un usuario existente no la recibe");
@@ -134,7 +134,7 @@ describe("migración 005: estudio de LinkedIn", () => {
 
   it("los consentimientos existentes quedan con propósito 'ranking' y se acepta 'studio'", () => {
     const db = preStudioDb();
-    migrate(db);
+    migrate(db, { until: 5 });
     assert.equal(db.prepare("SELECT purpose FROM cv_consents WHERE id = 'c1'").get()?.purpose, "ranking");
     assert.throws(() =>
       db
@@ -147,7 +147,7 @@ describe("migración 005: estudio de LinkedIn", () => {
 
   it("crea las tablas del estudio", () => {
     const db = preStudioDb();
-    migrate(db);
+    migrate(db, { until: 5 });
     const names = tableNames(db);
     for (const t of ["studio_voices", "studio_stories", "studio_weeks", "studio_drafts"])
       assert.ok(names.includes(t), `falta la tabla ${t}`);

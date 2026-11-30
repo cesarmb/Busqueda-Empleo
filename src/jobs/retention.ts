@@ -1,6 +1,7 @@
 // Purga diaria (data-model.md, Retención): búsquedas y su contenido, y eventos de salud, a los 30 días;
 // sesiones vencidas y estados de OAuth caducados. La auditoría no se purga (se conserva al menos 1 año).
 // Estudio de LinkedIn (002, FR-027a): planes y borradores no aprobados, 90 días después del fin de su semana.
+// Datos de terceros del estudio (003, FR-028): interacciones, comentarios recibidos y quién interactuó, a los 30 días.
 import { mexicoToday } from "../domain/dates.js";
 import { addDays } from "../domain/studio/week.js";
 import { type Database, transaction } from "../storage/db.js";
@@ -17,6 +18,9 @@ export interface PurgeResult {
   readonly oauthStates: number;
   readonly studioWeeks: number;
   readonly studioDrafts: number;
+  readonly studioInteractions: number;
+  readonly studioReceived: number;
+  readonly studioEngagers: number;
 }
 
 export function purgeExpired(db: Database, now: Date): PurgeResult {
@@ -40,6 +44,13 @@ export function purgeExpired(db: Database, now: Date): PurgeResult {
       .prepare("DELETE FROM studio_drafts WHERE week_start < ? AND approved_at IS NULL")
       .run(studioCutoff).changes;
     const studioWeeks = db.prepare("DELETE FROM studio_weeks WHERE week_start < ?").run(studioCutoff).changes;
+    const studioInteractions = db
+      .prepare("DELETE FROM studio_interactions WHERE created_at < ?")
+      .run(cutoff).changes;
+    const studioReceived = db
+      .prepare("DELETE FROM studio_received_comments WHERE fetched_at < ?")
+      .run(cutoff).changes;
+    const studioEngagers = db.prepare("DELETE FROM studio_engagers WHERE fetched_at < ?").run(cutoff).changes;
     return {
       searches: Number(searches),
       healthEvents: Number(healthEvents),
@@ -47,6 +58,9 @@ export function purgeExpired(db: Database, now: Date): PurgeResult {
       oauthStates: Number(oauthStates),
       studioWeeks: Number(studioWeeks),
       studioDrafts: Number(studioDrafts),
+      studioInteractions: Number(studioInteractions),
+      studioReceived: Number(studioReceived),
+      studioEngagers: Number(studioEngagers),
     };
   });
 }

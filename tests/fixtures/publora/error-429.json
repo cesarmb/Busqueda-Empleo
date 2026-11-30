@@ -1,0 +1,6 @@
+{
+  "success": false,
+  "error": "LINKEDIN_RATE_LIMITED",
+  "code": "LINKEDIN_RATE_LIMITED",
+  "retryAfter": 120
+}
