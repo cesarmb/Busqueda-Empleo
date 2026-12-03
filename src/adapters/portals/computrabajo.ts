@@ -9,6 +9,8 @@ const BASE = "https://mx.computrabajo.com";
 const MAX_PAGES = 3;
 const MAX_DETAILS = 40;
 const LISTING_TITLE = /ofertas de trabajo|trabajos de/i;
+/** Aviso de la página sin resultados, que no trae el <h1> del listado (visto el 2026-12-03). */
+const NO_OFFERS = /no hay ofertas para el empleo que buscas/i;
 
 function locationSlug(location: string): string {
   const n = normalizeText(location);
@@ -97,8 +99,10 @@ export const computrabajoAdapter: PortalAdapter = {
         }
         const found = readCards(res.html, today);
         if (found.length === 0) {
-          const title = parse(res.html).querySelector("h1")?.text ?? "";
-          if (page === 1 && !LISTING_TITLE.test(title)) return failed({ kind: "changed" }, []);
+          const root = parse(res.html);
+          const title = root.querySelector("h1")?.text ?? "";
+          const empty = LISTING_TITLE.test(title) || NO_OFFERS.test(root.text);
+          if (page === 1 && !empty) return failed({ kind: "changed" }, []);
           break;
         }
         for (const c of found) if (!cards.has(c.href)) cards.set(c.href, c);

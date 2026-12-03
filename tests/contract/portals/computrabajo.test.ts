@@ -65,6 +65,18 @@ describe("adaptador de Computrabajo", () => {
     );
   });
 
+  it("la página de 'no hay ofertas' (sin título de resultados) es una búsqueda vacía, no un cambio del portal", async () => {
+    // Forma de la página que Computrabajo mostró el 2026-12-03 para "invoice specialist": sin <h1> de resultados.
+    const noOffers = `<html><head><title>Trabajo de invoice specialist en Ciudad de México DF | Bolsa de trabajo México</title></head>
+      <body><div class="box_border"><p class="fs24">¡Ups! Parece que no hay ofertas para el empleo que buscas.</p>
+      <p>¿Probamos de nuevo?</p></div></body></html>`;
+    const fake = new FakeHttpClient().onPrefix(BASE, response(200, noOffers));
+    assert.deepEqual(
+      await computrabajoAdapter.search({ ...JAVA_CDMX, topic: "invoice specialist" }, portalContext(fake)),
+      { ok: true, vacancies: [] },
+    );
+  });
+
   it("estructura distinta es 'changed' y 403 es 'blocked'", async () => {
     const odd = new FakeHttpClient().onPrefix(BASE, response(200, "<html><body>nada</body></html>"));
     const r1 = await computrabajoAdapter.search(JAVA_CDMX, portalContext(odd));
