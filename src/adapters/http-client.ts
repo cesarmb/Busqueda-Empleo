@@ -30,7 +30,7 @@ export function createPoliteHttpClient(opts: PoliteHttpOptions): HttpClient {
 
   async function once(req: HttpRequest, host: string): Promise<HttpResponse> {
     await pauseFor(host, req.signal);
-    const timeout = AbortSignal.timeout(opts.timeoutMs);
+    const timeout = AbortSignal.timeout(req.timeoutMs ?? opts.timeoutMs);
     const signal = req.signal ? AbortSignal.any([req.signal, timeout]) : timeout;
     try {
       return await opts.transport.request({ ...req, signal });

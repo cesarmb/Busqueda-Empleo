@@ -72,4 +72,23 @@ describe("adaptador de Michael Page", () => {
     );
     assert.equal(outcome.ok ? "" : outcome.error.kind, "unknown");
   });
+
+  it("Michael Page es lento: pide hasta 45 s por página y reintenta una vez si se agota el tiempo", async () => {
+    const timeout = () => {
+      throw Object.assign(new Error("The operation was aborted due to timeout"), { name: "TimeoutError" });
+    };
+    const fake = http().on(`${LIST}0`, timeout, response(200, fixture("michael-page/it-page0.html")));
+    const outcome = await michaelPageAdapter.search({ ...JAVA_CDMX, topic: "python" }, portalContext(fake));
+    assert.equal(outcome.ok, true, "el reintento salva la búsqueda");
+    assert.equal(fake.requests.filter((r) => r.url === `${LIST}0`).length, 2);
+    assert.ok(
+      fake.requests.every((r) => r.timeoutMs === 45_000),
+      "todas sus peticiones piden 45 s",
+    );
+
+    const always = http().on(`${LIST}0`, timeout);
+    const failed = await michaelPageAdapter.search(JAVA_CDMX, portalContext(always));
+    assert.equal(failed.ok ? "" : failed.error.kind, "timeout", "con dos tiempos agotados se rinde");
+    assert.equal(always.requests.filter((r) => r.url === `${LIST}0`).length, 2, "solo un reintento");
+  });
 });

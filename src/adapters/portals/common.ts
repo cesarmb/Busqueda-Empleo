@@ -48,7 +48,17 @@ export type PageResult =
   | { readonly ok: true; readonly html: string }
   | { readonly ok: false; readonly error: PortalError };
 
-export async function getHtml(ctx: PortalContext, url: string): Promise<PageResult> {
+/** Para un portal lento: más tiempo por página y reintentos cuando se agota (004). */
+export interface PageOptions {
+  readonly timeoutMs?: number;
+  readonly timeoutRetries?: number;
+}
+
+export async function getHtml(
+  ctx: PortalContext,
+  url: string,
+  options: PageOptions = {},
+): Promise<PageResult> {
   if (ctx.signal.aborted) return { ok: false, error: { kind: "unknown", message: "Búsqueda cancelada" } };
   let res: HttpResponse;
   try {
@@ -56,10 +66,15 @@ export async function getHtml(ctx: PortalContext, url: string): Promise<PageResu
       url,
       signal: ctx.signal,
       headers: { "user-agent": USER_AGENT, "accept-language": "es-MX,es;q=0.9", accept: "text/html" },
+      ...(options.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs }),
     });
   } catch (err) {
     if (ctx.signal.aborted) return { ok: false, error: { kind: "unknown", message: "Búsqueda cancelada" } };
-    if (err instanceof Error && err.name === "TimeoutError") return { ok: false, error: { kind: "timeout" } };
+    if (err instanceof Error && err.name === "TimeoutError") {
+      const retries = options.timeoutRetries ?? 0;
+      if (retries > 0) return getHtml(ctx, url, { ...options, timeoutRetries: retries - 1 });
+      return { ok: false, error: { kind: "timeout" } };
+    }
     return { ok: false, error: { kind: "unknown", message: "No se pudo conectar con el portal" } };
   }
   const failure = classifyHttpFailure(res);

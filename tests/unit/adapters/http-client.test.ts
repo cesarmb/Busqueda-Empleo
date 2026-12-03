@@ -80,4 +80,30 @@ describe("cliente HTTP con pausas y reintentos", () => {
     await client.request({ url: "https://a.mx/1" });
     assert.ok(inner.requests[0]?.signal instanceof AbortSignal);
   });
+
+  it("una petición puede pedir su propio límite de tiempo en lugar del general (Michael Page, 004)", async () => {
+    // Transporte que tarda 60 ms o se corta antes si la señal se aborta.
+    const slow = {
+      request: (req: { signal?: AbortSignal }) =>
+        new Promise<ReturnType<typeof response>>((resolve, reject) => {
+          const timer = setTimeout(() => resolve(response(200, "ok")), 60);
+          req.signal?.addEventListener("abort", () => {
+            clearTimeout(timer);
+            reject(req.signal?.reason);
+          });
+        }),
+    };
+    const client = createPoliteHttpClient({
+      transport: slow,
+      clock: new FakeClock(),
+      random: new FakeRandom(),
+      minDelayMs: 0,
+      maxDelayMs: 0,
+      retryAfter429Ms: 0,
+      max429Retries: 0,
+      timeoutMs: 20,
+    });
+    await assert.rejects(client.request({ url: "https://a.mx/1" }), { name: "TimeoutError" });
+    assert.equal((await client.request({ url: "https://a.mx/2", timeoutMs: 500 })).status, 200);
+  });
 });

@@ -13,6 +13,8 @@ export interface HttpRequest {
   readonly headers?: Readonly<Record<string, string>>;
   readonly body?: string;
   readonly signal?: AbortSignal;
+  /** Límite de tiempo de esta petición; si falta, el cliente usa el suyo (004: Michael Page es lento). */
+  readonly timeoutMs?: number;
 }
 
 export interface HttpResponse {

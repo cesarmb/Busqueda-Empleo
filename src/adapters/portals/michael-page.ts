@@ -2,13 +2,23 @@ import { parse } from "node-html-parser";
 import { mexicoToday, parsePublished } from "../../domain/dates.js";
 import { normalizeText } from "../../domain/text.js";
 import type { VacancyModality } from "../../domain/vacancy.js";
-import { failed, findJobPosting, getHtml, htmlToText, str, topicMatches } from "./common.js";
+import {
+  failed,
+  findJobPosting,
+  getHtml,
+  htmlToText,
+  type PageOptions,
+  str,
+  topicMatches,
+} from "./common.js";
 import type { PortalAdapter, PortalContext, RawVacancy } from "./types.js";
 
 const BASE = "https://www.michaelpage.com.mx";
 const IT_LIST = `${BASE}/jobs/tecnolog%C3%ADas-de-la-informaci%C3%B3n?sort_by=most_recent&page=`;
 const MAX_PAGES = 3;
 const EMPTY_MARKER = /no tenemos ninguna oferta activa/i;
+/** Su sitio tarda de 5 a más de 30 s por página (medido el 2026-12-03): 45 s y un reintento. */
+const SLOW: PageOptions = { timeoutMs: 45_000, timeoutRetries: 1 };
 
 interface Tile {
   readonly title: string;
@@ -61,7 +71,7 @@ async function collectTiles(
 > {
   const tiles: Tile[] = [];
   for (let page = 0; page < MAX_PAGES; page += 1) {
-    const res = await getHtml(ctx, `${IT_LIST}${page}`);
+    const res = await getHtml(ctx, `${IT_LIST}${page}`, SLOW);
     if (!res.ok) return page === 0 ? res : { ok: true, tiles };
     const found = readTiles(res.html);
     if (found.length === 0) {
@@ -70,7 +80,7 @@ async function collectTiles(
     }
     tiles.push(...found);
   }
-  const ia = await getHtml(ctx, `${BASE}/jobs/ia`);
+  const ia = await getHtml(ctx, `${BASE}/jobs/ia`, SLOW);
   if (ia.ok) tiles.push(...readTiles(ia.html));
   const seen = new Set<string>();
   return { ok: true, tiles: tiles.filter((t) => !seen.has(t.href) && seen.add(t.href) !== undefined) };
@@ -85,7 +95,7 @@ export const michaelPageAdapter: PortalAdapter = {
     const vacancies: RawVacancy[] = [];
 
     for (const tile of listing.tiles.filter((t) => topicMatches(query.topic, `${t.title} ${t.summary}`))) {
-      const detail = await getHtml(ctx, `${BASE}${tile.href}`);
+      const detail = await getHtml(ctx, `${BASE}${tile.href}`, SLOW);
       if (!detail.ok) {
         if (detail.error.kind === "blocked" || ctx.signal.aborted) return failed(detail.error, vacancies);
         continue;
