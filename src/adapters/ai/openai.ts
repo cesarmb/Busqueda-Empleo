@@ -81,6 +81,10 @@ export function createOpenAiProvider(deps: {
     const data = parseJson(res.body);
     if (data.status !== "completed") {
       const reason = asRecord(data.incomplete_details).reason;
+      deps.report?.({
+        provider: "openai",
+        message: `respuesta incompleta: ${typeof reason === "string" ? reason : String(data.status)}`,
+      });
       return { ok: false, error: reason === "content_filter" ? "refused" : "invalid_output" };
     }
     const parts = asArray(data.output)
@@ -123,7 +127,9 @@ export function createOpenAiProvider(deps: {
         { name: "rankings", value: PORTABLE_RANKING_SCHEMA },
         signal,
       );
-      return outcome.ok ? toOutcome(outcome.text, request.vacancies) : outcome;
+      return outcome.ok
+        ? toOutcome(outcome.text, request.vacancies, { provider: "openai", report: deps.report })
+        : outcome;
     },
 
     async draftPost({ apiKey }, request, signal) {

@@ -58,9 +58,21 @@ export function asArray(value: unknown): Record<string, unknown>[] {
   return Array.isArray(value) ? value.map(asRecord) : [];
 }
 
-export function toOutcome(text: string, vacancies: readonly RankableVacancy[]): RankingOutcome {
+/**
+ * Valida el ranking. Si no cumple y se pasa `report`, deja en el registro el motivo (nunca el texto, el CV ni las
+ * vacantes), para saber por qué un proveedor devolvió un ranking inválido.
+ */
+export function toOutcome(
+  text: string,
+  vacancies: readonly RankableVacancy[],
+  log?: {
+    readonly provider: AiProvider;
+    readonly report?: ((detail: ProviderErrorDetail) => void) | undefined;
+  },
+): RankingOutcome {
   const validation = validateRankingOutput(text, vacancies);
   if (validation.ok) return { ok: true, rankings: validation.rankings };
+  log?.report?.({ provider: log.provider, message: `ranking inválido: ${validation.reason}` });
   return {
     ok: false,
     error: "invalid_output",

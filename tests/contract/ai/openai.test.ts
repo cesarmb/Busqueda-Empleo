@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { createOpenAiProvider } from "../../../src/adapters/ai/openai.js";
-import type { RankingRequest } from "../../../src/domain/ranking-provider.js";
+import type { ProviderErrorDetail, RankingRequest } from "../../../src/domain/ranking-provider.js";
 import { FakeHttpClient, fixture, response } from "../../helpers/fakes.js";
 
 const URL_RESPONSES = "https://api.openai.com/v1/responses";
@@ -68,6 +68,40 @@ describe("proveedor ChatGPT (OpenAI)", () => {
       response(200, fixture("ai/openai/response-incomplete.json")),
     );
     assert.deepEqual(await rank(cut), { ok: false, error: "invalid_output" });
+  });
+
+  it("una respuesta incompleta o un ranking inválido dejan el motivo en el registro, sin el CV ni las vacantes", async () => {
+    const run = async (body: string) => {
+      const reports: ProviderErrorDetail[] = [];
+      const http = new FakeHttpClient().on(URL_RESPONSES, response(200, body));
+      const outcome = await createOpenAiProvider({ http, model: "m", report: (d) => reports.push(d) }).rank(
+        { apiKey: "sk-secreta-123" },
+        REQUEST,
+        new AbortController().signal,
+      );
+      return { outcome, reports };
+    };
+    const cut = await run(fixture("ai/openai/response-incomplete.json"));
+    assert.deepEqual(cut.outcome, { ok: false, error: "invalid_output" });
+    assert.deepEqual(cut.reports, [
+      { provider: "openai", message: "respuesta incompleta: max_output_tokens" },
+    ]);
+
+    const message = (text: string) =>
+      JSON.stringify({
+        status: "completed",
+        output: [{ type: "message", content: [{ type: "output_text", text }] }],
+      });
+    const empty = await run(message(JSON.stringify({ rankings: [] })));
+    assert.deepEqual(empty.reports, [
+      { provider: "openai", message: "ranking inválido: Faltan vacantes en el ranking (1 de 1)" },
+    ]);
+    const notJson = await run(message("Spring Boot y Java"));
+    assert.deepEqual(notJson.reports, [
+      { provider: "openai", message: "ranking inválido: La respuesta no es JSON" },
+    ]);
+    for (const secret of ["sk-secreta-123", "Spring Boot y Java", "Criterios y vacantes"])
+      assert.ok(!JSON.stringify([cut.reports, empty.reports, notJson.reports]).includes(secret), secret);
   });
 
   it("mapea errores: 401 llave inválida, 429 sin cuota, 429 de velocidad y 5xx no disponible", async () => {
