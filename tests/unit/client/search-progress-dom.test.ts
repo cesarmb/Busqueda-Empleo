@@ -271,4 +271,95 @@ describe("panel del ranking con IA", () => {
     tick?.fn();
     assert.equal(page.elapsed.textContent, "02:15");
   });
+
+  it("pinta la barra de cada portal y el avance general (portales terminados y vacantes encontradas)", async () => {
+    const page = fakePage();
+    const attrs: Record<string, Record<string, string>> = {};
+    const withAttrs = (name: string): MinimalElement => ({
+      ...element(),
+      setAttribute: (k, v) => {
+        attrs[name] = { ...attrs[name], [k]: v };
+      },
+    });
+    const occBar = withAttrs("occ");
+    const ctBar = withAttrs("computrabajo");
+    const searchBar = withAttrs("search-bar");
+    const done = element();
+    const found = element();
+    const container = page.document.querySelector("#search-progress");
+    const inner = container?.querySelector.bind(container);
+    const document: MinimalDocument = {
+      querySelector: (sel) =>
+        sel === "#search-bar"
+          ? searchBar
+          : sel === "#search-done"
+            ? done
+            : sel === "#search-found"
+              ? found
+              : sel === "#search-progress" && container
+                ? {
+                    ...container,
+                    querySelector: (q) =>
+                      q === '[data-portal="occ"] .portal-bar'
+                        ? occBar
+                        : q === '[data-portal="computrabajo"] .portal-bar'
+                          ? ctBar
+                          : (inner?.(q) ?? null),
+                  }
+                : page.document.querySelector(sel),
+    };
+    const timer = scheduler();
+    startSearchProgress({
+      document,
+      fetch: async () => ({
+        ok: true,
+        json: async () => ({
+          status: "running",
+          portals: [
+            { id: "occ", state: "ok", count: 3 },
+            { id: "computrabajo", state: "running", count: 4 },
+          ],
+          rankingStatus: "none",
+        }),
+      }),
+      setTimeout: timer.setTimeout,
+      reload: () => assert.fail("no debe recargar"),
+    });
+    timer.runNext();
+    await flush();
+    assert.deepEqual(attrs.occ, { class: "portal-bar ok", "aria-label": "terminado" });
+    assert.deepEqual(attrs.computrabajo, { class: "portal-bar running", "aria-label": "buscando" });
+    assert.deepEqual(attrs["search-bar"], { max: "2", value: "1" });
+    assert.equal(done.textContent, "1 de 2");
+    assert.equal(found.textContent, "7");
+  });
+
+  it("primera búsqueda: al terminar con el ranking pendiente recarga para mostrar su panel; si ya está, no", async () => {
+    const run = async (withPanel: boolean) => {
+      const page = fakePage("5");
+      const panel = element();
+      const document: MinimalDocument = {
+        querySelector: (sel) =>
+          sel === "#ranking-bar" ? (withPanel ? panel : null) : page.document.querySelector(sel),
+      };
+      const timer = scheduler();
+      let reloads = 0;
+      startSearchProgress({
+        document,
+        fetch: async () => ({
+          ok: true,
+          json: async () => ({ status: "done", portals: [], rankingStatus: "pending", results: 5 }),
+        }),
+        setTimeout: timer.setTimeout,
+        reload: () => {
+          reloads += 1;
+        },
+      });
+      timer.runNext();
+      await flush();
+      return { reloads, polls: timer.timers.length };
+    };
+    assert.deepEqual(await run(false), { reloads: 1, polls: 0 }, "sin panel: recarga una vez");
+    assert.deepEqual(await run(true), { reloads: 0, polls: 1 }, "con panel: sigue actualizándolo");
+  });
 });

@@ -1,7 +1,7 @@
 // Envoltura delgada: consulta el avance cada 3 s y pinta lo que calcula el modelo. Recibe el DOM, la red
 // y el temporizador por parámetro para poder probarla sin navegador.
 import type { MinimalDocument } from "./dom.js";
-import { describeProgress, elapsedClock, POLL_INTERVAL_MS } from "./search-progress-model.js";
+import { describeProgress, elapsedClock, POLL_INTERVAL_MS, portalBarLabel } from "./search-progress-model.js";
 
 const CLOCK_INTERVAL_MS = 1_000;
 
@@ -34,6 +34,21 @@ export function startSearchProgress(deps: ProgressDeps): boolean {
         if (target !== null) target.textContent = p.text;
         const time = container.querySelector(`[data-portal="${p.id}"] .time`);
         if (time !== null && p.time !== "") time.textContent = p.time;
+        const bar = container.querySelector(`[data-portal="${p.id}"] .portal-bar`);
+        bar?.setAttribute?.("class", `portal-bar ${p.state}`);
+        bar?.setAttribute?.("aria-label", portalBarLabel(p.state));
+      }
+      const searchBar = deps.document.querySelector("#search-bar");
+      searchBar?.setAttribute?.("max", String(Math.max(view.search.total, 1)));
+      searchBar?.setAttribute?.("value", String(view.search.done));
+      const searchDone = deps.document.querySelector("#search-done");
+      if (searchDone !== null) searchDone.textContent = view.search.text;
+      const searchFound = deps.document.querySelector("#search-found");
+      if (searchFound !== null) searchFound.textContent = String(view.search.found);
+      // Primera búsqueda: la página se pintó mientras buscaban los portales y no trae el panel del ranking.
+      if (view.showRanking && deps.document.querySelector("#ranking-bar") === null) {
+        deps.reload();
+        return;
       }
       if (view.ranking !== null) {
         const count = deps.document.querySelector("#ranking-count");
@@ -64,10 +79,11 @@ export function startSearchProgress(deps: ProgressDeps): boolean {
     deps.setTimeout(() => void tick(), POLL_INTERVAL_MS);
   };
 
-  // Reloj del panel del ranking: cuenta desde que empezó a calcular, cada segundo.
-  const elapsed = deps.document.querySelector("#ranking-elapsed");
+  // Relojes del avance general y del ranking: cuentan desde que empezaron, cada segundo.
   const now = deps.now ?? (() => Date.now());
-  if (elapsed !== null && elapsed.dataset.startedAt !== undefined) {
+  for (const id of ["#search-elapsed", "#ranking-elapsed"]) {
+    const elapsed = deps.document.querySelector(id);
+    if (elapsed === null || elapsed.dataset.startedAt === undefined) continue;
     const paint = (): void => {
       elapsed.textContent = elapsedClock(elapsed.dataset.startedAt, now());
       deps.setTimeout(paint, CLOCK_INTERVAL_MS);

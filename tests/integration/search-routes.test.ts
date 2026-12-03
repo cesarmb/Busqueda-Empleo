@@ -531,4 +531,65 @@ describe("rutas de búsqueda", () => {
     assert.match(body, /ampl/i);
     assert.match(body, /OCC.*bloqueó la consulta/s);
   });
+
+  it("mientras busca: barra por portal y avance general; al terminar se quitan el panel general y el botón", async () => {
+    const { router, searches, login } = setup();
+    const ana = login("ana@b.mx");
+    const job = searches.create({
+      userId: ana.userId,
+      filters: {
+        topics: ["java"],
+        windowDays: 7,
+        modalities: ["remote"],
+        location: "CDMX",
+        salaryFloor: null,
+      },
+      portals: ["occ", "indeed", "computrabajo"],
+      withRanking: false,
+      rankingProvider: null,
+    });
+    searches.setStatus(job.id, "running");
+    searches.setProgress(job.id, [
+      { id: "occ", state: "pending", count: 0 },
+      { id: "indeed", state: "ok", count: 42, finishedAt: "2026-11-27T18:01:00.000Z" },
+      { id: "computrabajo", state: "running", count: 61 },
+    ]);
+    const body = String(
+      (await router.handle(appRequest("GET", `/search/${job.id}`, { cookie: ana.cookie }))).body,
+    );
+    assert.match(
+      body,
+      /data-portal="indeed">[\s\S]*?<span class="portal-bar ok" role="img" aria-label="terminado"><\/span><\/li>/,
+    );
+    assert.match(
+      body,
+      /data-portal="computrabajo">[\s\S]*?<span class="portal-bar running" role="img" aria-label="buscando"><\/span>/,
+    );
+    assert.match(
+      body,
+      /data-portal="occ">[\s\S]*?<span class="portal-bar pending" role="img" aria-label="en espera"><\/span>/,
+    );
+    assert.ok(
+      body.includes('<section class="search-work" id="search-work" aria-labelledby="search-work-title">'),
+    );
+    assert.ok(body.includes("Buscando en 3 portales"));
+    assert.ok(
+      body.includes(
+        '<progress class="ai-bar" id="search-bar" value="1" max="3" aria-labelledby="search-work-title">',
+      ),
+    );
+    assert.ok(body.includes('<strong id="search-done">1 de 3</strong> portales terminados'));
+    assert.ok(body.includes('<span id="search-found">103</span> vacantes encontradas hasta ahora'));
+    assert.ok(body.includes(`id="search-elapsed" data-started-at="${job.createdAt}"`));
+    assert.ok(
+      body.indexOf("search-work") < body.indexOf("Cancelar búsqueda"),
+      "va antes del botón de cancelar",
+    );
+
+    searches.setStatus(job.id, "done");
+    const done = String(
+      (await router.handle(appRequest("GET", `/search/${job.id}`, { cookie: ana.cookie }))).body,
+    );
+    assert.ok(!done.includes("search-work"), "al terminar se quita el panel general");
+  });
 });

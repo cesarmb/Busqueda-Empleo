@@ -16,7 +16,22 @@ const TERMINAL = new Set(["done", "done_with_failures", "cancelled", "failed"]);
 export interface ProgressView {
   readonly statusText: string;
   /** `time`: hora de México (HH:MM:SS) en que terminó el portal; vacía mientras sigue. */
-  readonly portals: readonly { readonly id: string; readonly text: string; readonly time: string }[];
+  readonly portals: readonly {
+    readonly id: string;
+    /** pending, running, ok o failed: la clase de su barra. */
+    readonly state: string;
+    readonly text: string;
+    readonly time: string;
+  }[];
+  /** Avance general: portales terminados (listos o con falla) de todos, y vacantes que llevan. */
+  readonly search: {
+    readonly done: number;
+    readonly total: number;
+    readonly found: number;
+    readonly text: string;
+  };
+  /** La búsqueda terminó y el ranking sigue pendiente: hay que mostrar su panel. */
+  readonly showRanking: boolean;
   /** true cuando ya no hay nada que esperar (búsqueda terminada y ranking sin pendientes). */
   readonly done: boolean;
   /** true cuando la página no muestra nada aún y ya hay resultados guardados (SC-002). */
@@ -46,6 +61,20 @@ export function elapsedClock(startedAt: unknown, nowMs: number): string {
 
 export function isTerminal(status: string): boolean {
   return TERMINAL.has(status);
+}
+
+/** Lo que lee un lector de pantalla en la barra de cada portal; lo mismo pinta el servidor. */
+export function portalBarLabel(state: string): string {
+  switch (state) {
+    case "pending":
+      return "en espera";
+    case "running":
+      return "buscando";
+    case "ok":
+      return "terminado";
+    default:
+      return "falló";
+  }
 }
 
 /** Mismo texto que pinta el servidor en `src/web/views/search.ts`. */
@@ -93,10 +122,13 @@ export function describeProgress(payload: unknown, shown = 0): ProgressView {
   const results = Number.isInteger(data.results) ? Number(data.results) : 0;
   const status = typeof data.status === "string" ? data.status : "";
   const portals = Array.isArray(data.portals) ? data.portals.map(record) : [];
+  const finished = portals.filter((p) => p.state === "ok" || p.state === "failed").length;
+  const found = portals.reduce((sum, p) => sum + (Number.isInteger(p.count) ? Number(p.count) : 0), 0);
   return {
     statusText: STATUS_LABELS[status] ?? "",
     portals: portals.map((p) => ({
       id: String(p.id ?? ""),
+      state: String(p.state ?? ""),
       text: portalText(
         String(p.state ?? ""),
         Number(p.count ?? 0),
@@ -108,5 +140,7 @@ export function describeProgress(payload: unknown, shown = 0): ProgressView {
     showFirstResults: shown === 0 && results > 0,
     newResults: Math.max(0, results - shown),
     ranking: rankingView(data, results),
+    search: { done: finished, total: portals.length, found, text: `${finished} de ${portals.length}` },
+    showRanking: isTerminal(status) && data.rankingStatus === "pending",
   };
 }

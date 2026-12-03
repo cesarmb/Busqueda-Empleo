@@ -248,9 +248,43 @@ function progressList(job: SearchJob, shownResults: number): SafeHtml {
   ${lines.map(
     (p) => html`<li data-portal="${p.id}"><span class="time">${at(p.finishedAt)}</span>
       <span class="who">${PORTAL_NAMES[p.id]}</span>
-      <span class="state">${portalStateText(p.state, p.count, p.error)}</span></li>`,
+      <span class="state">${portalStateText(p.state, p.count, p.error)}</span>
+      <span class="portal-bar ${p.state}" role="img" aria-label="${portalBarLabel(p.state)}"></span></li>`,
   )}
 </ol>`;
+}
+
+/** Mismo texto que lee el navegador (`portalBarLabel` en src/client/search-progress-model.ts). */
+export function portalBarLabel(state: string): string {
+  switch (state) {
+    case "pending":
+      return "en espera";
+    case "running":
+      return "buscando";
+    case "ok":
+      return "terminado";
+    default:
+      return "falló";
+  }
+}
+
+/**
+ * Avance general mientras buscan los portales: punto que late, barra de portales terminados (listos o con falla),
+ * vacantes encontradas y reloj desde que empezó. El navegador los actualiza.
+ */
+function searchWorkPanel(job: SearchJob): SafeHtml {
+  const total = job.progress.length;
+  const done = job.progress.filter((p) => p.state === "ok" || p.state === "failed").length;
+  return html`<section class="search-work" id="search-work" aria-labelledby="search-work-title">
+    <div class="ai-work-head">
+      <span class="ai-pulse" aria-hidden="true"></span>
+      <h2 id="search-work-title">Buscando en ${total} portales</h2>
+      <span class="ai-elapsed" id="search-elapsed" data-started-at="${job.createdAt}" aria-hidden="true"></span>
+    </div>
+    <div class="ai-track"><progress class="ai-bar" id="search-bar" value="${done}" max="${Math.max(total, 1)}" aria-labelledby="search-work-title"></progress></div>
+    <p class="ai-line"><span><strong id="search-done">${done} de ${total}</strong> portales terminados</span>
+      <span><span id="search-found">${resultCount(job)}</span> vacantes encontradas hasta ahora</span></p>
+  </section>`;
 }
 
 export function portalStateText(state: string, count: number, error?: string): string {
@@ -356,6 +390,7 @@ export function searchDetailPage(input: {
     <p>Estado: <strong id="search-status">${STATUS_LABELS[job.status]}</strong></p>
     ${progressList(job, total)}
     ${active ? html`<p id="new-results" hidden><a href="/search/${job.id}" id="new-results-text">Mostrar resultados nuevos</a></p>` : ""}
+    ${active ? searchWorkPanel(job) : ""}
     ${
       active
         ? html`<form method="post" action="/search/${job.id}/cancel">

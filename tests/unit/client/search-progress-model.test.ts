@@ -27,10 +27,10 @@ describe("modelo del avance de búsqueda", () => {
     assert.equal(view.statusText, "En curso");
     assert.equal(view.done, false);
     assert.deepEqual(view.portals, [
-      { id: "occ", text: "falló: El portal bloqueó la consulta", time: "" },
-      { id: "computrabajo", text: "buscando… 7 encontradas", time: "" },
-      { id: "hireline", text: "en espera", time: "" },
-      { id: "michael_page", text: "listo, 3 vacantes", time: "" },
+      { id: "occ", state: "failed", text: "falló: El portal bloqueó la consulta", time: "" },
+      { id: "computrabajo", state: "running", text: "buscando… 7 encontradas", time: "" },
+      { id: "hireline", state: "pending", text: "en espera", time: "" },
+      { id: "michael_page", state: "ok", text: "listo, 3 vacantes", time: "" },
     ]);
   });
 
@@ -98,5 +98,34 @@ describe("avance del ranking con IA", () => {
     });
     assert.deepEqual(view.ranking, { scored: 50, total: 215, text: "50 de 215 vacantes calificadas" });
     assert.equal(describeProgress({ status: "done", portals: [], rankingStatus: "none" }).ranking, null);
+  });
+
+  it("resume la búsqueda: portales terminados (listos o con falla) de todos y vacantes encontradas", () => {
+    const view = describeProgress({
+      status: "running",
+      portals: [
+        { id: "indeed", state: "ok", count: 42 },
+        { id: "michael_page", state: "ok", count: 0 },
+        { id: "occ", state: "failed", count: 0, error: "x" },
+        { id: "hireline", state: "running", count: 41 },
+        { id: "computrabajo", state: "running", count: 61 },
+        { id: "linkedin", state: "pending", count: 0 },
+      ],
+      rankingStatus: "pending",
+    });
+    assert.deepEqual(view.search, { done: 3, total: 6, found: 144, text: "3 de 6" });
+    assert.equal(view.showRanking, false, "mientras buscan los portales todavía no hay ranking que mostrar");
+  });
+
+  it("al terminar la búsqueda con el ranking pendiente, pide mostrar su panel", () => {
+    assert.equal(
+      describeProgress({ status: "done", portals: [], rankingStatus: "pending" }).showRanking,
+      true,
+    );
+    assert.equal(
+      describeProgress({ status: "done_with_failures", portals: [], rankingStatus: "pending" }).showRanking,
+      true,
+    );
+    assert.equal(describeProgress({ status: "done", portals: [], rankingStatus: "none" }).showRanking, false);
   });
 });
