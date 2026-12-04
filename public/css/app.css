@@ -2341,3 +2341,15 @@ main:focus {
     animation: none;
   }
 }
+
+/* 005: qué trae Google Empleos, en Portales, y el respaldo "buscar en Google" junto al puesto. */
+.portal-note {
+  display: block;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.results .fallback {
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}

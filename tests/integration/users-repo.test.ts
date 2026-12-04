@@ -23,6 +23,16 @@ describe("repositorio de usuarios", () => {
     assert.deepEqual(users.sections(u.id), ["home", "search", "portals", "connect", "linkedin"]);
   });
 
+  it("005: una cuenta nueva recibe los portales activos elegidos de inicio, sin Google Empleos", () => {
+    const { db, users } = setup();
+    const u = users.create({ email: "nueva@example.com", name: "Nueva", role: "user" });
+    const portals = db
+      .prepare("SELECT portal_id FROM user_portal_selection WHERE user_id = ? ORDER BY portal_id")
+      .all(u.id)
+      .map((r) => String(r.portal_id));
+    assert.deepEqual(portals, ["computrabajo", "hireline", "indeed", "linkedin", "michael_page", "occ"]);
+  });
+
   it("un administrador nuevo recibe las ocho secciones (003 suma Publicar en LinkedIn)", () => {
     const { users } = setup();
     const u = users.create({ email: "root@example.com", name: "Root", role: "admin" });

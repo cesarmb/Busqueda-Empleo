@@ -66,7 +66,8 @@ const COLUMNS = "id, email, name, role, status, created_at, updated_at, deactiva
 export function createUsersRepo(db: Database, clock: Clock, ids: IdGenerator): UsersRepo {
   const byId = db.prepare(`SELECT ${COLUMNS} FROM users WHERE id = ?`);
   const selectAllActivePortals = db.prepare(
-    "INSERT INTO user_portal_selection (user_id, portal_id) SELECT ?, id FROM portals WHERE active = 1",
+    // 005: Google Empleos gasta Apify y no se elige de inicio (selected_by_default = 0).
+    "INSERT INTO user_portal_selection (user_id, portal_id) SELECT ?, id FROM portals WHERE active = 1 AND selected_by_default = 1",
   );
   const byEmail = db.prepare(`SELECT ${COLUMNS} FROM users WHERE email = ?`);
   const all = db.prepare(`SELECT ${COLUMNS} FROM users ORDER BY created_at, rowid`);

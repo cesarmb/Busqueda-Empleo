@@ -5,7 +5,8 @@ import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { type HTMLElement, parse } from "node-html-parser";
-import { FakeHttpClient, response } from "../helpers/fakes.js";
+import { createVacanciesRepo } from "../../src/storage/repositories/vacancies.js";
+import { FakeHttpClient, response, SequentialIdGenerator } from "../helpers/fakes.js";
 import { fixtureText } from "../helpers/fixture.js";
 import { ADMIN_EMAIL, fullApp } from "../helpers/full-app.js";
 
@@ -198,6 +199,43 @@ describe("accesibilidad básica de las pantallas", () => {
       ["Conectar con OpenRouter", String((await admin.get("/connect")).body)],
       ["guía de OpenRouter", String((await admin.get("/connect/guide/openrouter")).body)],
     ];
+    assert.deepEqual(
+      pages.flatMap(([name, body]) => problems(name, body)),
+      [],
+    );
+  });
+
+  it("005: Portales con Google Empleos y la tabla con sus vacantes pasan la revisión (FR-014)", async () => {
+    const w = fullApp();
+    const admin = await w.login(ADMIN_EMAIL);
+    await admin.post("/portals/selection", { portalIds: "google_jobs" });
+    const created = await admin.post("/search", { topics: "java", windowDays: "7", modalities: "remote" });
+    const jobId = String(created.headers.location).split("/").pop() ?? "";
+    const search = (q: string) => `https://www.google.com/search?ibp=htl;jobs&q=${encodeURIComponent(q)}`;
+    createVacanciesRepo(w.db, new SequentialIdGenerator("v")).merge(jobId, [
+      {
+        title: "Java con bolsa",
+        company: "Ejemplo",
+        link: "https://www.google.com/goto?url=x",
+        modality: "Remoto",
+        location: "México",
+        salary: "De $600 k a $900 k por año",
+        publishedOn: "2026-12-01",
+        publishedApprox: false,
+        topic: "java",
+        english: "No verificado",
+        portals: ["google_jobs"],
+        applicants: null,
+        description: null,
+        via: "JobLeads",
+        fallbackLink: search("Java con bolsa Ejemplo"),
+      },
+    ]);
+    const pages: [string, string][] = [
+      ["Portales con Google Empleos", String((await admin.get("/portals")).body)],
+      ["tabla con Google Empleos", String((await admin.get(`/search/${jobId}`)).body)],
+    ];
+    assert.ok(pages[1]?.[1].includes("vía JobLeads"), "la tabla trae la vacante de Google Empleos");
     assert.deepEqual(
       pages.flatMap(([name, body]) => problems(name, body)),
       [],

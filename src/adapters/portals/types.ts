@@ -29,6 +29,9 @@ export interface RawVacancy {
   readonly publishedApprox: boolean;
   readonly description: string | null;
   readonly applicants: number | null;
+  /** 005: solo Google Empleos (data-model). */
+  readonly via?: string | null;
+  readonly fallbackLink?: string | null;
 }
 
 export type PortalError =

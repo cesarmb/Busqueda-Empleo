@@ -47,7 +47,7 @@ export interface VacanciesRepo {
 type Row = Record<string, unknown>;
 
 const COLUMNS =
-  "id, title, company, link, modality, location, salary, published_on, published_approx, topic, english, portals, applicants, description, rank, score, why, score_source";
+  "id, title, company, link, modality, location, salary, published_on, published_approx, topic, english, portals, applicants, description, rank, score, why, score_source, via, fallback_link";
 
 function toVacancy(r: Row): StoredVacancy {
   return {
@@ -65,6 +65,8 @@ function toVacancy(r: Row): StoredVacancy {
     portals: JSON.parse(String(r.portals)) as PortalId[],
     applicants: r.applicants === null ? null : Number(r.applicants),
     description: r.description === null ? null : String(r.description),
+    via: r.via === null || r.via === undefined ? null : String(r.via),
+    fallbackLink: r.fallback_link === null || r.fallback_link === undefined ? null : String(r.fallback_link),
     rank: r.rank === null ? null : Number(r.rank),
     score: r.score === null ? null : Number(r.score),
     why: r.why === null ? null : String(r.why),
@@ -87,6 +89,8 @@ function values(v: Vacancy): (string | number | null)[] {
     JSON.stringify(v.portals),
     v.applicants,
     v.description,
+    v.via ?? null,
+    v.fallbackLink ?? null,
   ];
 }
 
@@ -94,12 +98,13 @@ export function createVacanciesRepo(db: Database, ids: IdGenerator): VacanciesRe
   const byKey = db.prepare(`SELECT ${COLUMNS} FROM vacancies WHERE search_job_id = ? AND dedupe_key = ?`);
   const insert = db.prepare(
     `INSERT INTO vacancies (title, company, link, modality, location, salary, published_on, published_approx,
-       topic, english, portals, applicants, description, id, search_job_id, dedupe_key)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       topic, english, portals, applicants, description, via, fallback_link, id, search_job_id, dedupe_key)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   );
   const update = db.prepare(
     `UPDATE vacancies SET title = ?, company = ?, link = ?, modality = ?, location = ?, salary = ?, published_on = ?,
-       published_approx = ?, topic = ?, english = ?, portals = ?, applicants = ?, description = ? WHERE id = ?`,
+       published_approx = ?, topic = ?, english = ?, portals = ?, applicants = ?, description = ?, via = ?,
+       fallback_link = ? WHERE id = ?`,
   );
   const page = db.prepare(
     `SELECT ${COLUMNS} FROM vacancies WHERE search_job_id = ? ORDER BY rowid LIMIT ? OFFSET ?`,

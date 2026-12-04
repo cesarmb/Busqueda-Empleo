@@ -592,4 +592,57 @@ describe("rutas de búsqueda", () => {
     );
     assert.ok(!done.includes("search-work"), "al terminar se quita el panel general");
   });
+
+  it("005: las vacantes de Google Empleos muestran su bolsa y el enlace de respaldo; sin enlace, 'buscar en Google'", async () => {
+    const { router, searches, vacancies, login } = setup();
+    const ana = login("ana@b.mx");
+    const job = searches.create({
+      userId: ana.userId,
+      filters: {
+        topics: ["java"],
+        windowDays: 7,
+        modalities: ["onsite"],
+        location: "CDMX",
+        salaryFloor: null,
+      },
+      portals: ["google_jobs"],
+      withRanking: false,
+      rankingProvider: null,
+    });
+    searches.setStatus(job.id, "running");
+    searches.setStatus(job.id, "done");
+    const search = (q: string) => `https://www.google.com/search?ibp=htl;jobs&q=${encodeURIComponent(q)}`;
+    vacancies.merge(job.id, [
+      {
+        ...vacancy(1),
+        title: "Java con bolsa",
+        portals: ["google_jobs"],
+        link: "https://www.google.com/goto?url=CAES-1",
+        via: "JobLeads",
+        fallbackLink: search("Java con bolsa Empresa 1"),
+      },
+      {
+        ...vacancy(2),
+        title: "Java sin enlace",
+        portals: ["google_jobs"],
+        link: search("Java sin enlace Empresa 2"),
+        via: "JobLeads",
+        fallbackLink: null,
+      },
+    ]);
+    const body = String(
+      (await router.handle(appRequest("GET", `/search/${job.id}`, { cookie: ana.cookie }))).body,
+    );
+    assert.ok(body.includes("Google Empleos · vía JobLeads"));
+    assert.ok(
+      body.includes(
+        `<a class="fallback" href="${search("Java con bolsa Empresa 1").replace(/&/g, "&amp;")}" rel="noopener noreferrer" target="_blank">buscar en Google<span class="visually-hidden"> (se abre en otra pestaña)</span></a>`,
+      ),
+      "respaldo junto al puesto",
+    );
+    assert.match(
+      body,
+      /Java sin enlace<span class="visually-hidden"> \(se abre en otra pestaña\)<\/span><\/a> <span class="tag">buscar en Google<\/span>/,
+    );
+  });
 });

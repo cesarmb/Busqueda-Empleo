@@ -22,13 +22,13 @@ export interface PortalsRepo {
 }
 
 const ORDER =
-  "CASE id WHEN 'occ' THEN 1 WHEN 'hireline' THEN 2 WHEN 'indeed' THEN 3 WHEN 'michael_page' THEN 4 WHEN 'computrabajo' THEN 5 ELSE 6 END";
+  "CASE id WHEN 'occ' THEN 1 WHEN 'hireline' THEN 2 WHEN 'indeed' THEN 3 WHEN 'michael_page' THEN 4 WHEN 'computrabajo' THEN 5 WHEN 'linkedin' THEN 6 ELSE 7 END";
 
 export function createPortalsRepo(db: Database): PortalsRepo {
   const all = db.prepare(`SELECT id, name, active, requires_connection FROM portals ORDER BY ${ORDER}`);
   const active = db.prepare("SELECT active FROM portals WHERE id = ?");
   const selection = db.prepare(
-    `SELECT portal_id AS id FROM user_portal_selection WHERE user_id = ? ORDER BY CASE portal_id WHEN 'occ' THEN 1 WHEN 'hireline' THEN 2 WHEN 'indeed' THEN 3 WHEN 'michael_page' THEN 4 WHEN 'computrabajo' THEN 5 ELSE 6 END`,
+    `SELECT portal_id AS id FROM user_portal_selection WHERE user_id = ? ORDER BY CASE portal_id WHEN 'occ' THEN 1 WHEN 'hireline' THEN 2 WHEN 'indeed' THEN 3 WHEN 'michael_page' THEN 4 WHEN 'computrabajo' THEN 5 WHEN 'linkedin' THEN 6 ELSE 7 END`,
   );
   const clear = db.prepare("DELETE FROM user_portal_selection WHERE user_id = ?");
   const add = db.prepare("INSERT INTO user_portal_selection (user_id, portal_id) VALUES (?, ?)");

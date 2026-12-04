@@ -1,0 +1,20 @@
+[
+  {
+    "title": "Senior Java Engineer (remoto en México)",
+    "companyName": "Ejemplo Remoto",
+    "location": "Cualquier lugar",
+    "via": "a través de JobLeads",
+    "description": "Trabajo 100 % remoto desde México. Java y AWS.",
+    "metadata": { "postedAt": "hace 2 días", "salary": "De $1.1 M a $2.2 M por año", "scheduleType": "Tiempo completo" },
+    "applyLink": [{ "title": "Postularse en JobLeads", "link": "/goto?url=CAES-jobleads-2&gsessionid=XYZ" }]
+  },
+  {
+    "title": "JAVA BACKEND DEVELOPER",
+    "companyName": "DEMO FINTECH",
+    "location": "México",
+    "via": "a través de JobLeads",
+    "description": "Backend con Java 21 y Kafka.",
+    "metadata": { "postedAt": "hace 1 día" },
+    "applyLink": []
+  }
+]

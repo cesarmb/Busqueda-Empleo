@@ -11,8 +11,14 @@ el plan, el modelo de datos, los contratos y la guía de validación ([quickstar
 
 - Node.js 24 o superior y npm.
 - Un proyecto de Google Cloud con una credencial OAuth (ver abajo).
-- Para OCC, LinkedIn e Indeed, cada persona conecta su propia cuenta de Apify desde la pantalla Conectar. Sin
-  Apify, OCC intenta la lectura directa, que hoy suele quedar bloqueada por la verificación anti-bots de OCC.
+- Para OCC, LinkedIn, Indeed y Google Empleos, cada persona conecta su propia cuenta de Apify desde la pantalla
+  Conectar. Sin Apify, OCC intenta la lectura directa, que hoy suele quedar bloqueada por la verificación anti-bots
+  de OCC.
+- **Google Empleos** trae las vacantes de **JobLeads** y de otras bolsas que reúne Google, con el actor
+  `crw/google-jobs-scraper` de Apify. JobLeads no se lee directamente: su sitio bloquea toda lectura automática y el
+  portal no se salta esa verificación. Cada vacante dice por qué bolsa llegó ("vía JobLeads") y lleva al lado
+  "buscar en Google" por si su enlace de redirección vence. Cuesta unos US$0.005 por vacante (el estimado antes de
+  buscar supone 50 por corrida) y no queda elegido de inicio en Portales.
 - Para el ranking y el estudio, cada persona conecta su propia llave de Claude, ChatGPT, Gemini u OpenRouter. El
   sitio no tiene llaves de IA propias.
 - Con **OpenRouter**, la persona escribe en Conectar, junto a su llave, el modelo que quiere (`autor/modelo`). El

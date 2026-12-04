@@ -49,7 +49,7 @@ describe("orden de la tabla", () => {
 });
 
 describe("columnas de exportación", () => {
-  it("sin ranking usa las 10 columnas del contrato", () => {
+  it("sin ranking usa las 11 columnas del contrato (005 suma Vía)", () => {
     assert.deepEqual(exportHeaders(false), [
       "Puesto",
       "Empresa",
@@ -61,6 +61,7 @@ describe("columnas de exportación", () => {
       "Tema",
       "Idioma",
       "Portal",
+      "Vía",
     ]);
   });
 
@@ -68,7 +69,7 @@ describe("columnas de exportación", () => {
     const headers = exportHeaders(true);
     assert.equal(headers[0], "Ranking");
     assert.deepEqual(headers.slice(-2), ["Puntaje (0-100)", "Por qué"]);
-    assert.equal(headers.length, 13);
+    assert.equal(headers.length, 14);
   });
 
   it("une los portales con ' / ' y escribe 'Sueldo no publicado' si falta", () => {
@@ -84,6 +85,7 @@ describe("columnas de exportación", () => {
       "java",
       "Inglés intermedio",
       "OCC / LinkedIn",
+      "",
     ]);
   });
 
@@ -102,11 +104,16 @@ describe("columnas de exportación", () => {
       true,
     );
     assert.deepEqual(
-      rows.map((r) => [r[0], r[6], r[11], r[12]]),
+      rows.map((r) => [r[0], r[6], r[12], r[13]]),
       [
         [1, "Sueldo no publicado", 91, "Java. Puntaje con descripción leída"],
         [2, "$40,000", 40, "Otro stack. Puntaje solo con tarjeta"],
       ],
     );
+  });
+
+  it("005: la columna Vía lleva la bolsa de Google Empleos", () => {
+    const [row] = exportRows([vacancy({ portals: ["google_jobs"], via: "JobLeads" })], false);
+    assert.deepEqual(row?.slice(-2), ["Google Empleos", "JobLeads"]);
   });
 });

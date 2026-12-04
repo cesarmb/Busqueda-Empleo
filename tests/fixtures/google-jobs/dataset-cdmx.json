@@ -1,0 +1,58 @@
+[
+  {
+    "title": "Desarrollador Java Senior | Híbrido CDMX",
+    "companyName": "Ejemplo Sistemas",
+    "location": "Ciudad de México, CDMX",
+    "via": "a través de JobLeads",
+    "description": "Buscamos desarrollador Java con Spring Boot y microservicios. Esquema híbrido, 3 días en oficina.",
+    "metadata": { "postedAt": "hace 3 días", "salary": "De $600 k a $900 k por año", "scheduleType": "Tiempo completo" },
+    "applyLink": [
+      { "title": "Postularse en Jobrapido.com", "link": "/goto?url=CAES-otra-bolsa&gsessionid=ABC" },
+      { "title": "Postularse en JobLeads", "link": "/goto?url=CAES-jobleads-1&gsessionid=ABC" }
+    ]
+  },
+  {
+    "title": "Java Backend Developer",
+    "companyName": "Demo Fintech",
+    "location": "Ciudad de México, CDMX",
+    "via": "a través de JobLeads",
+    "description": "Backend con Java 21 y Kafka, presencial en Polanco.",
+    "metadata": { "postedAt": "hace 1 día", "salary": null, "scheduleType": "Tiempo completo" },
+    "applyLink": []
+  },
+  {
+    "title": "Ingeniero Java",
+    "companyName": "Muestra Consultores",
+    "location": "Ciudad de México, CDMX",
+    "via": "a través de LinkedIn",
+    "description": "Proyecto de banca, Java y Angular.",
+    "metadata": { "postedAt": "hace 19 horas", "salary": "De $20 a $35 por hora", "scheduleType": "Contratista" },
+    "applyLink": [{ "title": "Postularse en LinkedIn", "link": "/goto?url=CAES-linkedin-1&gsessionid=ABC" }]
+  },
+  {
+    "title": "Desarrollador Java Jr",
+    "companyName": "Prueba Software",
+    "location": "Ciudad de México, CDMX",
+    "via": "a través de Indeed",
+    "description": "Java básico y SQL.",
+    "metadata": { "postedAt": "hace 10 días", "salary": "$18,000 al mes", "scheduleType": "Tiempo completo" },
+    "applyLink": [{ "title": "Postularse en Indeed", "link": "/goto?url=CAES-indeed-1&gsessionid=ABC" }]
+  },
+  {
+    "title": "",
+    "companyName": "Sin Título SA",
+    "location": "Ciudad de México, CDMX",
+    "via": "a través de JobLeads",
+    "description": "Vacante incompleta.",
+    "metadata": { "postedAt": "hace 2 días" },
+    "applyLink": []
+  },
+  {
+    "title": "Desarrollador Java Full Stack",
+    "location": "Ciudad de México, CDMX",
+    "via": "",
+    "description": "Java y React.",
+    "metadata": { "postedAt": "hace 2 días" },
+    "applyLink": []
+  }
+]

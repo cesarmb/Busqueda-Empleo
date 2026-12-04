@@ -32,6 +32,8 @@ const LATENCY_MS: Readonly<Record<PortalId, number>> = {
   computrabajo: 45 * SECOND,
   linkedin: 25 * SECOND,
   indeed: 25 * SECOND,
+  // 005: la corrida del actor de Google Empleos tardó 10 s en la prueba real.
+  google_jobs: 10 * SECOND,
 };
 
 const FILTERS: SearchFilters = {

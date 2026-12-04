@@ -16,6 +16,7 @@ import {
 import { createSheetsClient } from "./adapters/google/sheets.js";
 import { createSheetsAuth } from "./adapters/google/sheets-auth.js";
 import { computrabajoAdapter } from "./adapters/portals/computrabajo.js";
+import { googleJobsAdapter } from "./adapters/portals/google-jobs.js";
 import { hirelineAdapter } from "./adapters/portals/hireline.js";
 import { indeedAdapter } from "./adapters/portals/indeed.js";
 import { linkedinAdapter } from "./adapters/portals/linkedin.js";
@@ -107,6 +108,7 @@ const PORTAL_ADAPTERS: readonly PortalAdapter[] = [
   computrabajoAdapter,
   linkedinAdapter,
   indeedAdapter,
+  googleJobsAdapter,
 ];
 
 function googleLogin(config: Config, http: HttpClient, clock: Clock): GoogleLogin {

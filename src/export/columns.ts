@@ -16,6 +16,8 @@ const BASE_HEADERS = [
   "Tema",
   "Idioma",
   "Portal",
+  // 005: bolsa por la que llegó a Google Empleos (JobLeads, LinkedIn…).
+  "Vía",
 ] as const;
 
 export function exportHeaders(ranked: boolean): string[] {
@@ -36,6 +38,7 @@ export function exportRows(vacancies: readonly StoredVacancy[], ranked: boolean)
       v.topic,
       v.english,
       v.portals.map((p) => PORTAL_NAMES[p]).join(" / "),
+      v.via ?? "",
     ];
     return ranked ? [v.rank ?? i + 1, ...base, v.score ?? 0, v.why ?? ""] : base;
   });

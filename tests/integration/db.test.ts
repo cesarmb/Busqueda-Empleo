@@ -39,10 +39,10 @@ describe("migraciones", () => {
     migrate(db);
     migrate(db);
     const count = db.prepare("SELECT COUNT(*) AS n FROM portals").get();
-    assert.equal(Number(count?.n), 6);
+    assert.equal(Number(count?.n), 7);
   });
 
-  it("siembra los seis portales activos; occ, indeed y linkedin requieren apify", () => {
+  it("siembra los siete portales activos; occ, indeed, linkedin y google_jobs requieren apify", () => {
     const db = openDatabase(":memory:");
     migrate(db);
     const rows = db.prepare("SELECT id, active, requires_connection FROM portals ORDER BY id").all();
@@ -50,6 +50,7 @@ describe("migraciones", () => {
       rows.map((r) => [r.id, Number(r.active), r.requires_connection]),
       [
         ["computrabajo", 1, null],
+        ["google_jobs", 1, "apify"],
         ["hireline", 1, null],
         ["indeed", 1, "apify"],
         ["linkedin", 1, "apify"],

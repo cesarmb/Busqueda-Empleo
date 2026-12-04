@@ -75,4 +75,18 @@ describe("fusión de duplicados (FR-015)", () => {
     const merged = mergeDuplicates([vacancy({ portals: ["occ"] }), vacancy({ portals: ["occ"] })]);
     assert.deepEqual(merged[0]?.portals, ["occ"]);
   });
+
+  it("005: al juntar Google Empleos con su duplicada de LinkedIn conserva la bolsa y el enlace de respaldo", () => {
+    const fromLinkedIn = vacancy({ portals: ["linkedin"], description: "Descripción completa" });
+    const fromGoogle = vacancy({
+      portals: ["google_jobs"],
+      via: "JobLeads",
+      fallbackLink: "https://www.google.com/search?ibp=htl;jobs&q=Java",
+    });
+    const [merged] = mergeDuplicates([fromLinkedIn, fromGoogle]);
+    assert.deepEqual(merged?.portals, ["linkedin", "google_jobs"]);
+    assert.equal(merged?.via, "JobLeads");
+    assert.equal(merged?.fallbackLink, "https://www.google.com/search?ibp=htl;jobs&q=Java");
+    assert.equal(merged?.description, "Descripción completa", "sigue ganando la versión con más datos");
+  });
 });

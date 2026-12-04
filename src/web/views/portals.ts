@@ -5,6 +5,11 @@ import { page } from "./layout.js";
 
 const CONNECTION_NAMES = { apify: "Apify" } as const;
 
+/** 005: qué trae un portal cuando su nombre no lo dice. */
+const DESCRIPTIONS: Partial<Readonly<Record<PortalId, string>>> = {
+  google_jobs: "Vacantes de JobLeads y otras bolsas que reúne Google.",
+};
+
 export interface PortalRow {
   readonly id: PortalId;
   readonly name: string;
@@ -33,6 +38,7 @@ function portalItem(row: PortalRow): SafeHtml {
         ${row.selected && row.unavailable === null ? "checked" : ""} ${row.unavailable === null ? "" : "disabled"}>
       <strong>${row.name}</strong>
     </label>
+    ${DESCRIPTIONS[row.id] === undefined ? "" : html`<span class="portal-note">${DESCRIPTIONS[row.id]}</span>`}
     ${
       connection === null
         ? ""

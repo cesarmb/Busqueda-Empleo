@@ -13,6 +13,8 @@ const USD_PER_ITEM: Partial<Record<PortalId, number>> = {
   indeed: 0.0001,
   // US$0.00099 por vacante más US$0.0005 al arrancar cada corrida, redondeado.
   occ: 0.001,
+  // 005: crw/google-jobs-scraper cobra US$0.005 por vacante (y US$0.00005 por arranque, despreciable).
+  google_jobs: 0.005,
 };
 
 export interface ApifyCost {

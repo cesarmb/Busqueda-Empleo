@@ -40,7 +40,7 @@ function checkbox(body: string, id: string): string {
 }
 
 describe("Portales", () => {
-  it("un usuario nuevo empieza con todos los portales activos seleccionados", async () => {
+  it("un usuario nuevo empieza con todos los portales activos seleccionados, salvo Google Empleos", async () => {
     const { router, portals, userId, login } = setup();
     assert.deepEqual(portals.selectionFor(userId), [
       "occ",
@@ -133,5 +133,31 @@ describe("Portales", () => {
     assert.match(body, /Indeed[\s\S]*?No disponible: Llega con la conexión de Apify/);
     assert.match(checkbox(body, "indeed"), /disabled/);
     assert.doesNotMatch(body, /para que Indeed aporte/, "un portal no disponible no pide conectarse");
+  });
+
+  it("005: Google Empleos aparece con su descripción y Apify, sin marcar; sin Apify se comporta como LinkedIn", async () => {
+    const { router, portals, userId, login } = setup();
+    assert.ok(!portals.selectionFor(userId).includes("google_jobs"), "no queda elegido de inicio");
+    const who = login();
+    const body = String((await router.handle(appRequest("GET", "/portals", who))).body);
+    const box = checkbox(body, "google_jobs");
+    assert.ok(box !== "", "tiene su casilla");
+    assert.doesNotMatch(box, /checked/);
+    assert.match(box, /data-requires-connection="Apify"/);
+    assert.match(body, /<strong>Google Empleos<\/strong>/);
+    assert.match(body, /Vacantes de JobLeads y otras bolsas que reúne Google\./);
+    const saved = await router.handle(
+      appRequest("POST", "/portals/selection", {
+        cookie: who.cookie,
+        form: { _csrf: who.csrf, portalIds: "google_jobs" },
+      }),
+    );
+    assert.ok(saved.status < 400, "se puede marcar aunque falte Apify");
+    assert.ok(portals.selectionFor(userId).includes("google_jobs"));
+    const after = String((await router.handle(appRequest("GET", "/portals", login()))).body);
+    assert.match(
+      after,
+      /Conecta Apify en <a href="\/connect">Conectar<\/a> para que Google Empleos aporte resultados\./,
+    );
   });
 });

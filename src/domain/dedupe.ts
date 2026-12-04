@@ -39,6 +39,8 @@ function combine(a: Vacancy, b: Vacancy): Vacancy {
     salary: best.salary ?? other.salary,
     applicants: best.applicants ?? other.applicants,
     description: best.description ?? other.description,
+    via: a.via ?? b.via ?? null,
+    fallbackLink: a.fallbackLink ?? b.fallbackLink ?? null,
     portals,
   };
 }

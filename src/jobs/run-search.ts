@@ -70,6 +70,9 @@ function accept(
       portals: [portal],
       applicants: raw.applicants,
       description: raw.description,
+      // 005: la bolsa de origen y el enlace de respaldo de Google Empleos no se pierden al guardar.
+      via: raw.via ?? null,
+      fallbackLink: raw.fallbackLink ?? null,
     };
     if (
       matchesGeography(vacancy, filters) &&

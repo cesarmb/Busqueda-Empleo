@@ -45,4 +45,26 @@ describe("estimado de costo de Apify", () => {
       },
     );
   });
+
+  it("005: Google Empleos suma 50 vacantes por tema y grupo de modalidad a US$0.005 cada una", () => {
+    const cost = estimateApifyCost(["google_jobs"], { topics: ["java"], modalities: ["onsite", "remote"] });
+    assert.equal(cost.items, 100);
+    assert.equal(cost.usd, 100 * 0.005);
+    const without = estimateApifyCost(["linkedin"], { topics: ["java"], modalities: ["onsite", "remote"] });
+    const withIt = estimateApifyCost(["linkedin", "google_jobs"], {
+      topics: ["java"],
+      modalities: ["onsite", "remote"],
+    });
+    assert.ok(
+      Math.abs(withIt.usd - without.usd - 0.5) < 1e-9,
+      "elegirlo suma su parte; no elegirlo no cambia nada",
+    );
+  });
+
+  it("005: el estimado es un techo: nunca es menor que lo máximo que Google Empleos puede cobrar (SC-004)", () => {
+    // Lo cobrable: US$0.005 por vacante entregada (máximo 50 por corrida) y US$0.00005 por arranque.
+    const maxCharge = 2 * (50 * 0.005 + 0.00005);
+    const cost = estimateApifyCost(["google_jobs"], { topics: ["java"], modalities: ["hybrid", "remote"] });
+    assert.ok(cost.usd + 0.001 >= maxCharge, `${cost.usd} vs ${maxCharge}`);
+  });
 });

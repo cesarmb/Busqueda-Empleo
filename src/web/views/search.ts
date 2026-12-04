@@ -19,6 +19,7 @@ export const PORTAL_NAMES: Readonly<Record<PortalId, string>> = {
   michael_page: "Michael Page",
   computrabajo: "Computrabajo",
   linkedin: "LinkedIn",
+  google_jobs: "Google Empleos",
 };
 
 const STATUS_LABELS: Readonly<Record<SearchStatus, string>> = {
@@ -300,6 +301,22 @@ export function portalStateText(state: string, count: number, error?: string): s
   }
 }
 
+/** 005: "Google Empleos · vía JobLeads"; los demás portales, como siempre. */
+function portalsText(v: StoredVacancy): string {
+  return v.portals
+    .map((p) => (p === "google_jobs" && v.via ? `${PORTAL_NAMES[p]} · vía ${v.via}` : PORTAL_NAMES[p]))
+    .join(" / ");
+}
+
+/** 005 FR-011: el respaldo de búsqueda en Google junto al puesto, o la marca si el enlace ya es esa búsqueda. */
+function titleExtras(v: StoredVacancy): SafeHtml | string {
+  if (v.fallbackLink)
+    return html` <a class="fallback" href="${v.fallbackLink}" rel="noopener noreferrer" target="_blank">buscar en Google<span class="visually-hidden"> (se abre en otra pestaña)</span></a>`;
+  if (v.portals.includes("google_jobs") && v.link.startsWith("https://www.google.com/search?"))
+    return html` <span class="tag">buscar en Google</span>`;
+  return "";
+}
+
 function resultsTable(rows: readonly StoredVacancy[], ranked: boolean): SafeHtml {
   return html`<table class="results">
   <thead><tr>
@@ -312,11 +329,11 @@ function resultsTable(rows: readonly StoredVacancy[], ranked: boolean): SafeHtml
     ${rows.map(
       (v) => html`<tr class="result">
       ${ranked ? html`<td class="rank">${v.rank ?? ""}</td><td class="score">${v.score ?? ""}</td>` : ""}
-      <td class="title"><a href="${v.link}" rel="noopener noreferrer" target="_blank">${v.title}<span class="visually-hidden"> (se abre en otra pestaña)</span></a></td>
+      <td class="title"><a href="${v.link}" rel="noopener noreferrer" target="_blank">${v.title}<span class="visually-hidden"> (se abre en otra pestaña)</span></a>${titleExtras(v)}</td>
       <td>${v.company}</td>
       <td>${v.modality}</td><td>${v.location}</td><td>${v.salary ?? "Sueldo no publicado"}</td>
       <td class="num">${v.publishedOn}</td><td>${v.topic}</td><td>${v.english}</td>
-      <td>${v.portals.map((p) => PORTAL_NAMES[p]).join(" / ")}</td>
+      <td>${portalsText(v)}</td>
       ${ranked ? html`<td class="why">${v.why ?? ""}</td>` : ""}
     </tr>`,
     )}

@@ -8,6 +8,7 @@ import { MIGRATION_004 } from "./migrations/004_ranking_started_at.js";
 import { MIGRATION_005 } from "./migrations/005_linkedin_studio.js";
 import { MIGRATION_006 } from "./migrations/006_linkedin_publish.js";
 import { MIGRATION_007 } from "./migrations/007_openrouter.js";
+import { MIGRATION_008 } from "./migrations/008_google_jobs.js";
 
 export type Database = DatabaseSync;
 
@@ -20,6 +21,7 @@ const MIGRATIONS: readonly (readonly [number, string, MigrationOptions?])[] = [
   [5, MIGRATION_005],
   [6, MIGRATION_006],
   [7, MIGRATION_007, { foreignKeysOff: true }],
+  [8, MIGRATION_008, { foreignKeysOff: true }],
 ];
 
 export function openDatabase(path: string): Database {
