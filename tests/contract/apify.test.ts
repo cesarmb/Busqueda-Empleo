@@ -180,4 +180,35 @@ describe("cliente de Apify", () => {
     );
     assert.equal(run.ok ? "" : run.error, "failed");
   });
+
+  it("el 403 por el límite mensual de la cuenta es 'quota', no un token caducado (prueba real del 2026-12-04)", async () => {
+    const blocked = JSON.stringify({
+      error: {
+        type: "platform-feature-disabled",
+        message:
+          "You've used the $5.00 of monthly usage included in the Free plan, so Actor runs and other Apify services are blocked until your monthly usage cycle resets.",
+      },
+    });
+    const http = new FakeHttpClient().on(START, response(403, blocked));
+    const run = await createApifyClient(http, new FakeClock()).runActor(
+      "t",
+      "curious_coder/linkedin-jobs-scraper",
+      {},
+      { signal: new AbortController().signal, maxItems: 50 },
+    );
+    assert.equal(run.ok ? "" : run.error, "quota");
+    assert.equal(http.requests.length, 1, "no reintenta: el bloqueo dura hasta que se reinicie el ciclo");
+
+    const denied = new FakeHttpClient().on(
+      START,
+      response(403, JSON.stringify({ error: { type: "permission-denied" } })),
+    );
+    const other = await createApifyClient(denied, new FakeClock()).runActor(
+      "t",
+      "curious_coder/linkedin-jobs-scraper",
+      {},
+      { signal: new AbortController().signal, maxItems: 50 },
+    );
+    assert.equal(other.ok ? "" : other.error, "expired", "otro 403 sigue siendo un token rechazado");
+  });
 });

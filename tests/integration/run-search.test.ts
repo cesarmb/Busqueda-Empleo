@@ -369,4 +369,32 @@ describe("orquestador de búsqueda", () => {
     assert.match(occ?.error ?? "", /tiempo agotado/i);
     assert.equal(vacancies.count(job.id), 2);
   });
+
+  it("si la cuenta de Apify llegó a su límite del mes, lo dice, no marca la conexión caducada ni culpa al portal", async () => {
+    const expired: string[] = [];
+    const job = searches.create({ userId, filters: FILTERS, portals: ["linkedin"], withRanking: false });
+    await runSearch(
+      {
+        ...deps([
+          { id: "linkedin", search: async () => ({ ok: false, error: { kind: "quota" }, partial: [] }) },
+        ]),
+        apifyTokenFor: () => "apify_api_usuario",
+        onApifyExpired: (id) => expired.push(id),
+      },
+      job.id,
+      new AbortController().signal,
+    );
+    assert.deepEqual(expired, [], "el token está bien: no se pide reconectar");
+    assert.match(
+      searches.get(job.id)?.progress[0]?.error ?? "",
+      /Tu cuenta de Apify llegó a su límite del mes.*se reinicie tu ciclo/,
+    );
+    assert.equal(
+      Number(
+        db.prepare("SELECT COUNT(*) AS n FROM portal_health_events WHERE portal_id = 'linkedin'").get()?.n,
+      ),
+      0,
+      "no es una falla del portal",
+    );
+  });
 });

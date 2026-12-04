@@ -152,4 +152,16 @@ describe("adaptador de Google Empleos (Apify)", () => {
     assert.equal(outcome.ok, true);
     assert.ok(list.some((v) => v.title === "Desarrollador Java Senior | Híbrido CDMX"));
   });
+
+  it("con la cuenta de Apify sin saldo del mes, el portal falla con 'quota'", async () => {
+    const blocked = new FakeHttpClient().on(
+      START,
+      response(
+        403,
+        JSON.stringify({ error: { type: "platform-feature-disabled", message: "monthly usage" } }),
+      ),
+    );
+    const out = await googleJobsAdapter.search(JAVA_CDMX, portalContext(blocked, { connection: TOKEN }));
+    assert.equal(out.ok ? "" : out.error.kind, "quota");
+  });
 });

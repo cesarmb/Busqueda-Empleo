@@ -19,7 +19,8 @@ export type ApifyRun =
   | { readonly ok: true; readonly items: Record<string, unknown>[] }
   | {
       readonly ok: false;
-      readonly error: "expired" | "failed" | "unavailable" | "cancelled";
+      /** quota: la cuenta llegó a su límite del mes (403 platform-feature-disabled); el token sigue sirviendo. */
+      readonly error: "expired" | "quota" | "failed" | "unavailable" | "cancelled";
       readonly message?: string;
     };
 
@@ -55,6 +56,15 @@ function runInfo(res: HttpResponse): { id: string; status: string; datasetId: st
   return { id: data.id, status: data.status, datasetId: String(data.defaultDatasetId ?? "") };
 }
 
+/**
+ * 403 porque la cuenta usó su saldo del mes (visto el 2026-12-04 en el plan gratuito): Apify bloquea las corridas
+ * hasta que se reinicia el ciclo. No es un token rechazado: no hay que pedir reconectar.
+ */
+function isMonthlyLimit(res: HttpResponse): boolean {
+  const error = (body(res) as { error?: { type?: unknown; message?: unknown } } | null)?.error;
+  return error?.type === "platform-feature-disabled" || /monthly usage/i.test(String(error?.message ?? ""));
+}
+
 export function createApifyClient(http: HttpClient, clock: Clock): ApifyClient {
   const auth = (token: string) => ({ authorization: `Bearer ${token}` });
 
@@ -67,6 +77,7 @@ export function createApifyClient(http: HttpClient, clock: Clock): ApifyClient {
   }
 
   function failure(res: HttpResponse | "offline"): ApifyRun {
+    if (res !== "offline" && res.status === 403 && isMonthlyLimit(res)) return { ok: false, error: "quota" };
     if (res !== "offline" && (res.status === 401 || res.status === 403))
       return { ok: false, error: "expired" };
     return { ok: false, error: "unavailable" };

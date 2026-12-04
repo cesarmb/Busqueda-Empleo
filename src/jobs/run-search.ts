@@ -38,6 +38,8 @@ const ERROR_MESSAGES: Readonly<Record<Exclude<PortalError["kind"], "unknown">, s
   changed: "El portal cambió la estructura de su página",
   connection: "Falta la conexión que requiere este portal; conéctala en Conectar",
   expired: "Apify rechazó tu token; vuelve a conectarlo en Conectar",
+  quota:
+    "Tu cuenta de Apify llegó a su límite del mes; las búsquedas con Apify vuelven cuando se reinicie tu ciclo (o con un plan de pago)",
   timeout: "El portal no respondió a tiempo",
 };
 
@@ -169,7 +171,7 @@ async function runPortal(
       update(id, { count });
       if (!outcome.ok) {
         if (outcome.error.kind === "expired") deps.onApifyExpired?.(job.userId);
-        userSideFailure = outcome.error.kind === "connection" || outcome.error.kind === "expired";
+        userSideFailure = ["connection", "expired", "quota"].includes(outcome.error.kind);
         return describeError(outcome.error);
       }
     }

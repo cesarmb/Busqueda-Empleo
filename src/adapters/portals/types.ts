@@ -41,6 +41,8 @@ export type PortalError =
   | { readonly kind: "connection" }
   /** El servicio rechazó la credencial del usuario (FR-029): la conexión pasa a "caducada". */
   | { readonly kind: "expired" }
+  /** La cuenta de Apify del usuario llegó a su límite del mes; el token sigue siendo válido. */
+  | { readonly kind: "quota" }
   | { readonly kind: "timeout" }
   | { readonly kind: "unknown"; readonly message: string };
 

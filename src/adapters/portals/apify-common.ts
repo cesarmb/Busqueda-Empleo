@@ -44,6 +44,8 @@ export async function runApifyActor(
   switch (run.error) {
     case "expired":
       return { ok: false, outcome: failed({ kind: "expired" }, []) };
+    case "quota":
+      return { ok: false, outcome: failed({ kind: "quota" }, []) };
     case "cancelled":
       return { ok: false, outcome: failed({ kind: "unknown", message: "Búsqueda cancelada" }, []) };
     case "failed":
