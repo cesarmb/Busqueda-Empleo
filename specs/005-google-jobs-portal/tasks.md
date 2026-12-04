@@ -173,7 +173,7 @@ piso salarial entiende los sueldos anuales.
 - [X] T026 [P] Ampliar tests/integration/accessibility.test.ts: Portales y la tabla con vacantes de Google Empleos pasan
   la revisión.
 - [X] T027 [P] Actualizar README.md con Google Empleos, por qué se usa en lugar de JobLeads directo y su costo.
-- [ ] T028 Correr las puertas de calidad (tipos, Biome, suite, cobertura de 90 % o más), revisar Portales y la tabla en
+- [X] T028 Correr las puertas de calidad (tipos, Biome, suite, cobertura de 90 % o más), revisar Portales y la tabla en
   escritorio y celular, y desplegar con snapshot del volumen antes de la migración 008.
 - [ ] T029 Prueba real (quickstart, sección "Con la cuenta real"). Requiere la aprobación de gasto de la persona. Se
   mide SC-001 y SC-005 (Google Empleos en menos de 60 s, con la hora de la consola) y se compara lo cobrado con el
