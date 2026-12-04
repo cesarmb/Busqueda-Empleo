@@ -31,12 +31,14 @@ export async function runApifyActor(
   ctx: PortalContext,
   actor: string,
   input: Record<string, unknown>,
+  timeoutSecs?: number,
 ): Promise<{ ok: true; items: Record<string, unknown>[] } | { ok: false; outcome: PortalOutcome }> {
   const token = ctx.connection?.apifyToken;
   if (token === undefined || token === "") return { ok: false, outcome: failed({ kind: "connection" }, []) };
   const run = await createApifyClient(ctx.http, ctx.clock).runActor(token, actor, input, {
     signal: ctx.signal,
     maxItems: APIFY_ITEMS_PER_RUN,
+    ...(timeoutSecs === undefined ? {} : { timeoutSecs }),
   });
   if (run.ok) return run;
   switch (run.error) {
@@ -69,6 +71,8 @@ export async function searchWithApify(
   actor: string,
   inputFor: (plan: ApifyRunPlan) => Record<string, unknown>,
   toVacancy: (item: Record<string, unknown>, plan: ApifyRunPlan) => RawVacancy | null,
+  /** 005: tope de cada corrida en segundos (ver `runActor`). */
+  runTimeoutSecs?: number,
 ): Promise<PortalOutcome> {
   const byLink = new Map<string, RawVacancy>();
   const add = (found: readonly (RawVacancy | null)[]) => {
@@ -88,7 +92,7 @@ ${v.description ?? ""}`,
   };
   const runs = await Promise.all(
     runPlans(query).map(async (plan) => {
-      const run = await runApifyActor(ctx, actor, inputFor(plan));
+      const run = await runApifyActor(ctx, actor, inputFor(plan), runTimeoutSecs);
       if (!run.ok) return { outcome: run.outcome, found: [] };
       const found = run.items.map((item) => toVacancy(item, plan));
       if (run.items.length > 0 && found.every((v) => v === null)) {

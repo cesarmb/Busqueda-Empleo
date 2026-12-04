@@ -9,6 +9,12 @@ import type { PortalAdapter, PortalQuery, RawVacancy } from "./types.js";
 
 export const GOOGLE_JOBS_ACTOR = "crw/google-jobs-scraper";
 
+/**
+ * Tope de cada corrida: en la prueba real del 2026-12-04 la de Ciudad de México tardó 13 s y la remota se colgó 2.5 min
+ * sin traer nada; sin tope, la búsqueda entera se rendía a los 150 s y perdía también las vacantes de la ciudad.
+ */
+export const GOOGLE_JOBS_RUN_TIMEOUT_SECS = 60;
+
 const GOOGLE = "https://www.google.com";
 
 /** El actor solo filtra por semana, dos semanas o mes: el rango más chico que cubre la ventana (research R3). */
@@ -114,6 +120,7 @@ export const googleJobsAdapter: PortalAdapter = {
         fetchJobDetails: false,
       }),
       (item, plan) => toVacancy(item, plan.remote, today),
+      GOOGLE_JOBS_RUN_TIMEOUT_SECS,
     );
   },
 };

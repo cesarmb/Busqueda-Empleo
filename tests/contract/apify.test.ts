@@ -148,4 +148,36 @@ describe("cliente de Apify", () => {
     assert.equal(run.ok ? "" : run.error, "cancelled");
     assert.ok(http.requests.some((r) => r.url.endsWith("/abort") && r.method === "POST"));
   });
+
+  it("005: con tope por corrida, Apify la detiene sola y se usa lo que alcanzó a traer (TIMED-OUT)", async () => {
+    const timedStart = `${START}&timeout=60`;
+    const timedOut = JSON.stringify({
+      data: { id: "RUN123", status: "TIMED-OUT", defaultDatasetId: "DS456" },
+    });
+    const http = new FakeHttpClient()
+      .on(timedStart, response(201, timedOut))
+      .on(items(0), response(200, page(2)));
+    const run = await createApifyClient(http, new FakeClock()).runActor(
+      "t",
+      "curious_coder/linkedin-jobs-scraper",
+      {},
+      { signal: new AbortController().signal, maxItems: 50, timeoutSecs: 60 },
+    );
+    assert.deepEqual(run, { ok: true, items: [{ id: "0" }, { id: "1" }] });
+    assert.equal(http.requests[0]?.url, timedStart, "el tope va en el arranque");
+  });
+
+  it("sin tope, una corrida TIMED-OUT sigue siendo una falla del actor", async () => {
+    const timedOut = JSON.stringify({
+      data: { id: "RUN123", status: "TIMED-OUT", defaultDatasetId: "DS456" },
+    });
+    const http = new FakeHttpClient().on(START, response(201, timedOut));
+    const run = await createApifyClient(http, new FakeClock()).runActor(
+      "t",
+      "curious_coder/linkedin-jobs-scraper",
+      {},
+      { signal: new AbortController().signal, maxItems: 50 },
+    );
+    assert.equal(run.ok ? "" : run.error, "failed");
+  });
 });

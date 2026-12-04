@@ -13,7 +13,8 @@ import { FakeHttpClient, fixture, response } from "../../helpers/fakes.js";
 import { JAVA_CDMX, portalContext } from "../../helpers/portal.js";
 
 const API = "https://api.apify.com/v2";
-const START = `${API}/acts/crw~google-jobs-scraper/runs?waitForFinish=15`;
+// 005: cada corrida lleva tope de 60 s (en la prueba real del 2026-12-04 la remota se colgó 2.5 min).
+const START = `${API}/acts/crw~google-jobs-scraper/runs?waitForFinish=15&timeout=60`;
 const items = (ds: string) => `${API}/datasets/${ds}/items?clean=true&format=json&offset=0&limit=100`;
 const TOKEN = { apifyToken: "apify_api_usuario" };
 
@@ -134,5 +135,21 @@ describe("adaptador de Google Empleos (Apify)", () => {
     const broken = new FakeHttpClient().on(START, response(201, fixture("apify/run-failed.json")));
     const b = await googleJobsAdapter.search(JAVA_CDMX, portalContext(broken, { connection: TOKEN }));
     assert.equal(b.ok ? "" : b.error.kind, "unknown");
+  });
+
+  it("si la corrida remota se agota sin traer nada, se conservan las vacantes de la ciudad (prueba real del 2026-12-04)", async () => {
+    const timedOut = response(
+      201,
+      JSON.stringify({ data: { id: "RUN-DSR", status: "TIMED-OUT", defaultDatasetId: "DSR" } }),
+    );
+    const fake = new FakeHttpClient()
+      .on(START, (req: HttpRequest) =>
+        JSON.parse(req.body ?? "{}").keyword.endsWith(" remoto") ? timedOut : run("DSC"),
+      )
+      .on(items("DSC"), response(200, fixture("google-jobs/dataset-cdmx.json")))
+      .on(items("DSR"), response(200, "[]"));
+    const { outcome, list } = await search(JAVA_CDMX, fake);
+    assert.equal(outcome.ok, true);
+    assert.ok(list.some((v) => v.title === "Desarrollador Java Senior | Híbrido CDMX"));
   });
 });

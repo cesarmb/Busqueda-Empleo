@@ -29,7 +29,15 @@ export interface ApifyClient {
     token: string,
     actor: string,
     input: Record<string, unknown>,
-    opts: { readonly signal: AbortSignal; readonly maxItems: number },
+    opts: {
+      readonly signal: AbortSignal;
+      readonly maxItems: number;
+      /**
+       * 005: tope de la corrida en segundos. Apify la detiene sola al cumplirse (TIMED-OUT) y se usa lo que alcanzó a
+       * traer, para que una corrida colgada no se lleve las vacantes de las demás.
+       */
+      readonly timeoutSecs?: number;
+    },
   ): Promise<ApifyRun>;
 }
 
@@ -73,7 +81,7 @@ export function createApifyClient(http: HttpClient, clock: Clock): ApifyClient {
     async runActor(token, actor, input, opts) {
       const start = () =>
         call({
-          url: `${API}/acts/${actor.replace("/", "~")}/runs?waitForFinish=${WAIT_SECS}`,
+          url: `${API}/acts/${actor.replace("/", "~")}/runs?waitForFinish=${WAIT_SECS}${opts.timeoutSecs === undefined ? "" : `&timeout=${opts.timeoutSecs}`}`,
           method: "POST",
           headers: { ...auth(token), "content-type": "application/json" },
           body: JSON.stringify(input),
@@ -110,7 +118,8 @@ export function createApifyClient(http: HttpClient, clock: Clock): ApifyClient {
         if (polled === "offline" || polled.status >= 300) return failure(polled);
         run = runInfo(polled) ?? run;
       }
-      if (run.status !== "SUCCEEDED") {
+      const timedOutWithLimit = run.status === "TIMED-OUT" && opts.timeoutSecs !== undefined;
+      if (run.status !== "SUCCEEDED" && !timedOutWithLimit) {
         return { ok: false, error: "failed", message: `El actor de Apify terminó con estado ${run.status}` };
       }
 

@@ -15,7 +15,7 @@ import { FakeHttpClient, fixture, ManualClock, response, SequentialIdGenerator }
 import { ADMIN_EMAIL, fullApp } from "../helpers/full-app.js";
 
 const API = "https://api.apify.com/v2";
-const START = `${API}/acts/crw~google-jobs-scraper/runs?waitForFinish=15`;
+const START = `${API}/acts/crw~google-jobs-scraper/runs?waitForFinish=15&timeout=60`;
 const items = (ds: string) => `${API}/datasets/${ds}/items?clean=true&format=json&offset=0&limit=100`;
 const run = (ds: string) =>
   response(201, JSON.stringify({ data: { id: `RUN-${ds}`, status: "SUCCEEDED", defaultDatasetId: ds } }));
