@@ -7,11 +7,18 @@ import type {
   RankingError,
   RankingOutcome,
 } from "../../domain/ranking-provider.js";
+import {
+  type AiCriterionScore,
+  type ProfileProposal,
+  validateProposals,
+  validateScore,
+} from "../../domain/studio/profile-review.js";
 import type {
   ClassifiedPerson,
   ClassifyRequest,
   InterviewQuestion,
   PostDraft,
+  ProfileProposalRequest,
   StudioOutcome,
 } from "../../domain/studio/writer-port.js";
 import { validateRankingOutput } from "../../validation/ranking-output.js";
@@ -164,4 +171,39 @@ export function classifyOutcome(
 ): StudioOutcome<{ readonly people: readonly ClassifiedPerson[] }> {
   const requested = new Set(request.people.map((p) => p.id));
   return studioOutcome(provider, outcome, (text) => validateClassified(text, requested), report);
+}
+
+/** 006: la calificación del perfil, validada entera con `validateScore` (FR-008). */
+export function profileScoreOutcome(
+  provider: AiProvider,
+  outcome: TextOutcome,
+  report?: (detail: ProviderErrorDetail) => void,
+): StudioOutcome<{ readonly criteria: readonly AiCriterionScore[] }> {
+  return studioOutcome(
+    provider,
+    outcome,
+    (text) => {
+      const v = validateScore(text);
+      return v.ok ? { ok: true, value: { criteria: v.value } } : v;
+    },
+    report,
+  );
+}
+
+/** 006: las propuestas del perfil, validadas contra las secciones que se pidieron. */
+export function profileProposalOutcome(
+  provider: AiProvider,
+  outcome: TextOutcome,
+  request: ProfileProposalRequest,
+  report?: (detail: ProviderErrorDetail) => void,
+): StudioOutcome<{ readonly proposals: readonly ProfileProposal[] }> {
+  return studioOutcome(
+    provider,
+    outcome,
+    (text) => {
+      const v = validateProposals(text, request.sections);
+      return v.ok ? { ok: true, value: { proposals: v.value } } : v;
+    },
+    report,
+  );
 }

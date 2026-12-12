@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { portalsPage } from "../../../src/web/views/portals.js";
 import { searchDetailPage } from "../../../src/web/views/search.js";
+import { ADMIN_EMAIL, fullApp } from "../../helpers/full-app.js";
 
 const session = {
   user: { id: "u", name: "Ana", email: "ana@b.mx", role: "user" as const, status: "active" as const },
@@ -48,5 +49,13 @@ describe("rutas de los scripts del navegador", () => {
     };
     const html = String(searchDetailPage({ session, job, rows: [], page: 1, pageSize: 50, total: 0 }));
     assert.match(html, /src="\/static\/js\/client\/search-progress\.js"/);
+  });
+
+  it("006: la Fase 0 carga copy-block.js y disable-on-submit.js desde /static/js/client/", async () => {
+    const w = fullApp();
+    const admin = await w.login(ADMIN_EMAIL);
+    const body = String((await admin.get("/linkedin?phase=profile")).body);
+    assert.match(body, /src="\/static\/js\/client\/copy-block\.js"/);
+    assert.match(body, /src="\/static\/js\/client\/disable-on-submit\.js"/);
   });
 });

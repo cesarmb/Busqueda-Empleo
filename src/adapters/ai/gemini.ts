@@ -8,11 +8,15 @@ import {
   buildCommentsInstructions,
   buildDraftInstructions,
   buildInterviewInstructions,
+  buildProfileProposalInstructions,
+  buildProfileScoreInstructions,
   buildReplyInstructions,
   CLASSIFY_SCHEMA,
   COMMENTS_SCHEMA,
   INTERVIEW_SCHEMA,
   POST_DRAFT_SCHEMA,
+  PROFILE_PROPOSAL_SCHEMA,
+  PROFILE_SCORE_SCHEMA,
   REPLY_SCHEMA,
   type StudioWriter,
 } from "../../domain/studio/writer-port.js";
@@ -28,6 +32,8 @@ import {
   networkErrorDetail,
   PORTABLE_RANKING_SCHEMA,
   parseJson,
+  profileProposalOutcome,
+  profileScoreOutcome,
   replyOutcome,
   type TextOutcome,
   toOutcome,
@@ -168,6 +174,26 @@ export function createGeminiProvider(deps: {
         signal,
       );
       return classifyOutcome("gemini", outcome, request, deps.report);
+    },
+
+    async scoreProfile({ apiKey }, request, signal) {
+      const outcome = await generate(
+        apiKey,
+        [{ text: buildProfileScoreInstructions(request) }],
+        PROFILE_SCORE_SCHEMA,
+        signal,
+      );
+      return profileScoreOutcome("gemini", outcome, deps.report);
+    },
+
+    async proposeProfile({ apiKey }, request, signal) {
+      const outcome = await generate(
+        apiKey,
+        [{ text: buildProfileProposalInstructions(request) }],
+        PROFILE_PROPOSAL_SCHEMA,
+        signal,
+      );
+      return profileProposalOutcome("gemini", outcome, request, deps.report);
     },
   };
 }

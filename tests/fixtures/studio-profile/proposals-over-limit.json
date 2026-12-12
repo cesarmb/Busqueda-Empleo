@@ -1,0 +1,12 @@
+{
+  "proposals": [
+    {
+      "section": "headline",
+      "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+      "section": "about",
+      "text": "Llevo 8 años construyendo backends de pagos en Java. Migré el motor de pagos a microservicios."
+    }
+  ]
+}

@@ -54,6 +54,8 @@ async function setup(options: { publora?: boolean; consent?: boolean } = {}) {
       replies.push(request);
       return { ok: true, value: { reply: "Usé k6 con escenarios de 200 usuarios durante una semana." } };
     },
+    scoreProfile: async () => ({ ok: false, error: "unavailable" }),
+    proposeProfile: async () => ({ ok: false, error: "unavailable" }),
     classifyPeople: async () => ({ ok: false, error: "unavailable" }),
   };
   const h = http();

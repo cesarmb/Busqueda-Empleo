@@ -9,6 +9,7 @@ import { createVacanciesRepo } from "../../src/storage/repositories/vacancies.js
 import { FakeHttpClient, response, SequentialIdGenerator } from "../helpers/fakes.js";
 import { fixtureText } from "../helpers/fixture.js";
 import { ADMIN_EMAIL, fullApp } from "../helpers/full-app.js";
+import { fakeStudioWriter } from "../helpers/studio-writer.js";
 
 function problems(page: string, body: string): string[] {
   const root = parse(body);
@@ -240,6 +241,83 @@ describe("accesibilidad básica de las pantallas", () => {
       pages.flatMap(([name, body]) => problems(name, body)),
       [],
     );
+  });
+});
+
+describe("006: accesibilidad de la Fase 0", () => {
+  it("formulario, reseña, propuestas y confirmación de borrado pasan la revisión (FR-016)", async () => {
+    const valid = fixtureText("studio-profile/score-valid.json");
+    const writer = fakeStudioWriter({
+      scoreProfile: async () => ({ ok: true, value: JSON.parse(valid) }),
+      proposeProfile: async (_c, request) => ({
+        ok: true,
+        value: {
+          proposals: request.sections.map((x, i) =>
+            i === 0
+              ? {
+                  section: x.section,
+                  current: x.current,
+                  text: "",
+                  humanScore: null,
+                  error: "La IA se pasó del límite; vuelve a proponer.",
+                }
+              : { section: x.section, current: x.current, text: "Texto nuevo.", humanScore: 80 },
+          ),
+        },
+      }),
+    });
+    const w = fullApp({ aiProviders: new Map([["gemini", writer]]) });
+    const admin = await w.login(ADMIN_EMAIL);
+    const empty = String((await admin.get("/linkedin?phase=profile")).body);
+    await admin.post("/connect/ai/gemini", { key: "AIza-prueba-1234" });
+    await admin.post("/linkedin/consent", {});
+    await admin.post("/linkedin/profile/score", {
+      confirm: "yes",
+      target: "Java Senior",
+      headline: "Desarrollador Java",
+      about: "Soy desarrollador Java.",
+      current_role: "Desarrollador en Acme.",
+      skills: "Java",
+    });
+    await admin.post("/linkedin/profile/propose", { confirm: "yes" });
+    const full = String((await admin.get("/linkedin?phase=profile")).body);
+    const confirm = String((await admin.post("/linkedin/profile/delete", {})).body);
+    const pages: [string, string][] = [
+      ["Perfil vacío", empty],
+      ["Perfil con reseña y propuestas", full],
+      ["Confirmar borrado", confirm],
+    ];
+    assert.deepEqual(
+      pages.flatMap(([name, body]) => problems(name, body)),
+      [],
+    );
+
+    const root = parse(full);
+    // Cada botón Copiar bloque avisa en una región aria-live que existe.
+    const copy = root.querySelectorAll("button[data-copy-target]");
+    assert.ok(copy.length > 0);
+    for (const button of copy) {
+      const status = root.getElementById(button.getAttribute("data-copy-status") ?? "");
+      assert.equal(status?.getAttribute("aria-live"), "polite");
+      assert.ok(root.getElementById(button.getAttribute("data-copy-target") ?? "") !== null);
+    }
+    // Los encabezados no saltan niveles dentro de la fase.
+    const levels = root
+      .querySelectorAll("section.phase h2, section.phase h3, section.phase h4, section.phase h5")
+      .map((h) => Number(h.rawTagName.slice(1)));
+    for (let i = 1; i < levels.length; i++)
+      assert.ok((levels[i] ?? 0) - (levels[i - 1] ?? 0) <= 1, `salto de h${levels[i - 1]} a h${levels[i]}`);
+    // Lo que cuesta lo dice.
+    for (const form of root.querySelectorAll("form"))
+      for (const button of form.querySelectorAll("button")) {
+        const action = button.getAttribute("formaction") ?? form.getAttribute("action") ?? "";
+        if (/\/linkedin\/profile\/(score|propose)$/.test(action)) assert.match(button.text, /💲/);
+      }
+    // El avance y el aviso de copiado usan --success sobre la superficie: contraste de 4.5 o más.
+    const css = readFileSync("public/css/app.css", "utf8");
+    const color = (name: string) => new RegExp(`--${name}:\\s*(#[0-9a-f]{6})`).exec(css)?.[1] ?? "#000000";
+    assert.ok(contrast(color("success"), color("surface")) >= 4.5);
+    assert.ok(contrast(color("success"), color("bg")) >= 4.5);
   });
 });
 

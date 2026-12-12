@@ -44,6 +44,9 @@ const PERSONAL_TABLES = [
   "studio_stories",
   "studio_weeks",
   "studio_drafts",
+  // 006: el perfil pegado y su reseña.
+  "studio_profiles",
+  "studio_profile_reviews",
 ] as const;
 
 type Row = Record<string, unknown>;

@@ -1,0 +1,20 @@
+{
+  "proposals": [
+    {
+      "section": "headline",
+      "text": "Backend Java Senior | Pagos y microservicios | Bajé despliegues de 45 a 6 minutos"
+    },
+    {
+      "section": "about",
+      "text": "Llevo 8 años construyendo backends de pagos en Java.\n\nEn Banco Ficticio migré el motor de pagos a microservicios. En Acme Pagos mantengo los servicios de cobro con Spring Boot y Kafka.\n\nBusco un puesto Java Senior remoto donde los pagos no se caigan."
+    },
+    {
+      "section": "experience_1",
+      "text": "Migré el motor de pagos de Banco Ficticio a microservicios con Java y Spring Boot (2019-2022)."
+    },
+    {
+      "section": "skills",
+      "text": "Java, Spring Boot, Kafka, Microservicios, PostgreSQL, Docker, Kubernetes"
+    }
+  ]
+}

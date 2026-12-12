@@ -8,11 +8,15 @@ import {
   buildCommentsInstructions,
   buildDraftInstructions,
   buildInterviewInstructions,
+  buildProfileProposalInstructions,
+  buildProfileScoreInstructions,
   buildReplyInstructions,
   CLASSIFY_SCHEMA,
   COMMENTS_SCHEMA,
   INTERVIEW_SCHEMA,
   POST_DRAFT_SCHEMA,
+  PROFILE_PROPOSAL_SCHEMA,
+  PROFILE_SCORE_SCHEMA,
   REPLY_SCHEMA,
   type StudioWriter,
 } from "../../domain/studio/writer-port.js";
@@ -28,6 +32,8 @@ import {
   networkErrorDetail,
   PORTABLE_RANKING_SCHEMA,
   parseJson,
+  profileProposalOutcome,
+  profileScoreOutcome,
   replyOutcome,
   type TextOutcome,
   toOutcome,
@@ -180,6 +186,26 @@ export function createOpenAiProvider(deps: {
         signal,
       );
       return classifyOutcome("openai", outcome, request, deps.report);
+    },
+
+    async scoreProfile({ apiKey }, request, signal) {
+      const outcome = await respond(
+        apiKey,
+        [{ type: "input_text", text: buildProfileScoreInstructions(request) }],
+        { name: "profile_score", value: PROFILE_SCORE_SCHEMA },
+        signal,
+      );
+      return profileScoreOutcome("openai", outcome, deps.report);
+    },
+
+    async proposeProfile({ apiKey }, request, signal) {
+      const outcome = await respond(
+        apiKey,
+        [{ type: "input_text", text: buildProfileProposalInstructions(request) }],
+        { name: "profile_proposals", value: PROFILE_PROPOSAL_SCHEMA },
+        signal,
+      );
+      return profileProposalOutcome("openai", outcome, request, deps.report);
     },
   };
 }

@@ -50,6 +50,7 @@ import { createStudioDraftsRepo } from "./storage/repositories/studio-drafts.js"
 import { createStudioEngagersRepo } from "./storage/repositories/studio-engagers.js";
 import { createStudioInteractionsRepo } from "./storage/repositories/studio-interactions.js";
 import { createStudioMetricsRepo } from "./storage/repositories/studio-metrics.js";
+import { createStudioProfilesRepo } from "./storage/repositories/studio-profiles.js";
 import { createStudioReceivedRepo } from "./storage/repositories/studio-received.js";
 import { createStudioSchedulesRepo } from "./storage/repositories/studio-schedules.js";
 import { createStudioSettingsRepo } from "./storage/repositories/studio-settings.js";
@@ -90,6 +91,8 @@ export interface AppDeps {
   readonly aiProviders?: ReadonlyMap<AiProvider, RankingProvider>;
   /** Adaptadores de portales; por omisión, los seis del catálogo. */
   readonly portalAdapters?: readonly PortalAdapter[];
+  /** Solo para pruebas: el tope de una calificación del perfil (006). */
+  readonly profileAiTimeoutMs?: number;
 }
 
 export interface App {
@@ -308,6 +311,9 @@ export function createApp(deps: AppDeps): App {
     newKey: () => ids.next(),
     voices: createStudioVoicesRepo(db, clock, cipher),
     stories: createStudioStoriesRepo(db, clock, ids, cipher),
+    profiles: createStudioProfilesRepo(db, clock, cipher),
+    logger,
+    ...(deps.profileAiTimeoutMs === undefined ? {} : { profileAiTimeoutMs: deps.profileAiTimeoutMs }),
     // Los mismos adaptadores del ranking también escriben borradores (contracts/studio-writer.md).
     writers: new Map(
       [...rankDeps.providers].filter(

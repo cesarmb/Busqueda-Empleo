@@ -16,11 +16,15 @@ import {
   buildCommentsInstructions,
   buildDraftInstructions,
   buildInterviewInstructions,
+  buildProfileProposalInstructions,
+  buildProfileScoreInstructions,
   buildReplyInstructions,
   CLASSIFY_SCHEMA,
   COMMENTS_SCHEMA,
   INTERVIEW_SCHEMA,
   POST_DRAFT_SCHEMA,
+  PROFILE_PROPOSAL_SCHEMA,
+  PROFILE_SCORE_SCHEMA,
   REPLY_SCHEMA,
   type StudioWriter,
 } from "../../domain/studio/writer-port.js";
@@ -36,6 +40,8 @@ import {
   networkErrorDetail,
   PORTABLE_RANKING_SCHEMA,
   parseJson,
+  profileProposalOutcome,
+  profileScoreOutcome,
   replyOutcome,
   type TextOutcome,
   toOutcome,
@@ -334,6 +340,26 @@ export function createOpenRouterProvider(deps: {
         signal,
       );
       return classifyOutcome("openrouter", outcome, request, deps.report);
+    },
+
+    async scoreProfile(credential, request, signal) {
+      const outcome = await complete(
+        credential,
+        text(buildProfileScoreInstructions(request)),
+        named("profile_score", PROFILE_SCORE_SCHEMA),
+        signal,
+      );
+      return profileScoreOutcome("openrouter", outcome, deps.report);
+    },
+
+    async proposeProfile(credential, request, signal) {
+      const outcome = await complete(
+        credential,
+        text(buildProfileProposalInstructions(request)),
+        named("profile_proposals", PROFILE_PROPOSAL_SCHEMA),
+        signal,
+      );
+      return profileProposalOutcome("openrouter", outcome, request, deps.report);
     },
   };
 }

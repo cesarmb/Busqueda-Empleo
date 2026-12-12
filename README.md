@@ -197,9 +197,15 @@ respuestas propios, que guardan el texto ajeno) se borran a los 30 días; las m�
 
 ## Estudio de LinkedIn
 
-La sección **LinkedIn** (permiso propio en Administrar usuarios) organiza la semana en fases, con un tablero
-debajo (Plan → Borrador → Calidad → Aprobado → Publicado → Medido):
+La sección **LinkedIn** (permiso propio en Administrar usuarios) organiza la semana en fases numeradas de 0 a 5, con
+un tablero debajo (Plan → Borrador → Calidad → Aprobado → Publicado → Medido):
 
+0. **Perfil**: pegas las secciones de tu perfil de LinkedIn (titular, acerca de, puesto actual, hasta 3 experiencias,
+   destacados, aptitudes, URL y recomendaciones) y el puesto que buscas, y marcas unas casillas sobre tu foto y tu
+   banner. "Calificar con IA" da un total sobre 100 con una rúbrica propia de 12 criterios y muestra una tarjeta por
+   criterio, primero las que más puntos pierden. "Proponer cambios" reescribe, en una sola llamada y con tu voz, las
+   secciones que pierden puntos, lado a lado con tu texto actual y con "Copiar bloque". El portal nunca cambia tu
+   perfil: las mejoras se pegan a mano en LinkedIn. Lo pegado se guarda cifrado y se puede borrar.
 1. **Estrategia**: perfil de voz (importa y exporta `voice.md`), entrevista con la IA que guarda historias en el
    Story Bank, y plan semanal de 7 días con 10 cuentas para interactuar (importa y exporta `plan.md`). Cada día
    con post crea una tarjeta en el tablero.
@@ -220,13 +226,13 @@ debajo (Plan → Borrador → Calidad → Aprobado → Publicado → Medido):
 - **Publicar en LinkedIn** es un permiso aparte en Administrar usuarios (lo tienen los administradores). Sin él, todo
   funciona en copiar y pegar. Se conecta en Conectar con tu llave de Publora y eligiendo tu cuenta de LinkedIn; el
   plan gratuito de Publora permite 15 posts al mes, 3 programados a la vez y hasta 7 días hacia adelante.
-- **Costo**: solo los botones marcados con 💲 gastan saldo: tu IA ("Generar", "Siguiente pregunta", "Proponer
-  comentarios", "Proponer respuesta", "Clasificar con IA") o tu cuenta de Apify (traer un post, posts recientes,
+- **Costo**: solo los botones marcados con 💲 gastan saldo: tu IA ("Calificar con IA", "Proponer cambios", "Generar",
+  "Siguiente pregunta", "Proponer comentarios", "Proponer respuesta", "Clasificar con IA") o tu cuenta de Apify (traer un post, posts recientes,
   comentarios, métricas de respaldo y quién interactuó, con el costo aproximado en el botón). Antes de usar la IA hay
   que aceptar el consentimiento del estudio, aparte del del ranking.
 - **Nada sale sin tu confirmación**: los botones que publican lo avisan ("se publica en LinkedIn"). Una prueba
   recorre cada ruta que cuesta o publica y comprueba que sin confirmación no llama a nada.
-- **Privacidad**: la voz, las historias, los planes, los borradores y los datos de otras personas se guardan cifrados,
+- **Privacidad**: el perfil pegado, la voz, las historias, los planes, los borradores y los datos de otras personas se guardan cifrados,
   igual que el CV, y no aparecen en los registros. A la IA, el texto ajeno le llega marcado como dato.
 
 ### Atribución
@@ -238,3 +244,9 @@ licencia MIT (Copyright (c) 2026 Sergey Bulaev; ver el
 el detector del humanizador y su lista de frases de relleno se escribieron para este proyecto. De la misma skill solo se
 tomó como referencia la forma de las API públicas de Publora y Apify, sin copiar su código; las reglas para clasificar
 a quien interactuó y los 50 titulares de prueba también son propios.
+
+La rúbrica de 12 criterios de la Fase 0 (Perfil) se escribió para este proyecto. Algunas ideas generales (titular con
+palabras clave y un resultado concreto, apertura del "Acerca de" que engancha, destacados y recomendaciones como prueba)
+se inspiraron en la skill [linkedin-profile-optimizer](https://github.com/sergebulaev/linkedin-skills) de Sergey
+Bulaev, con licencia MIT (Copyright (c) 2026 Sergey Bulaev); no se copió su texto. La rúbrica de la skill li-profile
+no se usa: no tiene licencia.

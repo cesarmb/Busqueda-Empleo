@@ -44,6 +44,8 @@ async function setup(ai: "gemini" | "openrouter" = "gemini") {
     draftComments: fail,
     draftReply: fail,
     classifyPeople: fail,
+    scoreProfile: fail,
+    proposeProfile: fail,
   };
   const http = new FakeHttpClient()
     .on(
@@ -177,5 +179,44 @@ describe("ninguna acción con costo o hacia afuera ocurre sin confirm=yes", () =
         );
         assert.equal(aiCalls(), 0, `${path} llamó a la IA`);
       }
+    });
+});
+
+// 006: la Fase 0 (Perfil). Guardar y ver nunca llaman a la IA; calificar y proponer solo con confirm=yes.
+const PROFILE_CONTRACT = "specs/006-linkedin-profile-optimizer/contracts/http-routes.md";
+
+function profileGuardedRoutes(): string[] {
+  const out: string[] = [];
+  for (const line of readFileSync(PROFILE_CONTRACT, "utf8").split("\n")) {
+    const m = /^\| POST \| `([^`]+)` 💲/.exec(line);
+    if (m?.[1] !== undefined) out.push(m[1]);
+  }
+  return out;
+}
+
+describe("006: la Fase 0 no gasta sin la acción explícita", () => {
+  it("el contrato marca calificar y proponer", () => {
+    assert.deepEqual(profileGuardedRoutes(), ["/linkedin/profile/score", "/linkedin/profile/propose"]);
+  });
+
+  for (const ai of ["gemini", "openrouter"] as const)
+    it(`con ${ai}: ver y guardar no llaman; cada ruta 💲 sin confirm=yes responde 422 y no llama`, async () => {
+      const { admin, http, aiCalls } = await setup(ai);
+      const profile = {
+        target: "Java Senior backend",
+        headline: "Desarrollador Java",
+        about: "Soy desarrollador Java con 8 años de experiencia.",
+      };
+      assert.equal((await admin.get("/linkedin?phase=profile")).status, 200);
+      assert.equal((await admin.post("/linkedin/profile", profile)).status, 303);
+      for (const path of profileGuardedRoutes()) {
+        const res = await admin.post(path, profile);
+        assert.equal(res.status, 422, `${path} → ${res.status}`);
+      }
+      assert.deepEqual(
+        http.requests.filter((r) => EXTERNAL.test(r.url)).map((r) => r.url),
+        [],
+      );
+      assert.equal(aiCalls(), 0);
     });
 });

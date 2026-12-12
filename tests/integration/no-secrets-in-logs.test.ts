@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { createOpenRouterProvider } from "../../src/adapters/ai/openrouter.js";
 import type { PortalAdapter } from "../../src/adapters/portals/types.js";
 import type { RankingProvider } from "../../src/domain/ranking-provider.js";
+import { AI_CRITERIA } from "../../src/domain/studio/profile-review.js";
 import type { StudioWriter } from "../../src/domain/studio/writer-port.js";
 import { createAppServer } from "../../src/web/server.js";
 import { FakeClock, FakeHttpClient, response } from "../helpers/fakes.js";
@@ -74,6 +75,12 @@ const leakyStudio: RankingProvider & StudioWriter = {
   },
   classifyPeople: async ({ apiKey }, request) => {
     throw new Error(`fallo ${apiKey} ${request.people[0]?.headline}`);
+  },
+  scoreProfile: async ({ apiKey }, request) => {
+    throw new Error(`fallo ${apiKey} ${request.sections.map((x) => x.text).join(" ")}`);
+  },
+  proposeProfile: async ({ apiKey }, request) => {
+    throw new Error(`fallo ${apiKey} ${request.sections.map((x) => x.current).join(" ")}`);
   },
   nextQuestion: async () => ({
     ok: true,
@@ -234,6 +241,66 @@ describe("registros sin datos sensibles", () => {
         assert.ok(!all.includes(secret), `se filtró ${secret.slice(0, 12)}…`);
     } finally {
       server.close();
+    }
+  });
+
+  it("006: guardar y calificar el perfil (con IA que falla y con IA que responde) sin dejar el texto", async () => {
+    const PROFILE_TEXT = "PERFIL-PRIVADO-DE-ANA";
+    const NOTE_TEXT = "NOTA-PRIVADA-DE-LA-IA";
+    const PROPOSAL_TEXT = "PROPUESTA-PRIVADA-DE-LA-IA";
+    const scoring: RankingProvider & StudioWriter = {
+      ...leakyStudio,
+      scoreProfile: async () => ({
+        ok: true,
+        value: {
+          criteria: AI_CRITERIA.map((id) => ({ id, points: 1, missing: NOTE_TEXT, why: NOTE_TEXT })),
+        },
+      }),
+      proposeProfile: async (_c, request) => ({
+        ok: true,
+        value: {
+          proposals: request.sections.map((x) => ({
+            section: x.section,
+            current: x.current,
+            text: PROPOSAL_TEXT,
+            humanScore: 80,
+          })),
+        },
+      }),
+    };
+    for (const ai of [leakyStudio, scoring]) {
+      const { w, server, base } = await start(ai);
+      try {
+        const admin = browser(base);
+        await admin.login(ADMIN_EMAIL);
+        await admin.post("/connect/ai/anthropic", { key: AI_KEY });
+        await admin.post("/linkedin/consent", {});
+        const form = {
+          target: `Java Senior ${PROFILE_TEXT}`,
+          headline: `Titular ${PROFILE_TEXT}`,
+          about: `Acerca de ${PROFILE_TEXT}`,
+        };
+        assert.equal((await admin.post("/linkedin/profile", form)).status, 303);
+        const scored = await admin.post("/linkedin/profile/score", { ...form, confirm: "yes" });
+        assert.equal(scored.status, ai === scoring ? 303 : 503);
+        const proposed = await admin.post("/linkedin/profile/propose", { confirm: "yes" });
+        assert.equal(proposed.status, ai === scoring ? 303 : 409);
+        assert.equal((await admin.get("/linkedin?phase=profile")).status, 200);
+        const all = w.logs.join("\n");
+        for (const secret of [PROFILE_TEXT, NOTE_TEXT, PROPOSAL_TEXT, AI_KEY, ADMIN_EMAIL])
+          assert.ok(!all.includes(secret), `se filtró ${secret.slice(0, 12)}…`);
+        if (ai === scoring) {
+          const line = w.logs.find((l) => l.includes("studio.profile.score"));
+          assert.ok(line !== undefined, "registra la calificación");
+          assert.match(line ?? "", /"provider":"anthropic"/);
+          assert.match(line ?? "", /"total":\d+/);
+          assert.match(line ?? "", /"ms":\d+/);
+          const proposeLine = w.logs.find((l) => l.includes("studio.profile.propose"));
+          assert.match(proposeLine ?? "", /"provider":"anthropic"/);
+        }
+      } finally {
+        server.close();
+      }
     }
   });
 

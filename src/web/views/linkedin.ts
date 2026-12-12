@@ -1,4 +1,4 @@
-// Pantalla del estudio de LinkedIn (002, FR-002 a FR-004): las 5 fases como pasos, la fase activa y el tablero de
+// Pantalla del estudio de LinkedIn (002, FR-002 a FR-004): las fases como pasos numerados de 0 a 5 (006 suma el Perfil), la fase activa y el tablero de
 // la semana. Comunidad y Métricas llegan en otra entrega.
 import { AI_PROVIDER_NAMES, type AiProvider, providerList } from "../../domain/ranking-provider.js";
 import { BOARD_COLUMNS, isOverdue } from "../../domain/studio/board.js";
@@ -11,9 +11,10 @@ import { page } from "./layout.js";
 import { DAY_LABELS } from "./linkedin-plan.js";
 import { STUDIO_CONSENT_TEXTS } from "./studio-consent-texts.js";
 
-export type StudioPhase = "strategy" | "create" | "quality" | "community" | "metrics";
+export type StudioPhase = "profile" | "strategy" | "create" | "quality" | "community" | "metrics";
 
 export const STUDIO_PHASES: readonly StudioPhase[] = [
+  "profile",
   "strategy",
   "create",
   "quality",
@@ -22,6 +23,7 @@ export const STUDIO_PHASES: readonly StudioPhase[] = [
 ];
 
 const PHASE_NAMES: Readonly<Record<StudioPhase, string>> = {
+  profile: "Perfil",
   strategy: "Estrategia",
   create: "Creación",
   quality: "Calidad",
@@ -51,6 +53,8 @@ export interface StudioPageInput {
   readonly community?: { readonly done: number; readonly goal: number };
   /** Resumen de métricas de la semana (003, FR-020). */
   readonly metricsNote?: string;
+  /** 006: la última calificación del perfil. */
+  readonly profileNote?: string;
 }
 
 function indicators(input: StudioPageInput): Readonly<Record<StudioPhase, string>> {
@@ -59,6 +63,7 @@ function indicators(input: StudioPageInput): Readonly<Record<StudioPhase, string
   const published = input.drafts.filter((d) => d.status === "published").length;
   const lastScored = [...input.drafts].reverse().find((d) => d.status === "quality" && d.scoreTotal !== null);
   return {
+    profile: input.profileNote ?? "sin calificar",
     strategy: input.plan === undefined ? "sin plan" : `plan listo · ${accounts} cuentas`,
     create: inDraft === 1 ? "1 borrador" : `${inDraft} borradores`,
     quality: lastScored === undefined ? "sin pendientes" : `huella ${lastScored.scoreTotal}`,
@@ -74,12 +79,15 @@ function phaseSteps(input: StudioPageInput): SafeHtml {
   const notes = indicators(input);
   const step = (phase: StudioPhase, n: number) => {
     const current = phase === input.phase;
-    return html`<li><a class="step" href="/linkedin?phase=${phase}&week=${input.week}" ${
+    // La Fase 0 no depende de la semana.
+    const href =
+      phase === "profile" ? "/linkedin?phase=profile" : `/linkedin?phase=${phase}&week=${input.week}`;
+    return html`<li><a class="step" href="${href}" ${
       current ? html`aria-current="step"` : ""
     }><span class="step-n" aria-hidden="true">${n}</span><span>${PHASE_NAMES[phase]}<small>${notes[phase]}</small></span></a></li>`;
   };
   return html`<nav class="phases" aria-label="Fases de la semana"><ol>
-    ${STUDIO_PHASES.map((p, i) => step(p, i + 1))}
+    ${STUDIO_PHASES.map((p, i) => step(p, i))}
   </ol></nav>`;
 }
 

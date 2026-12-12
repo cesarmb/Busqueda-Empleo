@@ -2197,6 +2197,133 @@ main:focus {
   font-weight: 600;
 }
 
+/* ---------- 006: Fase 0, Perfil ---------- */
+
+.profile-form {
+  display: grid;
+  gap: var(--space-2);
+  max-width: 48rem;
+}
+
+.profile-form fieldset {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+
+.profile-form .check {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  font-weight: 400;
+}
+
+.profile-form .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+
+.profile-review {
+  margin-bottom: var(--space-8);
+}
+
+.profile-score {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin: var(--space-2) 0;
+  color: var(--muted);
+  font-size: var(--text-lg);
+}
+
+.profile-total {
+  color: var(--text);
+  font-size: var(--text-3xl);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.profile-progress {
+  color: var(--success);
+  font-weight: 600;
+}
+
+.criteria-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+  margin: var(--space-4) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.criterion {
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.criterion h4 {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-base);
+}
+
+.criterion-points {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+.profile-proposals {
+  margin-bottom: var(--space-8);
+}
+
+.compare {
+  margin-top: var(--space-6);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border);
+}
+
+.compare h4 {
+  margin: 0 0 var(--space-3);
+}
+
+.compare-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+.compare-side h5 {
+  margin: 0 0 var(--space-2);
+  color: var(--muted);
+  font-size: var(--text-sm);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.compare-text {
+  margin: 0 0 var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.copy-status {
+  margin-left: var(--space-2);
+  color: var(--success);
+  font-size: var(--text-sm);
+}
+
 /* ---------- Pantallas angostas ---------- */
 
 @media (max-width: 720px) {
@@ -2207,7 +2334,7 @@ main:focus {
 
   .phases ol {
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
   }
 
   .phases .step {
@@ -2224,6 +2351,18 @@ main:focus {
 
   .quality-form {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .criteria-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .compare-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .profile-form .actions {
+    flex-direction: column;
   }
 
   .app {

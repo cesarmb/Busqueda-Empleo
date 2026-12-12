@@ -28,6 +28,7 @@ export interface FullAppOptions {
   readonly aiProviders?: ReadonlyMap<AiProvider, RankingProvider>;
   readonly portalAdapters?: readonly PortalAdapter[];
   readonly http?: FakeHttpClient;
+  readonly profileAiTimeoutMs?: number;
 }
 
 export function fullApp(options: FullAppOptions = {}) {
@@ -56,6 +57,7 @@ export function fullApp(options: FullAppOptions = {}) {
     },
     aiProviders: options.aiProviders ?? new Map(),
     portalAdapters: options.portalAdapters ?? [],
+    ...(options.profileAiTimeoutMs === undefined ? {} : { profileAiTimeoutMs: options.profileAiTimeoutMs }),
   });
 
   /** Inicia sesión por el flujo real de /auth/google y devuelve un cliente con su cookie y token CSRF. */

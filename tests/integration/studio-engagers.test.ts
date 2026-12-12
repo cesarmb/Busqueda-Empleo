@@ -75,6 +75,8 @@ async function setup(options: { consent?: boolean } = {}) {
     nextQuestion: async () => ({ ok: false, error: "unavailable" }),
     draftComments: async () => ({ ok: false, error: "unavailable" }),
     draftReply: async () => ({ ok: false, error: "unavailable" }),
+    scoreProfile: async () => ({ ok: false, error: "unavailable" }),
+    proposeProfile: async () => ({ ok: false, error: "unavailable" }),
     classifyPeople: async (_key, request) => {
       classify.push(request);
       return {

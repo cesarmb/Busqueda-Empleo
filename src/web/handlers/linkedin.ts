@@ -17,6 +17,7 @@ import { findUnsupported } from "../../domain/studio/unsupported-facts.js";
 import { isWeekStart, weekOf } from "../../domain/studio/week.js";
 import { MAX_STORIES, RECENT_QUESTIONS, type StudioWriter } from "../../domain/studio/writer-port.js";
 import { callWithRetries } from "../../jobs/ai-call.js";
+import type { Logger } from "../../logging.js";
 import { cleanMechanical } from "../../shared/humanizer/clean.js";
 import { type Score, scoreText } from "../../shared/humanizer/score.js";
 import type { AuditRepo } from "../../storage/repositories/audit.js";
@@ -26,6 +27,7 @@ import type { StudioDraftsRepo } from "../../storage/repositories/studio-drafts.
 import type { StudioEngagersRepo } from "../../storage/repositories/studio-engagers.js";
 import type { StudioInteractionsRepo } from "../../storage/repositories/studio-interactions.js";
 import type { StudioMetricsRepo } from "../../storage/repositories/studio-metrics.js";
+import type { StudioProfilesRepo } from "../../storage/repositories/studio-profiles.js";
 import type { StudioReceivedRepo } from "../../storage/repositories/studio-received.js";
 import type { StudioSchedulesRepo } from "../../storage/repositories/studio-schedules.js";
 import type { StudioSettingsRepo } from "../../storage/repositories/studio-settings.js";
@@ -45,6 +47,7 @@ import { parseMultipart } from "../multipart.js";
 import type { AppResponse, AuthedRouteContext, Router } from "../router.js";
 import { STUDIO_PHASES, type StudioPhase, studioPage } from "../views/linkedin.js";
 import { createPhase } from "../views/linkedin-create.js";
+import { COPY_BLOCK_SCRIPT, DISABLE_ON_SUBMIT_SCRIPT } from "../views/linkedin-profile.js";
 import { QUALITY_SCRIPT, qualityPhase } from "../views/linkedin-quality.js";
 import { publishingMessage, publishPanel } from "../views/linkedin-schedule.js";
 import { type PendingQuestion, strategyView } from "../views/linkedin-strategy.js";
@@ -57,6 +60,12 @@ import {
   registerCommunityRoutes,
 } from "./linkedin-community.js";
 import { metricsContent, metricsIndicator, registerMetricsRoutes } from "./linkedin-metrics.js";
+import {
+  type ProfilePrefill,
+  profileContent,
+  profileIndicator,
+  registerProfileRoutes,
+} from "./linkedin-profile.js";
 import { hasStudioConsent } from "./studio-consent.js";
 
 /** Lo que una ruta impone al pintar: la fase, el borrador abierto y lo ya escrito en Comunidad. */
@@ -64,6 +73,10 @@ export interface StudioForced {
   readonly phase: StudioPhase;
   readonly draft?: Draft;
   readonly community?: CommunityPrefill;
+  /** 006: lo escrito en la Fase 0 que no se pudo guardar. */
+  readonly profilePrefill?: ProfilePrefill;
+  /** 006: pedir la confirmación antes de borrar el perfil pegado. */
+  readonly confirmDelete?: boolean;
 }
 
 export interface StudioDeps {
@@ -88,6 +101,11 @@ export interface StudioDeps {
   readonly engagers: StudioEngagersRepo;
   /** Llaves de idempotencia de cada programación (research R5). */
   readonly newKey: () => string;
+  /** 006: la Fase 0, Perfil. */
+  readonly profiles: StudioProfilesRepo;
+  readonly logger: Logger;
+  /** Solo para pruebas: el tope de una calificación del perfil. */
+  readonly profileAiTimeoutMs?: number;
 }
 
 /** Un plan.md cabe de sobra en 100 KB. */
@@ -193,23 +211,25 @@ export function registerLinkedinRoutes(router: Router, deps: StudioDeps): void {
     const provider = providerOf(userId);
     const consented = provider !== null && hasStudioConsent(deps.consents, userId, provider);
     const phaseContent =
-      phase === "community"
-        ? communityContent(ctx, communityDeps, week, forced?.community)
-        : phase === "metrics"
-          ? metricsContent(ctx, deps, week)
-          : phase === "quality"
-            ? qualityPhase(ctx.session, draft, publishFor(ctx, draft, scheduleForm))
-            : phase === "create"
-              ? createPhase(ctx.session, draft, { canGenerate: provider !== null && consented })
-              : strategyView({
-                  session: ctx.session,
-                  week,
-                  plan: deps.weeks.get(userId, week),
-                  voice: deps.voices.get(userId),
-                  stories: deps.stories.list(userId),
-                  canInterview: provider !== null && consented,
-                  ...(interview === undefined ? {} : { interview }),
-                });
+      phase === "profile"
+        ? profileContent(ctx, deps, forced?.profilePrefill, forced?.confirmDelete === true)
+        : phase === "community"
+          ? communityContent(ctx, communityDeps, week, forced?.community)
+          : phase === "metrics"
+            ? metricsContent(ctx, deps, week)
+            : phase === "quality"
+              ? qualityPhase(ctx.session, draft, publishFor(ctx, draft, scheduleForm))
+              : phase === "create"
+                ? createPhase(ctx.session, draft, { canGenerate: provider !== null && consented })
+                : strategyView({
+                    session: ctx.session,
+                    week,
+                    plan: deps.weeks.get(userId, week),
+                    voice: deps.voices.get(userId),
+                    stories: deps.stories.list(userId),
+                    canInterview: provider !== null && consented,
+                    ...(interview === undefined ? {} : { interview }),
+                  });
     return htmlResponse(
       status,
       studioPage({
@@ -227,11 +247,13 @@ export function registerLinkedinRoutes(router: Router, deps: StudioDeps): void {
         today: mexicoToday(deps.clock.now()),
         community: communityIndicator(communityDeps, userId, week),
         metricsNote: metricsIndicator(deps, userId, week),
+        profileNote: profileIndicator(deps, userId),
         provider,
         consented,
         ...(message === undefined ? {} : { message }),
         phaseContent,
         ...(phase === "quality" ? { scripts: [QUALITY_SCRIPT] } : {}),
+        ...(phase === "profile" ? { scripts: [DISABLE_ON_SUBMIT_SCRIPT, COPY_BLOCK_SCRIPT] } : {}),
       }),
     );
   };
@@ -934,4 +956,6 @@ export function registerLinkedinRoutes(router: Router, deps: StudioDeps): void {
   registerCommunityRoutes(router, communityDeps, render);
   // ---------- 003, historia 3: Métricas (linkedin-metrics.ts). ----------
   registerMetricsRoutes(router, deps, render);
+  // ---------- 006: Fase 0, Perfil (linkedin-profile.ts). ----------
+  registerProfileRoutes(router, deps, render);
 }

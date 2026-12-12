@@ -38,6 +38,8 @@ async function setup(options: { connect?: boolean } = {}) {
     nextQuestion: async () => ({ ok: false, error: "unavailable" }),
     draftComments: async () => ({ ok: false, error: "unavailable" }),
     draftReply: async () => ({ ok: false, error: "unavailable" }),
+    scoreProfile: async () => ({ ok: false, error: "unavailable" }),
+    proposeProfile: async () => ({ ok: false, error: "unavailable" }),
     classifyPeople: async () => ({ ok: false, error: "unavailable" }),
   };
   const w = fullApp({ aiProviders: new Map([["gemini", gemini]]) });

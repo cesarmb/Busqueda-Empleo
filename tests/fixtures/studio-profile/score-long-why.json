@@ -1,0 +1,58 @@
+{
+  "criteria": [
+    {
+      "id": "headline",
+      "points": 5,
+      "missing": "Falta un dato concreto en headline.",
+      "why": "Es lo que un reclutador lee primero de headline."
+    },
+    {
+      "id": "about_open",
+      "points": 3,
+      "missing": "Falta un dato concreto en about_open.",
+      "why": "Es lo que un reclutador lee primero de about_open."
+    },
+    {
+      "id": "about_body",
+      "points": 4,
+      "missing": "Falta un dato concreto en about_body.",
+      "why": "Es lo que un reclutador lee primero de about_body."
+    },
+    {
+      "id": "current_role",
+      "points": 6,
+      "missing": "Falta un dato concreto en current_role.",
+      "why": "Es lo que un reclutador lee primero de current_role."
+    },
+    {
+      "id": "experience",
+      "points": 5,
+      "missing": "Falta un dato concreto en experience.",
+      "why": "Es lo que un reclutador lee primero de experience."
+    },
+    {
+      "id": "featured",
+      "points": 4,
+      "missing": "Falta un dato concreto en featured.",
+      "why": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    },
+    {
+      "id": "skills",
+      "points": 6,
+      "missing": "Falta un dato concreto en skills.",
+      "why": "Es lo que un reclutador lee primero de skills."
+    },
+    {
+      "id": "target_fit",
+      "points": 5,
+      "missing": "Falta un dato concreto en target_fit.",
+      "why": "Es lo que un reclutador lee primero de target_fit."
+    },
+    {
+      "id": "recommendations",
+      "points": 3,
+      "missing": "Falta un dato concreto en recommendations.",
+      "why": "Es lo que un reclutador lee primero de recommendations."
+    }
+  ]
+}

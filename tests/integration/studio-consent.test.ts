@@ -68,7 +68,7 @@ describe("consentimiento del estudio", () => {
 
   it("004: OpenRouter tiene su consentimiento del estudio y, sin él, la entrevista no llama a OpenRouter (FR-011)", async () => {
     const { version, text } = STUDIO_CONSENT_TEXTS.openrouter;
-    assert.equal(version, "2026-11-30.1");
+    assert.equal(version, "2026-12-11.1");
     assert.match(text, /reenvía al proveedor del modelo que elegiste/);
     assert.match(text, /no guardan tus datos/);
 

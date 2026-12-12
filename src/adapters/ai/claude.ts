@@ -8,11 +8,15 @@ import {
   buildCommentsInstructions,
   buildDraftInstructions,
   buildInterviewInstructions,
+  buildProfileProposalInstructions,
+  buildProfileScoreInstructions,
   buildReplyInstructions,
   CLASSIFY_SCHEMA,
   COMMENTS_SCHEMA,
   INTERVIEW_SCHEMA,
   POST_DRAFT_SCHEMA,
+  PROFILE_PROPOSAL_SCHEMA,
+  PROFILE_SCORE_SCHEMA,
   REPLY_SCHEMA,
   type StudioWriter,
 } from "../../domain/studio/writer-port.js";
@@ -23,6 +27,8 @@ import {
   draftOutcome,
   interviewOutcome,
   PORTABLE_RANKING_SCHEMA,
+  profileProposalOutcome,
+  profileScoreOutcome,
   replyOutcome,
   type TextOutcome,
 } from "./common.js";
@@ -213,6 +219,26 @@ export function createClaudeProvider(
         signal,
       );
       return classifyOutcome("anthropic", outcome, request, report);
+    },
+
+    async scoreProfile({ apiKey }, request, signal) {
+      const outcome = await ask(
+        apiKey,
+        [{ type: "text", text: buildProfileScoreInstructions(request) }],
+        PROFILE_SCORE_SCHEMA as unknown as Record<string, unknown>,
+        signal,
+      );
+      return profileScoreOutcome("anthropic", outcome, report);
+    },
+
+    async proposeProfile({ apiKey }, request, signal) {
+      const outcome = await ask(
+        apiKey,
+        [{ type: "text", text: buildProfileProposalInstructions(request) }],
+        PROFILE_PROPOSAL_SCHEMA as unknown as Record<string, unknown>,
+        signal,
+      );
+      return profileProposalOutcome("anthropic", outcome, request, report);
     },
   };
 }

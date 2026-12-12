@@ -1,0 +1,24 @@
+{
+  "target": "Java Senior backend, remoto",
+  "headline": "Desarrollador Java en Acme Pagos",
+  "about": "Soy desarrollador con 8 años de experiencia. Me gusta aprender cosas nuevas y trabajar en equipo.\n\nHe trabajado con Java, Spring Boot y microservicios.",
+  "currentRole": "Desarrollador Java Senior en Acme Pagos. Mantengo los servicios de cobro con Spring Boot y Kafka.",
+  "experiences": [
+    "Desarrollador Java en Banco Ficticio (2019-2022). Migré el motor de pagos a microservicios.",
+    "Desarrollador backend en Tienda Inventada (2017-2019). APIs REST con Spring.",
+    "Programador junior en Consultora Ejemplo (2015-2017)."
+  ],
+  "featured": "",
+  "skills": "Java, Spring Boot, Kafka, PostgreSQL, Docker, Kubernetes",
+  "url": "https://www.linkedin.com/in/juan-perez-a1b2c3d4",
+  "recommendations": "",
+  "photo": {
+    "face": true,
+    "recent": false,
+    "background": true
+  },
+  "banner": {
+    "message": false,
+    "custom": true
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "target": "Senior Java backend engineer, remote",
+  "headline": "Java Developer at Acme Payments",
+  "about": "I am a developer with 8 years of experience. I like to learn new things and work in a team.\n\nI have worked with Java, Spring Boot and microservices.",
+  "currentRole": "Senior Java Developer at Acme Payments. I maintain the billing services with Spring Boot and Kafka.",
+  "experiences": [
+    "Java Developer at Fake Bank (2019-2022). I moved the payments engine to microservices."
+  ],
+  "featured": "",
+  "skills": "Java, Spring Boot, Kafka, PostgreSQL",
+  "url": "https://linkedin.com/in/jane-doe-dev/",
+  "recommendations": "",
+  "photo": {
+    "face": true,
+    "recent": true,
+    "background": true
+  },
+  "banner": {
+    "message": true,
+    "custom": true
+  }
+}
