@@ -335,7 +335,7 @@ deja en el portapapeles exactamente el texto propuesto.
 - [X] T054 Correr las puertas de calidad (tipos, Biome, suite completa, cobertura de 90 % o más en src/domain y
   src/shared), revisar la Fase 0 en escritorio y celular con el navegador del panel y IA de prueba, sin gasto
   (quickstart, sección sin costo).
-- [ ] T055 Desplegar: snapshot del volumen antes de la migración 009, `fly deploy`, comprobar `/health` y que la Fase 0
+- [X] T055 Desplegar: snapshot del volumen antes de la migración 009, `fly deploy`, comprobar `/health` y que la Fase 0
   abre; push de la rama a `main`.
 - [ ] T056 Prueba real (quickstart, sección con costo). Requiere la aprobación de gasto de la persona: calificar y
   proponer una vez con su IA, medir SC-001 (menos de 3 minutos) y comprobar SC-002, SC-004 y SC-005.
